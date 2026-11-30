@@ -7,7 +7,6 @@
   <meta name="description" content="Portal internal CV. Selabintana untuk permintaan barang dan manajemen stok farm.">
   <title>Sistem Operasional Farm | CV. Selabintana</title>
   <link rel="icon" type="image/png" href="logofav.png">
-  <link rel="preconnect" href="https://images.pexels.com">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
@@ -36,12 +35,19 @@
     .start-link { display:inline-flex; align-items:center; gap:9px; margin-top:25px; padding:11px 15px; border-radius:9px; color:var(--green-dark); background:#f3f1e7; font-size:11px; font-weight:700; text-decoration:none; transition:background .2s,transform .2s; }
     .start-link:hover { background:#fff; transform:translateY(-2px); }
     .start-link svg,.module-arrow svg { width:16px; height:16px; }
-    .hero-photo { position:relative; min-height:385px; background:#9eac9d; }
-    .hero-photo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; }
-    .hero-photo::after { position:absolute; inset:45% 0 0; content:""; background:linear-gradient(transparent,rgba(17,41,29,.45)); pointer-events:none; }
-    .photo-label { position:absolute; z-index:1; right:17px; bottom:14px; color:rgba(255,255,255,.9); font-size:9px; text-shadow:0 1px 5px #14251b; }
-    .photo-label a { color:inherit; text-decoration:none; }
-    .photo-label a:hover { text-decoration:underline; }
+    .hero-photo { position:relative; min-height:385px; overflow:hidden; background:#9eac9d; }
+    .hero-photo::after { position:absolute; z-index:1; inset:45% 0 0; content:""; background:linear-gradient(transparent,rgba(17,41,29,.48)); pointer-events:none; }
+    .hero-slides,.hero-slide { position:absolute; inset:0; margin:0; }
+    .hero-slide { opacity:0; transition:opacity .7s ease; }
+    .hero-slide.is-active { opacity:1; }
+    .hero-slide img { display:block; width:100%; height:100%; object-fit:cover; object-position:center; }
+    .slide-controls { position:absolute; z-index:2; left:17px; bottom:12px; display:flex; align-items:center; gap:7px; }
+    .slide-dot,.slide-pause { display:grid; place-items:center; width:25px; height:25px; padding:0; border:1px solid rgba(255,255,255,.7); border-radius:50%; color:#fff; background:rgba(18,45,31,.46); cursor:pointer; }
+    .slide-dot { width:8px; height:8px; border:0; background:rgba(255,255,255,.7); transition:transform .2s,background .2s; }
+    .slide-dot[aria-current="true"] { transform:scale(1.35); background:#fff; }
+    .slide-pause { width:26px; height:26px; margin-left:3px; font-size:10px; }
+    .slide-dot:focus-visible,.slide-pause:focus-visible { outline:2px solid #fff; outline-offset:3px; }
+    .photo-label { position:absolute; z-index:2; right:17px; bottom:17px; color:rgba(255,255,255,.94); font-size:9px; font-weight:700; text-shadow:0 1px 5px #14251b; }
     .auth-panel { display:grid; grid-template-columns:1fr minmax(270px,350px); align-items:center; gap:28px; margin-top:22px; padding:24px 28px; border:1px solid var(--line); border-radius:16px; background:#fff; }
     .auth-panel h2 { margin:0 0 7px; font:700 20px/1.3 "Manrope",sans-serif; letter-spacing:-.035em; }
     .auth-panel p { margin:0; max-width:540px; color:var(--muted); font-size:12px; line-height:1.6; }
@@ -177,9 +183,23 @@
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </a>
         </div>
-        <div class="hero-photo">
-          <img src="https://images.pexels.com/photos/27083552/pexels-photo-27083552.jpeg?auto=compress&amp;cs=tinysrgb&amp;w=1200" alt="Ayam di dalam fasilitas peternakan modern" fetchpriority="high" decoding="async">
-          <div class="photo-label"><a href="https://www.pexels.com/photo/flock-of-chickens-27083552/" target="_blank" rel="noopener noreferrer">Foto: Mark Stebnicki / Pexels</a></div>
+        <div class="hero-photo" id="heroCarousel" role="region" aria-label="Foto operasional farm">
+          <div class="hero-slides" aria-live="off">
+            <figure class="hero-slide is-active"><img src="gambar-1.svg" alt="Gambar 1 — suasana kandang ayam modern" fetchpriority="high" decoding="async"></figure>
+            <figure class="hero-slide"><img src="gambar-2.svg" alt="Gambar 2 — area peternakan dan kandang" loading="lazy" decoding="async"></figure>
+            <figure class="hero-slide"><img src="gambar-3.svg" alt="Gambar 3 — gudang pakan dan persediaan" loading="lazy" decoding="async"></figure>
+            <figure class="hero-slide"><img src="gambar-4.svg" alt="Gambar 4 — kegiatan penanganan telur" loading="lazy" decoding="async"></figure>
+            <figure class="hero-slide"><img src="gambar-5.svg" alt="Gambar 5 — perawatan fasilitas farm" loading="lazy" decoding="async"></figure>
+          </div>
+          <div class="slide-controls" aria-label="Kontrol slideshow">
+            <button class="slide-dot" type="button" aria-label="Tampilkan Gambar 1" aria-current="true" data-slide="0"></button>
+            <button class="slide-dot" type="button" aria-label="Tampilkan Gambar 2" aria-current="false" data-slide="1"></button>
+            <button class="slide-dot" type="button" aria-label="Tampilkan Gambar 3" aria-current="false" data-slide="2"></button>
+            <button class="slide-dot" type="button" aria-label="Tampilkan Gambar 4" aria-current="false" data-slide="3"></button>
+            <button class="slide-dot" type="button" aria-label="Tampilkan Gambar 5" aria-current="false" data-slide="4"></button>
+            <button class="slide-pause" type="button" aria-label="Jeda slideshow" title="Jeda slideshow"><span aria-hidden="true">Ⅱ</span></button>
+          </div>
+          <div class="photo-label" id="slideCaption">Gambar 1</div>
         </div>
       </section>
 
@@ -752,7 +772,41 @@
       location.replace('index.html');
     }
 
-    window.addEventListener('DOMContentLoaded', restoreCentralSession);
+    function initHeroSlideshow() {
+      const carousel = document.getElementById('heroCarousel');
+      if (!carousel) return;
+      const slides = [...carousel.querySelectorAll('.hero-slide')];
+      const dots = [...carousel.querySelectorAll('.slide-dot')];
+      const caption = document.getElementById('slideCaption');
+      const pauseButton = carousel.querySelector('.slide-pause');
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let active = 0, timer = null, paused = reduceMotion;
+      const show = index => {
+        active = (index + slides.length) % slides.length;
+        slides.forEach((slide, i) => slide.classList.toggle('is-active', i === active));
+        dots.forEach((dot, i) => dot.setAttribute('aria-current', i === active ? 'true' : 'false'));
+        caption.textContent = `Gambar ${active + 1}`;
+      };
+      const stop = () => { if (timer) window.clearInterval(timer); timer = null; };
+      const start = () => { stop(); if (!paused) timer = window.setInterval(() => show(active + 1), 5000); };
+      dots.forEach(dot => dot.addEventListener('click', () => { show(Number(dot.dataset.slide)); start(); }));
+      pauseButton.addEventListener('click', () => {
+        paused = !paused;
+        pauseButton.setAttribute('aria-label', paused ? 'Lanjutkan slideshow' : 'Jeda slideshow');
+        pauseButton.title = paused ? 'Lanjutkan slideshow' : 'Jeda slideshow';
+        pauseButton.querySelector('span').textContent = paused ? '▶' : 'Ⅱ';
+        start();
+      });
+      carousel.addEventListener('mouseenter', stop);
+      carousel.addEventListener('mouseleave', start);
+      carousel.addEventListener('focusin', stop);
+      carousel.addEventListener('focusout', event => { if (!carousel.contains(event.relatedTarget)) start(); });
+      document.addEventListener('visibilitychange', () => document.hidden ? stop() : start());
+      if (paused) { pauseButton.setAttribute('aria-label', 'Lanjutkan slideshow'); pauseButton.title = 'Lanjutkan slideshow'; pauseButton.querySelector('span').textContent = '▶'; }
+      else start();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => { initHeroSlideshow(); restoreCentralSession(); });
   </script>
 
   <script src="transaction-confirm.js"></script>
