@@ -537,7 +537,7 @@
         if (!document.getElementById('userBaruJabatan').value.trim()) document.getElementById('userBaruJabatan').value = 'Admin Divisi';
       } else if (role === 'SIPIL' || role === 'EKSPEDISI') {
         scope.innerHTML = '<option value="RECIPIENT">Penerima lintas unit / farm</option>';
-        hint.textContent = role === 'SIPIL' ? 'Hanya menerima proposal perbaikan gedung yang sudah disetujui ADMIN.' : 'Hanya menerima permintaan barang yang sudah disetujui ADMIN dan proposal perbaikan kendaraan yang sudah disetujui ADMIN.';
+        hint.textContent = role === 'SIPIL' ? 'Mengakses Permintaan Perbaikan dan Proposal Permintaan untuk proposal gedung yang sudah disetujui ADMIN.' : 'Mengakses Permintaan Perbaikan dan Proposal Permintaan untuk pengajuan yang ditujukan ke Ekspedisi.';
         if (!document.getElementById('userBaruDivisi').value.trim()) document.getElementById('userBaruDivisi').value = role === 'SIPIL' ? 'Teknik Sipil' : 'Ekspedisi';
         if (!document.getElementById('userBaruJabatan').value.trim()) document.getElementById('userBaruJabatan').value = role === 'SIPIL' ? 'Penerima Proposal Sipil' : 'Penerima Ekspedisi';
       } else if (role === 'STAFF_OPERASIONAL') {
@@ -554,8 +554,8 @@
           ADMIN: ['portal','stock','repair','proposal'],
           ADMIN_TEKNISI: ['portal','stock','repair','proposal'],
           ADMIN_DIVISI: ['portal','stock','repair','proposal'],
-          SIPIL: ['proposal'],
-          EKSPEDISI: ['portal','proposal'],
+          SIPIL: ['repair','proposal'],
+          EKSPEDISI: ['repair','proposal'],
           STAFF_OPERASIONAL: ['portal','stock','repair','proposal'],
           PIC_GUDANG: ['stock']
         }[role] || ['portal'];
@@ -564,7 +564,7 @@
       }
       document.querySelectorAll('input[name="userModules"]').forEach(input => {
         const picRestricted = role === 'PIC_GUDANG' && input.value !== 'stock';
-        const recipientRestricted = role === 'SIPIL' ? input.value !== 'proposal' : role === 'EKSPEDISI' && !['portal','proposal'].includes(input.value);
+        const recipientRestricted = (role === 'SIPIL' || role === 'EKSPEDISI') && !['repair','proposal'].includes(input.value);
         const restricted = picRestricted || recipientRestricted;
         input.disabled = restricted;
         input.closest('label').classList.toggle('access-disabled', restricted);
@@ -717,7 +717,7 @@
         document.getElementById('inboxDescription').textContent = 'Pengajuan Anda yang masih perlu dilengkapi dokumen bertanda tangan.';
       } else if (role === 'SIPIL' || role === 'EKSPEDISI') {
         document.getElementById('approvalInbox').hidden = false;
-        document.getElementById('inboxTitle').textContent = role === 'SIPIL' ? 'Proposal perbaikan gedung' : 'Permintaan untuk Ekspedisi';
+        document.getElementById('inboxTitle').textContent = role === 'SIPIL' ? 'Proposal perbaikan gedung' : 'Pengajuan untuk Ekspedisi';
         document.getElementById('inboxDescription').textContent = 'Daftar pengajuan yang sudah disetujui ADMIN dan diteruskan kepada role Anda.';
       } else {
         document.getElementById('inboxTitle').textContent = 'Menunggu tindakan Anda';
