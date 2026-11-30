@@ -431,7 +431,7 @@
   function canManagePurchasingRequests() { return Boolean(sesiUser.isAdmin || String(sesiUser.roleAccess || '').toUpperCase() === 'ADMIN_DIVISI'); }
   function canReviewRequestQueue() { return isTechApprover() || canManagePurchasingRequests(); }
   function canViewReceiptProgress() { return !sesiUser.isPicGudang && String(sesiUser.roleAccess || '').toUpperCase() !== 'PIC_GUDANG'; }
-  function isPortalApprovalOnly() { return isTechApprover() || String(sesiUser.roleAccess || '').toUpperCase() === 'ADMIN_DIVISI'; }
+  function isPortalApprovalOnly() { return isTechApprover() || ['ADMIN_DIVISI','EKSPEDISI','SIPIL'].includes(String(sesiUser.roleAccess || '').toUpperCase()); }
 
   function inlineArg(value) {
     const jsValue = JSON.stringify(String(value == null ? '' : value)).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
@@ -709,7 +709,7 @@
         if (document.getElementById('filterStatus').value === 'PENDING') document.getElementById('filterStatus').value = '';
       }
       if (!historyLoaded && !historyLoading) muatRiwayatPermintaan();
-      document.getElementById('portalPageTitle').textContent = 'History Permintaan';
+      document.getElementById('portalPageTitle').textContent = String(sesiUser.roleAccess || '').toUpperCase() === 'EKSPEDISI' ? 'Permintaan Barang untuk Ekspedisi' : 'History Permintaan';
       document.getElementById('searchRiwayat').focus({preventScroll:true});
     }
     if (!showHistory && !showQueue) {
@@ -1648,6 +1648,9 @@
     if (!file) return showToast('Pilih file PDF terlebih dahulu.', 'error');
     if (file.type !== 'application/pdf') return showToast('File harus berformat PDF.', 'error');
     if (file.size > 10 * 1024 * 1024) return showToast('Ukuran file maksimal 10 MB.', 'error');
+    const button = fileInput.parentElement.querySelector('button[onclick*="uploadDokumenPdf"]');
+    const originalText = button && button.innerHTML;
+    if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyiapkan dokumen…'; }
     try {
       const base64Data = await new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -1655,7 +1658,8 @@
         reader.onerror = () => reject(new Error('PDF gagal dibaca.'));
         reader.readAsDataURL(file);
       });
-      showToast('Mengunggah scan dokumen...', 'success');
+      if (button) button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mengunggah dokumen…';
+      showToast('Dokumen sedang diunggah. Jangan tutup halaman ini.', 'success');
       const json = await (await postPayload({action: 'uploadPdfTiket', token: sesiUser.token, kodeTiket, documentStage: stage, fileName: file.name, fileData: base64Data})).json();
       if (cekSesiBerakhir(json)) return;
       if (json.status !== 'success') throw new Error(json.message || 'Scan dokumen gagal diunggah.');
@@ -1673,6 +1677,7 @@
       showToast(json.message || 'Scan dokumen berhasil diunggah.');
       await bukaDetailTiket(kodeTiket);
     } catch (error) { showToast(error.message || 'Gagal mengunggah scan dokumen.', 'error'); }
+    finally { if (button) { button.disabled = false; button.removeAttribute('aria-busy'); button.innerHTML = originalText || '<i class="fa-solid fa-upload"></i> Upload scan'; } }
   }
 
   async function uploadFotoBarang(kodeTiket, noItem) {
@@ -1685,10 +1690,12 @@
     if (files.some(file => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))) return showToast('Semua foto harus JPEG, PNG, atau WEBP.', 'error');
     if (files.some(file => file.size > 5 * 1024 * 1024)) return showToast('Ukuran maksimal 5 MB per foto.', 'error');
     const button = input.parentElement.querySelector('button[onclick*="uploadFotoBarang"]');
-    if (button) { button.disabled = true; button.dataset.originalText = button.innerHTML; button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mengunggah…'; }
+    if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); button.dataset.originalText = button.innerHTML; button.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menyiapkan ${files.length} foto…`; }
     try {
       for (let index = 0; index < files.length; index++) {
         const file = files[index];
+        if (button) button.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Mengunggah ${index + 1}/${files.length}…`;
+        showToast(`Mengunggah foto ${index + 1} dari ${files.length}…`, 'success');
         const fileData = await new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
@@ -1702,7 +1709,7 @@
       showToast(`${files.length} foto barang berhasil diunggah.`);
       await bukaDetailTiket(kodeTiket);
     } catch (error) { showToast(error.message || 'Foto gagal diunggah.', 'error'); }
-    finally { if (button) { button.disabled=false; button.innerHTML=button.dataset.originalText||'<i class="fa-solid fa-upload"></i> Tambah foto'; } }
+    finally { if (button) { button.disabled=false; button.removeAttribute('aria-busy'); button.innerHTML=button.dataset.originalText||'<i class="fa-solid fa-upload"></i> Tambah foto'; } }
   }
 
   async function hapusFotoBarang(kodeTiket, noItem, photoId) {
@@ -1798,7 +1805,7 @@
           <td class="sig-cell"><div class="sig-title">HEAD FARM</div><div class="sig-line"></div><div class="sig-name">(${escapeHtml(t.namaHeadFarm || '.......................')})</div></td>
           <td class="sig-cell"><div class="sig-title">FARM MANAGER</div><div class="sig-line"></div><div class="sig-name">(${escapeHtml(t.namaFarmManager || '.......................')})</div></td>
           ${techSignature}
-          <td class="sig-cell"><div class="sig-title">GENERAL MANAGER</div><div class="sig-line"></div><div class="sig-name">( DRH. TITIN IDAYATI )</div></td>
+          <td class="sig-cell"><div class="sig-title">GENERAL MANAGER</div><div class="sig-line"></div><div class="sig-name">( Drh. Titin Idayati )</div></td>
         </tr></table>
         </main>
         ${printPhotos ? `<section class="print-page photo-page"><h2>Lampiran Foto Barang — ${escapeHtml(t.kodeTiket)}</h2><div class="photo-grid">${printPhotos}</div></section>` : ''}
