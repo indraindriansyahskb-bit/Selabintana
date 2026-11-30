@@ -559,7 +559,7 @@
   }
 
   let activeTransactionRequests = 0, transactionRequestFailed = false, transactionProgressTimer = 0;
-  function isTransactionAction(action) { return Boolean(action) && !/^(get|validate|login|logout|check|list|load|search|refresh|verify|export|download)/i.test(String(action)); }
+  function isTransactionAction(action) { return Boolean(action) && !/^(get|validate|login|logout|check|list|load|search|refresh|verify|export|download|upload)/i.test(String(action)); }
   function renderTransactionProgress(state = 'busy') {
     let node = document.getElementById('transactionProgress');
     if (!node) { node = document.createElement('div'); node.id = 'transactionProgress'; node.setAttribute('role', 'status'); node.setAttribute('aria-live', 'polite'); node.style.cssText = 'position:fixed;z-index:10000;left:50%;bottom:22px;transform:translateX(-50%);display:none;align-items:center;gap:10px;padding:12px 16px;border-radius:10px;background:#173d28;color:white;box-shadow:0 8px 24px rgba(0,0,0,.22);font:600 13px system-ui,sans-serif;max-width:calc(100vw - 24px);'; document.body.appendChild(node); }
