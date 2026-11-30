@@ -290,6 +290,7 @@
         <p id="adminLocationMessage" role="status" aria-live="polite" hidden></p>
       </section>
       <div id="adminUserPanel">
+      <section class="admin-location-list" aria-labelledby="managedAccountsTitle"><h3 id="managedAccountsTitle">Akun terdaftar <button type="button" onclick="muatDaftarAkunAdmin()">Muat ulang</button></h3><div id="adminUsersList" aria-live="polite">Memuat akun…</div></section>
       <form class="admin-form" id="formTambahUser" onsubmit="buatAkunBaru(event)">
         <div class="admin-form-grid">
           <div><label for="userBaruUsername">Username</label><input id="userBaruUsername" type="text" minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,39}" autocomplete="off" autocapitalize="none" spellcheck="false" required></div>
@@ -333,6 +334,7 @@
     let adminUserWarehouses = [];
     let userModalInvoker = null;
     let moduleDefaultsInitialized = false;
+    let editingUser = false;
     let activeManagementPanel = 'users';
     let inboxRequestId = 0;
     const moduleByPage = {portal: 'portal.html', stock: 'stock.html', repair: 'perbaikan.html', proposal: 'proposal.html'};
@@ -460,6 +462,59 @@
       document.getElementById('tabManageLocations').classList.toggle('active', activeManagementPanel === 'locations');
       document.getElementById('adminUserTitle').textContent = activeManagementPanel === 'users' ? 'Manajemen Pengguna' : 'Manajemen Unit / Farm & Gudang';
       document.querySelector('.admin-modal-head p').textContent = activeManagementPanel === 'users' ? 'Akun baru mengikuti role dan cakupan unit/gudang yang dipilih.' : 'Tambah unit/farm baru dan gudang yang terhubung.';
+    }
+
+    async function muatDaftarAkunAdmin() {
+      if (!isCurrentUserAdmin()) return;
+      const list = document.getElementById('adminUsersList');
+      list.textContent = 'Memuat akun…';
+      try {
+        const result = await postAuth({action:'getUserManagementList', token:currentCentralUser.token});
+        if (result.status !== 'success') throw new Error(result.message || 'Gagal memuat akun.');
+        list.innerHTML = (result.data || []).map(user => `<div class="admin-location-summary-unit"><strong>${escapeHtml(user.nama || user.username)} <small>(${escapeHtml(user.username)})</small></strong><span>${escapeHtml(user.roleAccess)} · ${escapeHtml(user.unitLokasi || 'Semua unit')} · ${escapeHtml((user.modulesAccess || []).join(', ') || 'modul default')}</span><button type="button" onclick="editAksesPengguna('${escapeHtml(user.username)}')">Edit akses</button></div>`).join('') || 'Belum ada akun.';
+      } catch (error) { list.textContent = error.message || 'Gagal memuat akun.'; }
+    }
+
+    async function editAksesPengguna(username) {
+      const result = await postAuth({action:'getUserManagementList', token:currentCentralUser.token});
+      if (result.status !== 'success') return setAdminFormMessage(result.message || 'Gagal memuat data akun.');
+      const user = (result.data || []).find(item => String(item.username).toLowerCase() === String(username).toLowerCase());
+      if (!user) return setAdminFormMessage('Akun tidak ditemukan. Muat ulang daftar akun.');
+      editingUser = true;
+      document.getElementById('userBaruUsername').value = user.username;
+      document.getElementById('userBaruUsername').readOnly = true;
+      document.getElementById('userBaruNama').value = user.nama || '';
+      document.getElementById('userBaruDivisi').value = user.divisi || '';
+      document.getElementById('userBaruJabatan').value = user.jabatan || '';
+      document.getElementById('userBaruRole').value = user.roleAccess;
+      moduleDefaultsInitialized = true;
+      perbaruiCakupanUserBaru({target:{id:'userBaruRole'}});
+      const unitSelect = document.getElementById('userBaruUnit');
+      if ([...unitSelect.options].some(option => option.value === user.unitCode)) unitSelect.value = user.unitCode;
+      perbaruiCakupanUserBaru();
+      document.getElementById('userBaruScope').value = user.scopeGudang || 'UNIT';
+      perbaruiGudangChecklist();
+      document.querySelectorAll('input[name="userModules"]').forEach(input => { input.checked = (user.modulesAccess || []).includes(input.value); });
+      const allowed = new Set((user.warehouseAccess || []).map(pair => JSON.stringify([String(pair.kodeUnit),String(pair.kodeGudang)])));
+      document.querySelectorAll('#userWarehouseChecklist input[name="userWarehouses"]').forEach(input => { input.checked = allowed.has(input.value); });
+      document.getElementById('userBaruPassword').required = false;
+      document.getElementById('userBaruPasswordKonfirmasi').required = false;
+      document.getElementById('userBaruPassword').closest('.admin-form-grid').hidden = true;
+      document.getElementById('userBaruPasswordKonfirmasi').closest('.admin-form-grid').hidden = true;
+      document.getElementById('btnBuatUser').innerHTML = 'Simpan perubahan akses';
+      document.getElementById('adminFormMessage').scrollIntoView({behavior:'smooth',block:'center'});
+      setAdminFormMessage(`Mengedit akses untuk ${user.username}. Kata sandi tidak berubah.`, 'success');
+    }
+
+    function resetModeBuatAkun() {
+      editingUser = false;
+      const username = document.getElementById('userBaruUsername');
+      username.readOnly = false;
+      document.getElementById('userBaruPassword').required = true;
+      document.getElementById('userBaruPasswordKonfirmasi').required = true;
+      document.getElementById('userBaruPassword').closest('.admin-form-grid').hidden = false;
+      document.getElementById('userBaruPasswordKonfirmasi').closest('.admin-form-grid').hidden = false;
+      document.getElementById('btnBuatUser').innerHTML = '<i class="fa-solid fa-user-plus" aria-hidden="true"></i> Buat Akun';
     }
 
     function setLocationMessage(message, kind = 'success') {
@@ -620,6 +675,7 @@
       userModalInvoker = document.activeElement;
       const modal = document.getElementById('adminUserModal');
       document.getElementById('formTambahUser').reset();
+      resetModeBuatAkun();
       document.getElementById('formTambahUnit').reset();
       document.getElementById('formTambahGudang').reset();
       pilihPanelManajemen('users');
@@ -632,6 +688,7 @@
       document.body.style.overflow = 'hidden';
       const loaded = adminUserUnits.length > 0 || await muatOpsiUserAdmin();
       if (loaded) document.getElementById('userBaruUsername').focus();
+      if (loaded) await muatDaftarAkunAdmin();
     }
 
     function tutupModalTambahUser() {
@@ -645,7 +702,7 @@
       event.preventDefault();
       if (!isCurrentUserAdmin()) return setAdminFormMessage('Hanya admin yang dapat menambahkan akun.');
       const password = document.getElementById('userBaruPassword').value;
-      if (password !== document.getElementById('userBaruPasswordKonfirmasi').value) return setAdminFormMessage('Konfirmasi password tidak cocok.');
+      if (!editingUser && password !== document.getElementById('userBaruPasswordKonfirmasi').value) return setAdminFormMessage('Konfirmasi password tidak cocok.');
       const selectedModules = Array.from(document.querySelectorAll('input[name="userModules"]:checked')).map(input => input.value);
       const selectedWarehouses = Array.from(document.querySelectorAll('#userWarehouseChecklist input[name="userWarehouses"]:checked'));
       if (!selectedModules.length) return setAdminFormMessage('Pilih minimal satu modul.');
@@ -658,7 +715,7 @@
       setAdminFormMessage('');
       try {
         const result = await postAuth({
-          action: 'createUser', token: currentCentralUser.token,
+          action: editingUser ? 'updateUserAccess' : 'createUser', editExisting: editingUser, token: currentCentralUser.token,
           username: document.getElementById('userBaruUsername').value.trim(),
           nama: document.getElementById('userBaruNama').value.trim(),
           password,
@@ -672,17 +729,18 @@
         });
         if (result.status !== 'success') throw new Error(result.message || 'Gagal membuat akun.');
         const username = document.getElementById('userBaruUsername').value.trim();
-        tutupModalTambahUser();
-        document.getElementById('formTambahUser').reset();
-        perbaruiCakupanUserBaru();
-        const notice = document.getElementById('moduleNotice');
-        notice.textContent = result.message || `Akun ${username} berhasil dibuat.`;
-        notice.hidden = false;
+        if (editingUser) {
+          document.getElementById('formTambahUser').reset(); resetModeBuatAkun(); moduleDefaultsInitialized = false; perbaruiCakupanUserBaru();
+          setAdminFormMessage(result.message || `Akses ${username} diperbarui.`, 'success'); await muatDaftarAkunAdmin();
+        } else {
+          tutupModalTambahUser(); document.getElementById('formTambahUser').reset(); perbaruiCakupanUserBaru();
+          const notice = document.getElementById('moduleNotice'); notice.textContent = result.message || `Akun ${username} berhasil dibuat.`; notice.hidden = false; await muatDaftarAkunAdmin();
+        }
       } catch (error) {
         setAdminFormMessage(error.message || 'Gagal membuat akun.');
       } finally {
         button.disabled = false;
-        button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" style="width:15px;height:15px;vertical-align:middle;margin-right:5px;"><path d="M16 20v-1.5a4.5 4.5 0 0 0-4.5-4.5h-3A4.5 4.5 0 0 0 4 18.5V20m6-9a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm8-2v6m-3-3h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg> Buat Akun';
+        if (!editingUser) button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" style="width:15px;height:15px;vertical-align:middle;margin-right:5px;"><path d="M16 20v-1.5a4.5 4.5 0 0 0-4.5-4.5h-3A4.5 4.5 0 0 0 4 18.5V20m6-9a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm8-2v6m-3-3h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg> Buat Akun';
       }
     }
 
