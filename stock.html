@@ -1289,20 +1289,21 @@
     const koreksiMenu = document.getElementById('koreksiStokMenuItem');
     const roleName = String(sesiUser.roleAccess || '').toUpperCase();
     const temporaryOpeningStaff = roleName === 'STAFF_OPERASIONAL' && todayJakarta() <= '2026-11-30';
+    const temporaryOpeningDivision = roleName === 'ADMIN_DIVISI' && todayJakarta() <= '2026-11-30';
     const technicianOpening = roleName === 'ADMIN_TEKNISI';
-    const openingOnlyStockRole = technicianOpening || temporaryOpeningStaff;
+    const openingOnlyStockRole = technicianOpening || temporaryOpeningStaff || temporaryOpeningDivision;
     koreksiMenu.hidden = !(sesiUser.isAdmin || openingOnlyStockRole);
     document.getElementById('masterBarangMenuItem').hidden = !sesiUser.isAdmin;
     if (openingOnlyStockRole) {
       document.querySelector('#koreksiStokMenuItem span').textContent = technicianOpening ? 'Masukan Saldo Awal' : 'Saldo Awal (Sementara)';
       document.getElementById('correctionCardTitle').innerHTML = '<i class="fa-solid fa-boxes-stacked"></i> Masukan Saldo Awal';
-      document.getElementById('correctionRoleBadge').textContent = technicianOpening ? 'GUDANG TEKNISI' : 'STAFF · SEMENTARA S/D 30 NOV';
+      document.getElementById('correctionRoleBadge').textContent = technicianOpening ? 'GUDANG TEKNISI' : temporaryOpeningDivision ? 'ADMIN DIVISI · SEMENTARA S/D 30 NOV' : 'STAFF · SEMENTARA S/D 30 NOV';
       document.getElementById('correctionModeControls').hidden = true;
       document.getElementById('singleCorrectionPanel').hidden = true;
       document.getElementById('bulkOpeningPanel').hidden = false;
       document.getElementById('correctionHistoryCard').hidden = true;
       const temporaryNotice = document.querySelector('#tabKoreksiView .erp-card-body > div:first-child');
-      temporaryNotice.textContent = technicianOpening ? 'Masukkan saldo awal khusus untuk gudang teknisi yang termasuk cakupan akun.' : 'Akses sementara untuk memasukkan saldo awal. Menu ini berlaku sampai 30 November 2026 dan otomatis ditutup setelah akhir bulan.';
+      temporaryNotice.textContent = technicianOpening ? 'Masukkan saldo awal khusus untuk gudang teknisi yang termasuk cakupan akun.' : temporaryOpeningDivision ? 'Akses sementara Admin Divisi untuk memasukkan saldo awal pada unit dan gudang dalam cakupan divisi. Menu ini berlaku sampai 30 November 2026.' : 'Akses sementara untuk memasukkan saldo awal. Menu ini berlaku sampai 30 November 2026 dan otomatis ditutup setelah akhir bulan.';
       if (!document.querySelector('#saldoAwalRows .opening-stock-row')) tambahBarisSaldoAwal();
     }
     document.querySelector('.erp-menu').classList.toggle('has-admin-menu', Boolean(sesiUser.isAdmin));
@@ -1361,8 +1362,9 @@
   function switchTab(tab) {
     const roleName = String(sesiUser.roleAccess || '').toUpperCase();
     const temporaryOpeningStaff = roleName === 'STAFF_OPERASIONAL' && todayJakarta() <= '2026-11-30';
+    const temporaryOpeningDivision = roleName === 'ADMIN_DIVISI' && todayJakarta() <= '2026-11-30';
     const technicianOpening = roleName === 'ADMIN_TEKNISI';
-    const openingOnlyStockRole = technicianOpening || temporaryOpeningStaff;
+    const openingOnlyStockRole = technicianOpening || temporaryOpeningStaff || temporaryOpeningDivision;
     if (tab === 'koreksi' && !(sesiUser.isAdmin || openingOnlyStockRole)) return showToast('Menu ini hanya tersedia untuk admin.', 'error');
     if (tab === 'masterBarang' && !sesiUser.isAdmin) return showToast('Menu ini hanya tersedia untuk ADMIN.', 'error');
     const tabs = {stok: ['tabStokBtn','tabStokView','Jurnal Stok & Mutasi'], transaksi: ['tabTransaksiBtn','tabTransaksiView','Pusat Transaksi Gudang'], history: ['tabHistoryBtn','tabHistoryView','Riwayat Mutasi'], audit: ['tabAuditBtn','tabAuditView','Jejak Audit Stok'], lihatStok: ['tabLihatStokBtn','tabLihatStokView','Lihat Saldo Stok'], historyBarang: ['tabHistoryBarangBtn','tabHistoryBarangView','History Stok per Barang'], koreksi: ['tabKoreksiBtn','tabKoreksiView','Koreksi Stok'], kandang: ['tabPemakaianKandangBtn','tabPemakaianKandangView','Pemakaian per Lokasi'], masterBarang: ['tabMasterBarangBtn','tabMasterBarangView','Master Barang']};
@@ -1439,7 +1441,7 @@
     }
     const openingUnit = document.getElementById('saldoAwalUnit');
     if (openingUnit) {
-      const openingUnits = sesiUser.isAdmin ? (allUnits.length ? allUnits : masterUnits) : (['STAFF_OPERASIONAL','ADMIN_TEKNISI'].includes(String(sesiUser.roleAccess || '').toUpperCase()) ? masterUnits : []);
+      const openingUnits = sesiUser.isAdmin ? (allUnits.length ? allUnits : masterUnits) : (['STAFF_OPERASIONAL','ADMIN_TEKNISI','ADMIN_DIVISI'].includes(String(sesiUser.roleAccess || '').toUpperCase()) ? masterUnits : []);
       openingUnit.innerHTML = '<option value="">-- Pilih Unit --</option>' + openingUnits.map(u => `<option value="${escapeHtml(u.kodeUnit)}">${escapeHtml(u.namaUnit)}</option>`).join('');
     }
     updateBulkOpeningWarehouses();
@@ -3686,7 +3688,8 @@
   document.getElementById('koreksiSatuan').addEventListener('change', updatePreviewKoreksi);
   document.getElementById('formSaldoAwalBulk').addEventListener('submit', async function(event) {
     event.preventDefault();
-    if (!(sesiUser.isAdmin || String(sesiUser.roleAccess || '').toUpperCase() === 'ADMIN_TEKNISI' || (String(sesiUser.roleAccess || '').toUpperCase() === 'STAFF_OPERASIONAL' && todayJakarta() <= '2026-11-30'))) return showToast('Akses input saldo awal tidak tersedia untuk akun ini.', 'error');
+    const openingRole = String(sesiUser.roleAccess || '').toUpperCase();
+    if (!(sesiUser.isAdmin || openingRole === 'ADMIN_TEKNISI' || (['STAFF_OPERASIONAL','ADMIN_DIVISI'].includes(openingRole) && todayJakarta() <= '2026-11-30'))) return showToast('Akses input saldo awal tidak tersedia untuk akun ini.', 'error');
     if (!this.reportValidity()) return;
     const items = Array.from(document.querySelectorAll('#saldoAwalRows .opening-stock-row')).map(row => ({
       namaBarang: row.querySelector('[data-field="name"]').value.trim(),
