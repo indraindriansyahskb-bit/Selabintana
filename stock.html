@@ -2332,7 +2332,9 @@
       if (result.status !== 'success') throw new Error(result.message || 'Perubahan master barang gagal disimpan.');
       tutupModal('modalMasterBarang');
       masterCategoriesLoaded = false;
-      await Promise.all([muatTabelMasterBarang(), muatMasterStokBarang()]);
+      const refreshTasks = [muatTabelMasterBarang(), muatMasterStokBarang()];
+      if (appliedStockSnapshotFilters) refreshTasks.push(muatStockSnapshot());
+      await Promise.all(refreshTasks);
       showToast(result.message || 'Master barang berhasil diperbarui.');
     } catch (error) { showToast(error.message || 'Perubahan master barang gagal disimpan.', 'error'); }
     finally { button.disabled = false; }
