@@ -305,7 +305,7 @@
         </div>
         <div class="admin-form-grid">
           <div><label for="userBaruUnit">Unit / Farm</label><select id="userBaruUnit" required onchange="perbaruiCakupanUserBaru(event)"><option value="">Memuat unit…</option></select></div>
-          <div><label for="userBaruRole">Role akun</label><select id="userBaruRole" required onchange="perbaruiCakupanUserBaru(event)"><option value="STAFF_OPERASIONAL">Staff Operasional</option><option value="PIC_GUDANG">PIC Gudang</option><option value="ADMIN_DIVISI">Admin Divisi</option><option value="ADMIN_TEKNISI">Admin Teknisi</option><option value="ADMIN">Admin</option></select></div>
+          <div><label for="userBaruRole">Role akun</label><select id="userBaruRole" required onchange="perbaruiCakupanUserBaru(event)"><option value="STAFF_OPERASIONAL">Staff Operasional</option><option value="PIC_GUDANG">PIC Gudang</option><option value="ADMIN_DIVISI">Admin Divisi</option><option value="ADMIN_TEKNISI">Admin Teknisi</option><option value="SIPIL">Sipil · penerima proposal gedung</option><option value="EKSPEDISI">Ekspedisi · penerima permintaan barang & proposal kendaraan</option><option value="ADMIN">Admin</option></select></div>
         </div>
         <div><label for="userBaruScope">Cakupan akses awal</label><select id="userBaruScope" required onchange="perbaruiGudangChecklist()"></select><small id="userBaruScopeHint">Pilih akses dasar sesuai tugas akun.</small></div>
         <section class="access-section" aria-labelledby="userModulesHeading"><h3 id="userModulesHeading">Modul yang dapat dibuka</h3><small>Modul menentukan halaman yang dapat dibuka. Persetujuan tetap ditentukan oleh role akun.</small><div class="access-options">
@@ -513,7 +513,7 @@
       document.getElementById('userBaruDivisi').required = role === 'ADMIN_DIVISI';
       const unitSelect = document.getElementById('userBaruUnit');
       const previousUnit = unitSelect.value;
-      const portalOnlyRole = role === 'ADMIN_DIVISI';
+      const portalOnlyRole = role === 'ADMIN_DIVISI' || role === 'SIPIL' || role === 'EKSPEDISI';
       unitSelect.innerHTML = portalOnlyRole ? '<option value="ALL">Semua unit / farm</option>' : role === 'ADMIN_TEKNISI' ? '<option value="TEKNISI">Gudang Teknik · </small><small>Diajukan: Teknik Sukajaya</option>' : '<option value="">-- Pilih Unit / Farm --</option>' + adminUserUnits.map(unit => `<option value="${escapeHtml(unit.kodeUnit)}">${escapeHtml(unit.namaUnit || unit.kodeUnit)}</option>`).join('');
       unitSelect.disabled = portalOnlyRole || role === 'ADMIN_TEKNISI';
       if (portalOnlyRole) unitSelect.value = 'ALL';
@@ -535,6 +535,11 @@
         scope.innerHTML = '<option value="DIVISION">Semua unit dalam divisi ini</option>';
         hint.textContent = 'Dapat memutuskan permintaan dan mengakses stok unit yang Divisi-nya cocok pada kolom Divisi di sheet Units.';
         if (!document.getElementById('userBaruJabatan').value.trim()) document.getElementById('userBaruJabatan').value = 'Admin Divisi';
+      } else if (role === 'SIPIL' || role === 'EKSPEDISI') {
+        scope.innerHTML = '<option value="RECIPIENT">Penerima lintas unit / farm</option>';
+        hint.textContent = role === 'SIPIL' ? 'Hanya menerima proposal perbaikan gedung yang sudah disetujui ADMIN.' : 'Hanya menerima permintaan barang yang sudah disetujui ADMIN dan proposal perbaikan kendaraan yang sudah disetujui ADMIN.';
+        if (!document.getElementById('userBaruDivisi').value.trim()) document.getElementById('userBaruDivisi').value = role === 'SIPIL' ? 'Teknik Sipil' : 'Ekspedisi';
+        if (!document.getElementById('userBaruJabatan').value.trim()) document.getElementById('userBaruJabatan').value = role === 'SIPIL' ? 'Penerima Proposal Sipil' : 'Penerima Ekspedisi';
       } else if (role === 'STAFF_OPERASIONAL') {
         scope.innerHTML = '<option value="UNIT">Semua gudang di unit ini</option><option value="ALL">Semua unit / gudang</option>';
         hint.textContent = 'Pilih UNIT untuk membatasi staff ke farm di atas, atau ALL untuk akses operasional lintas farm.';
@@ -549,6 +554,8 @@
           ADMIN: ['portal','stock','repair','proposal'],
           ADMIN_TEKNISI: ['portal','stock','repair','proposal'],
           ADMIN_DIVISI: ['portal','stock','repair','proposal'],
+          SIPIL: ['proposal'],
+          EKSPEDISI: ['portal','proposal'],
           STAFF_OPERASIONAL: ['portal','stock','repair','proposal'],
           PIC_GUDANG: ['stock']
         }[role] || ['portal'];
@@ -557,11 +564,14 @@
       }
       document.querySelectorAll('input[name="userModules"]').forEach(input => {
         const picRestricted = role === 'PIC_GUDANG' && input.value !== 'stock';
-        input.disabled = picRestricted;
-        input.closest('label').classList.toggle('access-disabled', picRestricted);
+        const recipientRestricted = role === 'SIPIL' ? input.value !== 'proposal' : role === 'EKSPEDISI' && !['portal','proposal'].includes(input.value);
+        const restricted = picRestricted || recipientRestricted;
+        input.disabled = restricted;
+        input.closest('label').classList.toggle('access-disabled', restricted);
       });
       const warehouseSection = document.getElementById('warehouseAccessSection');
-      warehouseSection.classList.toggle('access-disabled', role === 'ADMIN');
+      warehouseSection.classList.toggle('access-disabled', role === 'ADMIN' || role === 'SIPIL' || role === 'EKSPEDISI');
+      warehouseSection.hidden = role === 'SIPIL' || role === 'EKSPEDISI';
       perbaruiGudangChecklist();
     }
 
@@ -571,7 +581,8 @@
       const baseScope = document.getElementById('userBaruScope').value;
       const container = document.getElementById('userWarehouseChecklist');
       const selected = new Set(Array.from(container.querySelectorAll('input:checked')).map(input => input.value));
-      const list = role === 'ADMIN' ? [] : adminUserWarehouses.filter(item => {
+      const recipientRole = role === 'SIPIL' || role === 'EKSPEDISI';
+      const list = role === 'ADMIN' || recipientRole ? [] : adminUserWarehouses.filter(item => {
         if (role === 'ADMIN_TEKNISI' || (role === 'STAFF_OPERASIONAL' && baseScope === 'ALL')) return true;
         if (role === 'ADMIN_DIVISI') return true;
         return String(item.kodeUnit).toLowerCase() === String(unit).toLowerCase();
@@ -638,7 +649,8 @@
       const selectedModules = Array.from(document.querySelectorAll('input[name="userModules"]:checked')).map(input => input.value);
       const selectedWarehouses = Array.from(document.querySelectorAll('#userWarehouseChecklist input[name="userWarehouses"]:checked'));
       if (!selectedModules.length) return setAdminFormMessage('Pilih minimal satu modul.');
-      if (document.getElementById('userBaruRole').value !== 'ADMIN' && !selectedWarehouses.length) return setAdminFormMessage('Pilih minimal satu gudang.');
+      const selectedRole = document.getElementById('userBaruRole').value;
+      if (selectedRole !== 'ADMIN' && selectedRole !== 'SIPIL' && selectedRole !== 'EKSPEDISI' && !selectedWarehouses.length) return setAdminFormMessage('Pilih minimal satu gudang.');
       if (document.getElementById('userBaruRole').value === 'PIC_GUDANG' && selectedWarehouses.length !== 1) return setAdminFormMessage('PIC Gudang harus diberi tepat satu gudang.');
       const button = document.getElementById('btnBuatUser');
       button.disabled = true;
@@ -697,12 +709,16 @@
       document.getElementById('adminTransactionsCard').hidden = !isAdmin;
       const role = String(user.roleAccess || '').toUpperCase();
       const hasInboxModule = modules.indexOf('portal') >= 0 || modules.indexOf('repair') >= 0 || modules.indexOf('proposal') >= 0;
-      const showInbox = (role === 'ADMIN' || role === 'ADMIN_TEKNISI') && (isAdmin || hasInboxModule);
+      const showInbox = (role === 'ADMIN' || role === 'ADMIN_TEKNISI' || role === 'SIPIL' || role === 'EKSPEDISI') && (isAdmin || hasInboxModule);
       document.getElementById('approvalInbox').hidden = !showInbox;
       if (role === 'STAFF_OPERASIONAL' && hasInboxModule) {
         document.getElementById('approvalInbox').hidden = false;
         document.getElementById('inboxTitle').textContent = 'Pengingat dokumen bertanda tangan';
         document.getElementById('inboxDescription').textContent = 'Pengajuan Anda yang masih perlu dilengkapi dokumen bertanda tangan.';
+      } else if (role === 'SIPIL' || role === 'EKSPEDISI') {
+        document.getElementById('approvalInbox').hidden = false;
+        document.getElementById('inboxTitle').textContent = role === 'SIPIL' ? 'Proposal perbaikan gedung' : 'Permintaan untuk Ekspedisi';
+        document.getElementById('inboxDescription').textContent = 'Daftar pengajuan yang sudah disetujui ADMIN dan diteruskan kepada role Anda.';
       } else {
         document.getElementById('inboxTitle').textContent = 'Menunggu tindakan Anda';
         document.getElementById('inboxDescription').textContent = 'Ringkasan antrean yang perlu ditinjau setelah login.';
