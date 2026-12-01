@@ -1640,50 +1640,61 @@
     } catch (e) { showToast('Gagal mencatat pemenuhan.', 'error'); }
     finally { if (triggerButton) { triggerButton.disabled = false; triggerButton.innerHTML = triggerButton.dataset.originalText || 'Simpan'; } }
   }
-
   let documentUploadPopup=null;
-  function showDocumentUploadPopup(){if(!documentUploadPopup){documentUploadPopup=document.createElement('div');documentUploadPopup.id='documentUploadPopup';documentUploadPopup.setAttribute('role','status');documentUploadPopup.setAttribute('aria-live','assertive');documentUploadPopup.style.cssText='position:fixed;inset:0;z-index:12000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(10,25,17,.58);';documentUploadPopup.innerHTML='<div style="width:min(390px,100%);padding:24px 22px;border:1px solid #dce7df;border-radius:14px;background:#fff;color:#244b34;box-shadow:0 20px 60px rgba(0,0,0,.25);text-align:center;font:600 15px/1.5 system-ui,sans-serif"><i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true" style="font-size:28px;margin-bottom:13px;color:#287044"></i><div>Sedang proses upload dokumen</div><small style="display:block;margin-top:6px;color:#65766a;font-size:12px;font-weight:400">Mohon tunggu, jangan tutup halaman ini.</small></div>';document.body.appendChild(documentUploadPopup);}documentUploadPopup.style.display='flex';}
+  function showDocumentUploadPopup(){
+    if(!documentUploadPopup){
+      documentUploadPopup=document.createElement('div');
+      documentUploadPopup.id='documentUploadPopup';
+      documentUploadPopup.setAttribute('role','status');
+      documentUploadPopup.setAttribute('aria-live','assertive');
+      documentUploadPopup.style.cssText='position:fixed;inset:0;z-index:12000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(10,25,17,.58);';
+      documentUploadPopup.innerHTML='<div style="width:min(390px,100%);padding:24px 22px;border:1px solid #dce7df;border-radius:14px;background:#fff;color:#244b34;box-shadow:0 20px 60px rgba(0,0,0,.25);text-align:center;font:600 15px/1.5 system-ui,sans-serif"><i id="documentUploadPopupIcon" class="fa-solid fa-circle-notch fa-spin" aria-hidden="true" style="font-size:28px;margin-bottom:13px;color:#287044"></i><div id="documentUploadPopupMessage">Sedang proses upload dokumen</div><small id="documentUploadPopupHint" style="display:block;margin-top:6px;color:#65766a;font-size:12px;font-weight:400">Mohon tunggu, jangan tutup halaman ini.</small></div>';
+      document.body.appendChild(documentUploadPopup);
+    }
+    const icon=document.getElementById('documentUploadPopupIcon');
+    if(icon)icon.className='fa-solid fa-circle-notch fa-spin';
+    const message=document.getElementById('documentUploadPopupMessage');
+    if(message)message.textContent='Sedang proses upload dokumen';
+    const hint=document.getElementById('documentUploadPopupHint');
+    if(hint)hint.textContent='Mohon tunggu, jangan tutup halaman ini.';
+    documentUploadPopup.style.display='flex';
+  }
   function hideDocumentUploadPopup(){if(documentUploadPopup)documentUploadPopup.style.display='none';}
-
-  async function uploadDokumenPdf(kodeTiket, documentStage) {
-    const stage = String(documentStage || 'UNIT').toUpperCase();
-    const fileInput = document.getElementById(`filePdfInput_${stage}`);
-    const file = fileInput && fileInput.files && fileInput.files[0];
-    if (!file) return showToast('Pilih file PDF terlebih dahulu.', 'error');
-    if (file.type !== 'application/pdf') return showToast('File harus berformat PDF.', 'error');
-    if (file.size > 10 * 1024 * 1024) return showToast('Ukuran file maksimal 10 MB.', 'error');
-    const button = fileInput.parentElement.querySelector('button[onclick*="uploadDokumenPdf"]');
-    const originalText = button && button.innerHTML;
-    if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyiapkan dokumen…'; }
-    try {
-      const base64Data = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
-        reader.onerror = () => reject(new Error('PDF gagal dibaca.'));
-        reader.readAsDataURL(file);
-      });
-      if (button) button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mengunggah dokumen…';
-      showDocumentUploadPopup();
-      const json = await (await postPayload({action: 'uploadPdfTiket', token: sesiUser.token, kodeTiket, documentStage: stage, fileName: file.name, fileData: base64Data})).json();
-      if (cekSesiBerakhir(json)) return;
-      if (json.status !== 'success') throw new Error(json.message || 'Scan dokumen gagal diunggah.');
-      [groupedTickets, adminQueueTickets].forEach(list => list.forEach(ticket => {
-        if (ticket.kodeTiket !== kodeTiket) return;
-        ticket.dokumenPdf = json.fileUrl;
-        if (stage === 'TEKNISI') ticket.dokumenTeknisiUrl = json.fileUrl;
-        else ticket.dokumenUnitUrl = json.fileUrl;
-        ticket.items.forEach(item => {
-          if (stage === 'TEKNISI') item.dokumenTeknisiUrl = json.fileUrl;
-          else item.dokumenUnitUrl = json.fileUrl;
-          item.dokumenPdf = json.fileUrl;
-        });
-      }));
-      showToast(json.message || 'Scan dokumen berhasil diunggah.');
-      await bukaDetailTiket(kodeTiket);
-    } catch (error) { showToast(error.message || 'Gagal mengunggah scan dokumen.', 'error'); }
-    finally { hideDocumentUploadPopup(); if (button) { button.disabled = false; button.removeAttribute('aria-busy'); button.innerHTML = originalText || '<i class="fa-solid fa-upload"></i> Upload scan'; } }
+  function finishDocumentUploadPopup(success,message){
+    const icon=document.getElementById('documentUploadPopupIcon');
+    if(icon){icon.className=success?'fa-solid fa-circle-check':'fa-solid fa-circle-exclamation';icon.style.color=success?'#287044':'#a52b22';}
+    const label=document.getElementById('documentUploadPopupMessage');
+    if(label)label.textContent=message||(success?'Dokumen berhasil diunggah.':'Upload dokumen gagal.');
+    const hint=document.getElementById('documentUploadPopupHint');
+    if(hint)hint.textContent=success?'Upload selesai.':'Periksa pesan ini lalu coba kembali.';
+    return new Promise(resolve=>setTimeout(()=>{hideDocumentUploadPopup();resolve();},success?650:1100));
   }
 
+  async function uploadDokumenPdf(kodeTiket, documentStage) {
+    const stage=String(documentStage||'UNIT').toUpperCase();
+    const fileInput=document.getElementById(`filePdfInput_${stage}`);
+    const file=fileInput&&fileInput.files&&fileInput.files[0];
+    if(!file)return showToast('Pilih file PDF terlebih dahulu.','error');
+    if(file.type!=='application/pdf'||!file.name.toLowerCase().endsWith('.pdf'))return showToast('File harus berformat PDF.','error');
+    if(file.size>10*1024*1024)return showToast('Ukuran file maksimal 10 MB.','error');
+    const button=fileInput.parentElement.querySelector('button[onclick*="uploadDokumenPdf"]');
+    const originalText=button&&button.innerHTML;
+    let uploadSucceeded=false,uploadMessage='Upload dokumen gagal.';
+    if(button){button.disabled=true;button.setAttribute('aria-busy','true');button.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Menyiapkan dokumen…';}
+    showDocumentUploadPopup();
+    try{
+      const base64Data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||'').split(',')[1]||'');reader.onerror=()=>reject(new Error('PDF gagal dibaca.'));reader.readAsDataURL(file);});
+      if(button)button.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Mengunggah dokumen…';
+      const response=await postPayload({action:'uploadPdfTiket',token:sesiUser.token,kodeTiket,documentStage:stage,fileName:file.name,fileData:base64Data});
+      const json=await response.json();
+      if(cekSesiBerakhir(json)){uploadMessage='Sesi berakhir. Silakan masuk kembali.';return;}
+      if(json.status!=='success')throw new Error(json.message||'Scan dokumen gagal diunggah.');
+      uploadSucceeded=true;uploadMessage=json.message||'Dokumen berhasil diunggah.';
+      [groupedTickets,adminQueueTickets].forEach(list=>list.forEach(ticket=>{if(ticket.kodeTiket!==kodeTiket)return;ticket.dokumenPdf=json.fileUrl;if(stage==='TEKNISI')ticket.dokumenTeknisiUrl=json.fileUrl;else ticket.dokumenUnitUrl=json.fileUrl;ticket.items.forEach(item=>{if(stage==='TEKNISI')item.dokumenTeknisiUrl=json.fileUrl;else item.dokumenUnitUrl=json.fileUrl;item.dokumenPdf=json.fileUrl;});}));
+      await bukaDetailTiket(kodeTiket);
+    }catch(error){uploadMessage=error.message||'Gagal mengunggah scan dokumen.';}
+    finally{await finishDocumentUploadPopup(uploadSucceeded,uploadMessage);if(button){button.disabled=false;button.removeAttribute('aria-busy');button.innerHTML=originalText||'<i class="fa-solid fa-upload"></i> Upload scan';}if(!uploadSucceeded)showToast(uploadMessage,'error');}
+  }
   async function uploadFotoBarang(kodeTiket, noItem) {
     const input = document.getElementById(`fotoBarang_${Number(noItem)}`);
     const files = Array.from(input && input.files || []);
