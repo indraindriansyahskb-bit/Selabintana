@@ -778,21 +778,18 @@
         <form id="formPemakaianPakanBulk">
           <div class="form-row">
             <div class="form-group"><label for="pemakaianPakanTanggal">Tanggal transaksi pemakaian</label><input type="date" id="pemakaianPakanTanggal" required><small id="pemakaianPakanTanggalHint" style="display:block;margin-top:5px;color:var(--erp-text-muted);">Tanggal hari ini digunakan. Pilihan tanggal lama hanya tersedia saat admin membuka kunci.</small></div>
-            <div class="form-group"><label for="pemakaianPakanCatatan">Catatan umum (opsional)</label><input type="text" id="pemakaianPakanCatatan" maxlength="500" placeholder="Contoh: pembagian pakan harian"></div>
+            <div class="form-group"><label for="pemakaianBulkGudang">Gudang sumber</label><select id="pemakaianBulkGudang" onchange="ubahGudangPemakaianBulk()" required><option value="">-- Pilih gudang pakan / OVK --</option></select></div>
           </div>
-          <div class="form-row">
-            <div class="form-group"><label for="pemakaianBulkGudang">Pilih gudang terlebih dahulu</label><select id="pemakaianBulkGudang" onchange="ubahGudangPemakaianBulk()" required><option value="">-- Pilih gudang pakan / OVK --</option></select></div>
-          <div class="form-group"><label for="pemakaianBulkBarang">Pilih satu barang untuk beberapa lokasi</label><select id="pemakaianBulkBarang" onchange="ubahBarangPemakaianBulk()" required disabled><option value="">-- Pilih gudang dahulu --</option></select><small id="pemakaianBulkStokHint" style="display:block;margin-top:5px;color:var(--erp-text-muted);">Pilih gudang untuk melihat barang yang tersedia.</small></div>
+          <div class="form-group"><label for="pemakaianPakanCatatan">Catatan umum (opsional)</label><input type="text" id="pemakaianPakanCatatan" maxlength="500" placeholder="Contoh: pembagian pakan harian"></div>
+          <div id="pemakaianBulkStokHint" class="bulk-feed-overview" role="status">Pilih gudang sumber untuk mulai menambahkan barang.</div>
+          <div class="bulk-feed-toolbar">
+            <div><b>Daftar barang dan peruntukan</b><small>Tambahkan barang, lalu isi satu atau beberapa kandang/lokasi untuk setiap barang.</small></div>
+            <button id="tambahItemPemakaianBulkBtn" type="button" class="btn btn-primary" onclick="tambahItemPemakaianBulk()" disabled><i class="fa-solid fa-plus"></i> Tambah barang</button>
           </div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 10px;">
-            <b>Daftar lokasi / peruntukan untuk barang terpilih</b>
-            <button id="tambahBarisPemakaianBulkBtn" type="button" class="btn btn-outline btn-sm" onclick="tambahBarisPemakaianPakan()" disabled><i class="fa-solid fa-plus"></i> Tambah lokasi</button>
-          </div>
-          <small style="display:block;margin-bottom:10px;color:var(--erp-text-muted);">Pilih gudang dan satu barang. Daftar lokasi di bawah dapat digulir; total pemakaian tidak boleh melebihi stok tersedia.</small>
-          <div id="pemakaianPakanRows"></div>
-          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:15px;">
+          <div id="pemakaianPakanRows" class="bulk-feed-item-list" aria-live="polite"><p class="bulk-feed-empty">Pilih gudang untuk melihat barang pakan/OVK yang memiliki stok.</p></div>
+          <div class="bulk-feed-actions">
             <button type="button" onclick="tutupModal('modalPemakaian')" class="btn btn-outline">Batal</button>
-            <button type="submit" class="btn btn-warning"><i class="fa-solid fa-floppy-disk"></i> Simpan Semua Pemakaian</button>
+            <button type="submit" class="btn btn-warning"><i class="fa-solid fa-floppy-disk"></i> Simpan Pemakaian</button>
           </div>
         </form>
       </div>
@@ -801,12 +798,15 @@
 </div>
 
 <style>
-  /* Keep bulk-use controls in view; scroll only the growing location list. */
+  /* Larger multi-item usage workspace; only the item/location list scrolls. */
   #modalPemakaian.bulk-mode .modal-content {
     display: flex;
     flex-direction: column;
-    max-height: calc(100vh - 40px);
-    max-height: calc(100dvh - 40px);
+    width: min(1120px, calc(100vw - 48px));
+    max-width: 1120px;
+    height: min(900px, calc(100vh - 40px));
+    height: min(900px, calc(100dvh - 40px));
+    max-height: none;
   }
   #modalPemakaian.bulk-mode .modal-header { flex: 0 0 auto; }
   #modalPemakaian.bulk-mode .modal-body {
@@ -815,7 +815,7 @@
     flex-direction: column;
     min-height: 0;
     overflow: hidden;
-    padding: 14px 18px;
+    padding: 18px 22px;
   }
   #modalPemakaian.bulk-mode .erp-filter-bar { flex: 0 0 auto; }
   #bulkFeedPanel:not([hidden]) {
@@ -833,52 +833,69 @@
     overflow: hidden;
   }
   #formPemakaianPakanBulk > .form-row,
-  #formPemakaianPakanBulk > div:not(#pemakaianPakanRows),
-  #formPemakaianPakanBulk > small { flex: 0 0 auto; }
-  #formPemakaianPakanBulk > .form-row { margin-bottom: 7px; }
-  #formPemakaianPakanBulk .form-group { margin-bottom: 7px; }
-  #formPemakaianPakanBulk > small { margin-bottom: 6px !important; }
+  #formPemakaianPakanBulk > .form-group,
+  #formPemakaianPakanBulk > .bulk-feed-overview,
+  #formPemakaianPakanBulk > .bulk-feed-toolbar,
+  #formPemakaianPakanBulk > .bulk-feed-actions { flex: 0 0 auto; }
+  #formPemakaianPakanBulk > .form-row { gap: 16px; margin-bottom: 4px; }
+  #formPemakaianPakanBulk .form-group { margin-bottom: 10px; }
+  #formPemakaianPakanBulk label { font-size: 12px; }
+  #formPemakaianPakanBulk input,
+  #formPemakaianPakanBulk select { min-height: 42px; font-size: 14px; }
+  .bulk-feed-overview { margin: 2px 0 12px; padding: 10px 12px; border: 1px solid var(--erp-border-light); border-radius: 8px; background: #f6f9f7; color: var(--erp-text-muted); font-size: 12px; }
+  .bulk-feed-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex:0 0 auto; margin: 2px 0 8px; }
+  .bulk-feed-toolbar small { display:block; margin-top:3px; color:var(--erp-text-muted); font-size:11px; }
   #pemakaianPakanRows {
     flex: 1 1 auto;
-    min-height: 84px;
+    min-height: 120px;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
-    padding: 2px 5px 2px 0;
+    padding: 2px 6px 8px 0;
   }
-  #formPemakaianPakanBulk > div:last-child {
+  .bulk-feed-item-card { margin: 0 0 12px; padding: 14px; border: 1px solid var(--erp-border-light); border-left: 4px solid var(--erp-primary); border-radius: 10px; background: #fff; }
+  .bulk-feed-item-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
+  .bulk-feed-item-title { font-weight:800; color:var(--erp-primary); }
+  .bulk-feed-item-grid { display:grid; grid-template-columns:minmax(280px, .9fr) minmax(360px, 1.5fr); gap:14px; align-items:start; }
+  .bulk-feed-item-grid .form-group { min-width:0; }
+  .bulk-feed-item-summary { padding:10px 12px; border-radius:8px; background:#f6f9f7; color:var(--erp-text-muted); font-size:12px; }
+  .bulk-feed-item-summary.over { background:#fff0ee; color:var(--erp-danger); }
+  .bulk-feed-location-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:4px 0 7px; font-size:12px; font-weight:700; }
+  .bulk-feed-locations { display:grid; gap:7px; }
+  .bulk-feed-empty { padding:28px 16px; border:1px dashed var(--erp-border); border-radius:9px; color:var(--erp-text-muted); text-align:center; }
+  #formPemakaianPakanBulk > .bulk-feed-actions {
     flex: 0 0 auto;
-    margin-top: 8px !important;
-    padding-top: 10px;
+    display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;
+    margin-top: 10px !important;
+    padding-top: 12px;
     border-top: 1px solid var(--erp-border-light);
   }
-  #pemakaianPakanRows .bulk-feed-row {
+  .bulk-feed-row {
     display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr) 38px;
-    gap: 8px;
+    grid-template-columns: minmax(180px, 1fr) minmax(120px, .55fr) 40px;
+    gap: 10px;
     align-items: end;
     box-sizing: border-box;
   }
-  #pemakaianPakanRows .bulk-feed-row > .form-group,
-  #pemakaianPakanRows .bulk-feed-row input { min-width: 0; width: 100%; box-sizing: border-box; }
-  #pemakaianPakanRows .bulk-feed-row > button { min-width: 0; padding-left: 8px; padding-right: 8px; }
+  .bulk-feed-row > .form-group,
+  .bulk-feed-row input { min-width: 0; width: 100%; box-sizing: border-box; }
+  .bulk-feed-row > button { min-width: 0; padding-left: 8px; padding-right: 8px; }
 
   @media (max-width: 720px) {
     #modalPemakaian.bulk-mode { padding: 8px; }
-    #modalPemakaian.bulk-mode .modal-content { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+    #modalPemakaian.bulk-mode .modal-content { width:100%; height:calc(100vh - 16px); height:calc(100dvh - 16px); max-height:none; }
     #modalPemakaian.bulk-mode .modal-body { padding: 12px; }
-    #modalPemakaian.bulk-mode #pemakaianPakanRows { min-height: 64px; }
-    #pemakaianPakanRows .bulk-feed-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 38px; }
-    #pemakaianPakanRows .bulk-feed-row > .form-group:first-child { grid-column: 1; }
-    #pemakaianPakanRows .bulk-feed-row > .form-group:nth-child(2) { grid-column: 2; }
-    #pemakaianPakanRows .bulk-feed-row > button { grid-column: 3; justify-self: stretch; }
+    #modalPemakaian.bulk-mode #pemakaianPakanRows { min-height: 80px; }
+    .bulk-feed-item-grid { grid-template-columns:minmax(0, 1fr); gap:8px; }
+    .bulk-feed-item-card { padding:10px; }
+    .bulk-feed-row { grid-template-columns:minmax(0,1fr) minmax(105px,.6fr) 38px; gap:7px; }
   }
   @media (max-width: 420px) {
-    #pemakaianPakanRows .bulk-feed-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-    #pemakaianPakanRows .bulk-feed-row > .form-group:first-child { grid-column: 1; }
-    #pemakaianPakanRows .bulk-feed-row > .form-group:nth-child(2) { grid-column: 1; }
-    #pemakaianPakanRows .bulk-feed-row > .form-group:nth-child(3) { grid-column: 2; }
-    #pemakaianPakanRows .bulk-feed-row > button { grid-column: 1 / -1; justify-self: end; }
+    .bulk-feed-toolbar { align-items:flex-start; flex-direction:column; }
+    .bulk-feed-row { grid-template-columns:minmax(0,1fr) 38px; }
+    .bulk-feed-row > .form-group:first-child { grid-column:1 / -1; }
+    .bulk-feed-row > .form-group:nth-child(2) { grid-column:1; }
+    .bulk-feed-row > button { grid-column:2; justify-self:stretch; }
   }
 </style>
 
@@ -1029,7 +1046,7 @@
   let jurnalLoaded = false; let stockAuditLoaded = false; let correctionHistoryLoaded = false;
   let deletableTransactionRows = []; let deleteCandidatesLoaded = false; let deletedHistoryLoaded = false;
   let openingStockRowCounter = 0;
-  let pemakaianPakanRowCounter = 0;
+  let pemakaianPakanRowCounter = 0; let pemakaianBulkItemCounter = 0;
   let masterBarangData = []; let masterBarangCategories = ['PAKAN', 'OBAT', 'VAKSIN', 'VITAMIN', 'KIMIA', 'PERALATAN', 'LAINNYA'];
   let masterCategoriesLoaded = false; let masterCategoriesLoading = false;
 
@@ -1052,7 +1069,7 @@
   }
 
   function aktifkanPencarianSelectBarang() {
-    const ids = ['penTicketItem', 'stockItemHistoryItem', 'koreksiBarang', 'pemBarangPilih', 'pemakaianBulkBarang', 'trTicketItem', 'trBarangAsal', 'intraStockSource'];
+    const ids = ['penTicketItem', 'stockItemHistoryItem', 'koreksiBarang', 'pemBarangPilih', 'trTicketItem', 'trBarangAsal', 'intraStockSource'];
     ids.forEach(id => {
       const select = document.getElementById(id);
       if (!select || select.dataset.searchable === 'true') return;
@@ -1693,88 +1710,135 @@
     });
     select.innerHTML = '<option value="">-- Pilih gudang pakan / OVK --</option>' + [...options.entries()].map(([value, item]) => `<option value="${escapeHtml(value)}">${escapeHtml(item.namaGudang)} · ${escapeHtml(item.kodeUnit)} / ${escapeHtml(item.kodeGudang)}</option>`).join('');
     if (options.has(currentValue)) select.value = currentValue;
-    if (select.value) populateBarangPemakaianBulk();
+    if (select.value && !document.querySelector('#pemakaianPakanRows .bulk-feed-item-card')) ubahGudangPemakaianBulk();
+    else if (select.value) perbaruiRingkasanPemakaianBulk();
   }
 
   function ubahGudangPemakaianBulk() {
-    const itemSelect = document.getElementById('pemakaianBulkBarang');
     const rows = document.getElementById('pemakaianPakanRows');
-    itemSelect.value = '';
-    rows.innerHTML = '';
+    rows.innerHTML = '<p class="bulk-feed-empty">Pilih barang untuk menambahkan alokasi kandang/lokasi.</p>';
     pemakaianPakanRowCounter = 0;
-    itemSelect.disabled = !document.getElementById('pemakaianBulkGudang').value;
-    document.getElementById('tambahBarisPemakaianBulkBtn').disabled = true;
-    populateBarangPemakaianBulk();
+    pemakaianBulkItemCounter = 0;
+    const hasWarehouse = Boolean(document.getElementById('pemakaianBulkGudang').value);
+    document.getElementById('tambahItemPemakaianBulkBtn').disabled = !hasWarehouse;
+    document.getElementById('pemakaianBulkStokHint').textContent = hasWarehouse
+      ? 'Tambahkan beberapa barang. Setiap barang dapat memiliki satu atau lebih kandang/lokasi pemakaian.'
+      : 'Pilih gudang sumber untuk mulai menambahkan barang.';
+    if (hasWarehouse) tambahItemPemakaianBulk();
   }
 
-  function populateBarangPemakaianBulk() {
-    const warehouseSelect = document.getElementById('pemakaianBulkGudang');
-    const itemSelect = document.getElementById('pemakaianBulkBarang');
-    if (!warehouseSelect || !itemSelect) return;
-    const previousItem = itemSelect.value;
+  function getGudangPemakaianBulk() {
     let selectedWarehouse = {};
-    try { selectedWarehouse = JSON.parse(warehouseSelect.value || '{}'); } catch (error) {}
-    if (!selectedWarehouse.kodeUnit || !selectedWarehouse.kodeGudang) {
-      itemSelect.innerHTML = '<option value="">-- Pilih gudang dahulu --</option>';
-      itemSelect.disabled = true;
-      document.getElementById('pemakaianBulkStokHint').textContent = 'Pilih gudang untuk melihat barang yang tersedia.';
-      return;
-    }
-    const options = daftarOpsiStokPakan().filter(item => String(item.kodeUnit).toLowerCase() === String(selectedWarehouse.kodeUnit).toLowerCase() && String(item.kodeGudang).toLowerCase() === String(selectedWarehouse.kodeGudang).toLowerCase());
-    itemSelect.innerHTML = '<option value="">-- Pilih barang --</option>' + options.map(item => {
-      const value = JSON.stringify({kodeBarang: item.kodeBarang, kodeUnit: item.kodeUnit, kodeGudang: item.kodeGudang});
-      return `<option value="${escapeHtml(value)}">${escapeHtml(item.namaBarang)} · sisa ${formatNumber(item.sisaStok)} ${escapeHtml(item.satuan)}</option>`;
-    }).join('');
-    itemSelect.disabled = false;
-    itemSelect.value = options.some(item => JSON.stringify({kodeBarang: item.kodeBarang, kodeUnit: item.kodeUnit, kodeGudang: item.kodeGudang}) === previousItem) ? previousItem : '';
-    const hint = document.getElementById('pemakaianBulkStokHint');
-    hint.style.color = 'var(--erp-text-muted)';
-    if (itemSelect.value) perbaruiTotalPemakaianBulk();
-    else hint.textContent = options.length ? 'Pilih satu barang untuk membagi pemakaian ke beberapa lokasi.' : 'Tidak ada barang pakan / OVK dengan stok tersedia di gudang ini.';
+    try { selectedWarehouse = JSON.parse(document.getElementById('pemakaianBulkGudang').value || '{}'); } catch (error) {}
+    return selectedWarehouse;
   }
 
-  function ubahBarangPemakaianBulk() {
-    const selected = ambilBarangPemakaianBulk();
-    const addButton = document.getElementById('tambahBarisPemakaianBulkBtn');
-    addButton.disabled = !selected;
-    document.getElementById('pemakaianPakanRows').innerHTML = '';
-    pemakaianPakanRowCounter = 0;
-    if (!selected) {
-      document.getElementById('pemakaianBulkStokHint').textContent = 'Pilih barang untuk mulai membagi pemakaian per kandang.';
-      return;
-    }
-    const item = rawStokList.find(stock => String(stock.kodeBarang) === String(selected.kodeBarang) && String(stock.kodeUnit) === String(selected.kodeUnit) && String(stock.kodeGudang) === String(selected.kodeGudang));
-    document.getElementById('pemakaianBulkStokHint').textContent = item ? `Stok tersedia: ${formatNumber(item.sisaStok)} ${item.satuan}. Total seluruh kandang harus sama dengan atau kurang dari stok ini.` : 'Stok tidak tersedia; muat ulang data.';
-    tambahBarisPemakaianPakan();
+  function getOpsiBarangPemakaianBulk() {
+    const warehouse = getGudangPemakaianBulk();
+    if (!warehouse.kodeUnit || !warehouse.kodeGudang) return [];
+    return daftarOpsiStokPakan().filter(item => String(item.kodeUnit).toLowerCase() === String(warehouse.kodeUnit).toLowerCase() && String(item.kodeGudang).toLowerCase() === String(warehouse.kodeGudang).toLowerCase());
   }
 
-  function ambilBarangPemakaianBulk() {
-    try { return JSON.parse(document.getElementById('pemakaianBulkBarang').value || ''); } catch (error) { return null; }
+  function ambilPilihanBarangBulk(select) {
+    try { return JSON.parse(select && select.value || ''); } catch (error) { return null; }
   }
 
-  function tambahBarisPemakaianPakan() {
+  function refreshPilihanBarangBulk() {
+    const cards = [...document.querySelectorAll('#pemakaianPakanRows .bulk-feed-item-card')];
+    const selectedByCard = new Map(cards.map(card => [card.dataset.itemId, card.querySelector('.bulk-feed-item-select').value]));
+    const allOptions = getOpsiBarangPemakaianBulk();
+    cards.forEach(card => {
+      const select = card.querySelector('.bulk-feed-item-select');
+      const ownValue = selectedByCard.get(card.dataset.itemId) || '';
+      const takenElsewhere = new Set(cards.filter(other => other !== card).map(other => selectedByCard.get(other.dataset.itemId)).filter(Boolean));
+      const options = allOptions.filter(item => {
+        const value = JSON.stringify({kodeBarang:item.kodeBarang,kodeUnit:item.kodeUnit,kodeGudang:item.kodeGudang});
+        return !takenElsewhere.has(value) || value === ownValue;
+      });
+      select.innerHTML = '<option value="">-- Pilih barang --</option>' + options.map(item => {
+        const value = JSON.stringify({kodeBarang:item.kodeBarang,kodeUnit:item.kodeUnit,kodeGudang:item.kodeGudang});
+        return `<option value="${escapeHtml(value)}">${escapeHtml(item.namaBarang)} · stok ${formatNumber(item.sisaStok)} ${escapeHtml(item.satuan)}</option>`;
+      }).join('');
+      select.value = options.some(item => JSON.stringify({kodeBarang:item.kodeBarang,kodeUnit:item.kodeUnit,kodeGudang:item.kodeGudang}) === ownValue) ? ownValue : '';
+      select.disabled = !options.length;
+      if (!options.length) select.innerHTML = '<option value="">Tidak ada barang lain dengan stok</option>';
+    });
+    const addButton = document.getElementById('tambahItemPemakaianBulkBtn');
+    if (addButton) addButton.disabled = !getGudangPemakaianBulk().kodeGudang || allOptions.length <= cards.length;
+  }
+
+  function tambahItemPemakaianBulk() {
     const container = document.getElementById('pemakaianPakanRows');
-    if (!ambilBarangPemakaianBulk()) return showToast('Pilih gudang dan satu barang terlebih dahulu.', 'error');
-    if (container.querySelectorAll('.bulk-feed-row').length >= 100) return showToast('Maksimal 100 baris pemakaian dalam satu formulir.', 'error');
+    const warehouse = getGudangPemakaianBulk();
+    if (!warehouse.kodeUnit || !warehouse.kodeGudang) return showToast('Pilih gudang sumber terlebih dahulu.', 'error');
+    const allOptions = getOpsiBarangPemakaianBulk();
+    const existingKeys = new Set([...document.querySelectorAll('#pemakaianPakanRows .bulk-feed-item-select')].map(select => select.value).filter(Boolean));
+    const available = allOptions.filter(item => !existingKeys.has(JSON.stringify({kodeBarang:item.kodeBarang,kodeUnit:item.kodeUnit,kodeGudang:item.kodeGudang})));
+    if (!available.length) return showToast('Semua barang pakan/OVK dengan stok di gudang ini sudah ditambahkan.', 'error');
+    container.querySelector('.bulk-feed-empty')?.remove();
+    const itemId = `bulkItem_${++pemakaianBulkItemCounter}`;
+    const card = document.createElement('section');
+    card.className = 'bulk-feed-item-card';
+    card.dataset.itemId = itemId;
+    card.innerHTML = `<div class="bulk-feed-item-head"><span class="bulk-feed-item-title">Barang #${pemakaianBulkItemCounter}</span><button type="button" class="btn btn-outline btn-sm" style="color:var(--erp-danger)" onclick="hapusItemPemakaianBulk('${itemId}')"><i class="fa-solid fa-trash"></i> Hapus barang</button></div><div class="bulk-feed-item-grid"><div><div class="form-group"><label>Nama barang · stok tersedia</label><select class="bulk-feed-item-select" required onchange="ubahBarangPemakaianBulk(this)"><option value="">-- Pilih barang --</option></select></div><div class="bulk-feed-item-summary">Pilih barang untuk melihat stok dan total pemakaian.</div></div><div><div class="bulk-feed-location-head"><span>Lokasi / kandang dan jumlah</span><button type="button" class="btn btn-outline btn-sm bulk-feed-add-location" onclick="tambahBarisPemakaianPakan('${itemId}')" disabled><i class="fa-solid fa-plus"></i> Tambah lokasi</button></div><div class="bulk-feed-locations"></div></div></div>`;
+    container.appendChild(card);
+    refreshPilihanBarangBulk();
+    const summary = document.getElementById('pemakaianBulkStokHint');
+    if (summary) summary.textContent = `${container.querySelectorAll('.bulk-feed-item-card').length} barang ditambahkan. Setiap barang dapat dialokasikan ke beberapa kandang/lokasi.`;
+    perbaruiRingkasanPemakaianBulk();
+  }
+
+  function hapusItemPemakaianBulk(itemId) {
+    const card = document.querySelector(`#pemakaianPakanRows .bulk-feed-item-card[data-item-id="${itemId}"]`);
+    if (card) card.remove();
+    const container = document.getElementById('pemakaianPakanRows');
+    if (!container.querySelector('.bulk-feed-item-card')) container.innerHTML = '<p class="bulk-feed-empty">Tambahkan barang untuk mengisi pemakaian.</p>';
+    refreshPilihanBarangBulk();
+    perbaruiRingkasanPemakaianBulk();
+  }
+
+  function ubahBarangPemakaianBulk(select) {
+    const card = select.closest('.bulk-feed-item-card');
+    if (!card) return;
+    card.querySelector('.bulk-feed-locations').innerHTML = '';
+    const selected = ambilPilihanBarangBulk(select);
+    const addButton = card.querySelector('.bulk-feed-add-location');
+    addButton.disabled = !selected;
+    refreshPilihanBarangBulk();
+    if (selected) tambahBarisPemakaianPakan(card.dataset.itemId);
+    perbaruiRingkasanPemakaianBulk();
+  }
+
+  function tambahBarisPemakaianPakan(itemId) {
+    const card = document.querySelector(`#pemakaianPakanRows .bulk-feed-item-card[data-item-id="${itemId}"]`);
+    if (!card || !ambilPilihanBarangBulk(card.querySelector('.bulk-feed-item-select'))) return showToast('Pilih barang pada kartu ini terlebih dahulu.', 'error');
+    if (document.querySelectorAll('#pemakaianPakanRows .bulk-feed-row').length >= 100) return showToast('Maksimal 100 baris lokasi untuk seluruh barang dalam satu transaksi.', 'error');
     const rowId = ++pemakaianPakanRowCounter;
     const row = document.createElement('div');
     row.className = 'bulk-feed-row';
-    row.style.cssText = 'gap:8px;align-items:end;padding:10px;margin-bottom:8px;border:1px solid var(--erp-border);border-radius:8px;background:#fff;';
-    row.innerHTML = `<div class="form-group" style="margin:0;"><label for="feedCage_${rowId}">Lokasi / peruntukan ${rowId}</label><input id="feedCage_${rowId}" class="bulk-feed-cage" type="text" maxlength="120" list="listKandangPemakaian" placeholder="Kandang BD01 atau Gudang Telur" required></div>
-      <div class="form-group" style="margin:0;"><label for="feedQty_${rowId}">Jumlah</label><input id="feedQty_${rowId}" class="bulk-feed-quantity" type="number" min="0.001" max="1000000000" step="any" required></div>
-      <button type="button" class="btn btn-outline btn-sm" style="color:var(--erp-danger);margin-bottom:1px;" aria-label="Hapus baris lokasi" onclick="this.closest('.bulk-feed-row').remove();perbaruiTotalPemakaianBulk()"><i class="fa-solid fa-trash"></i></button>`;
-    container.appendChild(row);
-    row.querySelector('.bulk-feed-quantity').addEventListener('input', perbaruiTotalPemakaianBulk);
+    row.innerHTML = `<div class="form-group" style="margin:0;"><label for="feedCage_${rowId}">Lokasi / kandang</label><input id="feedCage_${rowId}" class="bulk-feed-cage" type="text" maxlength="120" list="listKandangPemakaian" placeholder="Kandang BD01 atau Gudang Telur" required></div>
+      <div class="form-group" style="margin:0;"><label for="feedQty_${rowId}">Jumlah</label><input id="feedQty_${rowId}" class="bulk-feed-quantity" type="number" min="0.001" max="1000000000" step="any" placeholder="0" required></div>
+      <button type="button" class="btn btn-outline btn-sm" style="color:var(--erp-danger);margin-bottom:1px;" aria-label="Hapus baris lokasi" onclick="this.closest('.bulk-feed-row').remove();perbaruiRingkasanPemakaianBulk()"><i class="fa-solid fa-trash"></i></button>`;
+    card.querySelector('.bulk-feed-locations').appendChild(row);
+    row.querySelector('.bulk-feed-quantity').addEventListener('input', perbaruiRingkasanPemakaianBulk);
+    perbaruiRingkasanPemakaianBulk();
   }
 
-  function perbaruiTotalPemakaianBulk() {
-    const selection = ambilBarangPemakaianBulk();
-    const item = selection && rawStokList.find(stock => String(stock.kodeBarang) === String(selection.kodeBarang) && String(stock.kodeUnit) === String(selection.kodeUnit) && String(stock.kodeGudang) === String(selection.kodeGudang));
-    const total = [...document.querySelectorAll('#pemakaianPakanRows .bulk-feed-quantity')].reduce((sum, input) => sum + (Number(input.value) || 0), 0);
-    const hint = document.getElementById('pemakaianBulkStokHint');
-    if (!item) return;
-    hint.textContent = `Total dialokasikan ${formatNumber(total)} ${item.satuan} dari ${formatNumber(item.sisaStok)} ${item.satuan} tersedia.`;
-    hint.style.color = total > Number(item.sisaStok) ? 'var(--erp-danger)' : 'var(--erp-text-muted)';
+  function perbaruiRingkasanPemakaianBulk() {
+    const cards = [...document.querySelectorAll('#pemakaianPakanRows .bulk-feed-item-card')];
+    cards.forEach(card => {
+      const selected = ambilPilihanBarangBulk(card.querySelector('.bulk-feed-item-select'));
+      const stock = selected && rawStokList.find(item => String(item.kodeBarang) === String(selected.kodeBarang) && String(item.kodeUnit) === String(selected.kodeUnit) && String(item.kodeGudang) === String(selected.kodeGudang));
+      const rows = [...card.querySelectorAll('.bulk-feed-row')];
+      const total = rows.reduce((sum, row) => sum + (Number(row.querySelector('.bulk-feed-quantity').value) || 0), 0);
+      const summary = card.querySelector('.bulk-feed-item-summary');
+      if (!stock) { summary.textContent = 'Pilih barang untuk melihat stok dan total pemakaian.'; summary.classList.remove('over'); return; }
+      const exceeds = total > Number(stock.sisaStok || 0);
+      summary.textContent = `Dialokasikan ${formatNumber(total)} ${stock.satuan} dari ${formatNumber(stock.sisaStok)} ${stock.satuan} tersedia · ${rows.length} lokasi`;
+      summary.classList.toggle('over', exceeds);
+    });
+    const overview = document.getElementById('pemakaianBulkStokHint');
+    if (overview) overview.textContent = `${cards.length} barang · ${document.querySelectorAll('#pemakaianPakanRows .bulk-feed-row').length} baris lokasi. Periksa alokasi setiap barang sebelum disimpan.`;
   }
 
   function renderPemakaianPerKandang(rows) {
@@ -3609,15 +3673,24 @@
   document.getElementById('formPemakaianPakanBulk').addEventListener('submit', async function(event) {
     event.preventDefault();
     if (!this.reportValidity()) return;
-    const selectedItem = ambilBarangPemakaianBulk();
-    if (!selectedItem) return showToast('Pilih gudang dan satu barang terlebih dahulu.', 'error');
-    const lines = Array.from(document.querySelectorAll('#pemakaianPakanRows .bulk-feed-row')).map(row => {
-      return Object.assign({}, selectedItem, {lokasiKandang: row.querySelector('.bulk-feed-cage').value.trim(), jumlah: row.querySelector('.bulk-feed-quantity').value});
-    });
-    if (!lines.length) return showToast('Tambahkan minimal satu lokasi atau peruntukan.', 'error');
-    const selectedStock = rawStokList.find(item => String(item.kodeBarang) === String(selectedItem.kodeBarang) && String(item.kodeUnit) === String(selectedItem.kodeUnit) && String(item.kodeGudang) === String(selectedItem.kodeGudang));
-    const totalUsage = lines.reduce((total, item) => total + Number(item.jumlah || 0), 0);
-    if (!selectedStock || totalUsage > Number(selectedStock.sisaStok || 0)) return showToast('Total pemakaian melebihi stok barang yang tersedia.', 'error');
+    const cards = [...document.querySelectorAll('#pemakaianPakanRows .bulk-feed-item-card')];
+    if (!cards.length) return showToast('Tambahkan minimal satu barang untuk dipakai.', 'error');
+    const lines = [];
+    for (const card of cards) {
+      const selectedItem = ambilPilihanBarangBulk(card.querySelector('.bulk-feed-item-select'));
+      if (!selectedItem) return showToast('Pilih barang pada setiap kelompok barang.', 'error');
+      const itemRows = [...card.querySelectorAll('.bulk-feed-row')];
+      if (!itemRows.length) return showToast(`Tambahkan lokasi pemakaian untuk ${card.querySelector('.bulk-feed-item-select').selectedOptions[0]?.textContent || 'barang ini'}.`, 'error');
+      const selectedStock = rawStokList.find(item => String(item.kodeBarang) === String(selectedItem.kodeBarang) && String(item.kodeUnit) === String(selectedItem.kodeUnit) && String(item.kodeGudang) === String(selectedItem.kodeGudang));
+      const groupLines = itemRows.map(row => ({
+        lokasiKandang: row.querySelector('.bulk-feed-cage').value.trim(),
+        jumlah: Number(row.querySelector('.bulk-feed-quantity').value)
+      }));
+      const totalUsage = groupLines.reduce((total, item) => total + item.jumlah, 0);
+      if (!selectedStock || totalUsage > Number(selectedStock.sisaStok || 0)) return showToast(`Total pemakaian ${selectedStock?.namaBarang || 'barang'} melebihi stok tersedia.`, 'error');
+      groupLines.forEach(line => lines.push(Object.assign({}, selectedItem, line)));
+    }
+    if (lines.length > 100) return showToast('Maksimal 100 alokasi barang dan lokasi dalam satu transaksi.', 'error');
     const payload = {
       action: 'prosesPemakaianBarangBulk',
       tanggalPemakaian: document.getElementById('pemakaianPakanTanggal').value,
@@ -3627,13 +3700,13 @@
     await kirimAksiStok(payload, async function(result, submittedPayload) {
       tutupModal('modalPemakaian');
       document.getElementById('formPemakaianPakanBulk').reset();
-      document.getElementById('pemakaianPakanRows').innerHTML = '';
+      document.getElementById('pemakaianPakanRows').innerHTML = '<p class="bulk-feed-empty">Pilih gudang untuk melihat barang pakan/OVK yang memiliki stok.</p>';
       pemakaianPakanRowCounter = 0;
+      pemakaianBulkItemCounter = 0;
       document.getElementById('pemakaianPakanTanggal').value = todayJakarta();
       applyStockDateEntryMode();
-      document.getElementById('pemakaianBulkBarang').disabled = true;
-      document.getElementById('tambahBarisPemakaianBulkBtn').disabled = true;
-      document.getElementById('pemakaianBulkStokHint').textContent = 'Pilih gudang untuk melihat barang yang tersedia.';
+      document.getElementById('tambahItemPemakaianBulkBtn').disabled = true;
+      document.getElementById('pemakaianBulkStokHint').textContent = 'Pilih gudang sumber untuk mulai menambahkan barang.';
       document.getElementById('pemakaianBulkStokHint').style.color = 'var(--erp-text-muted)';
       const refreshTasks = [muatJurnalTransaksiBarang(), muatMasterStokBarang()];
       if (appliedStockSnapshotFilters) refreshTasks.push(muatStockSnapshot());
