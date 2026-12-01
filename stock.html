@@ -134,6 +134,9 @@
     .stock-entry-table input, .stock-entry-table select { width: 100%; min-width: 105px; box-sizing: border-box; }
     .stock-entry-table td:first-child, .stock-entry-table td:last-child { min-width: 52px; text-align: center; }
     .stock-entry-table button { white-space: nowrap; }
+    .multi-correction-table-wrap { height: min(55vh, 560px); min-height: 320px; max-height: min(72vh, 700px); overflow: auto; }
+    .multi-correction-table-wrap thead th { position: sticky; top: 0; z-index: 2; background: #f4f8f5; }
+    @media (max-height: 620px) { .multi-correction-table-wrap { height: 48vh; min-height: 250px; } }
     .select-search-control { position:relative; width:100%; }
     .select-search-control input { width:100%; box-sizing:border-box; }
     .select-search-options { position:absolute; z-index:30; top:calc(100% + 3px); left:0; right:0; max-height:230px; overflow:auto; padding:4px; border:1px solid var(--erp-border); border-radius:7px; background:#fff; box-shadow:0 8px 20px rgba(15,35,22,.16); }
@@ -312,6 +315,11 @@
       <li id="koreksiStokMenuItem" hidden>
         <button type="button" role="tab" aria-selected="false" aria-controls="tabKoreksiView" class="erp-menu-item" id="tabKoreksiBtn" onclick="switchTab('koreksi')">
           <i class="fa-solid fa-scale-balanced"></i><span>Koreksi Stok</span>
+        </button>
+      </li>
+      <li id="koreksiHistoryMenuItem" hidden>
+        <button type="button" role="tab" aria-selected="false" aria-controls="tabKoreksiHistoryView" class="erp-menu-item" id="tabKoreksiHistoryBtn" onclick="switchTab('koreksiHistory')">
+          <i class="fa-solid fa-clock-rotate-left"></i><span>Riwayat Koreksi</span>
         </button>
       </li>
       <li id="masterBarangMenuItem" hidden>
@@ -649,7 +657,7 @@
                   <div><b>Daftar barang yang dikoreksi</b><small style="display:block;margin-top:4px;color:var(--erp-text-muted);">Pilih beberapa barang dari gudang yang sama, lalu masukkan saldo fisik masing-masing.</small></div>
                   <button type="button" class="btn btn-outline btn-sm" onclick="tambahBarisKoreksiMulti()"><i class="fa-solid fa-plus"></i> Tambah barang</button>
                 </div>
-                <div class="erp-table-responsive"><table class="erp-table stock-entry-table"><thead><tr><th>No.</th><th>Barang</th><th>Saldo sistem</th><th>Saldo fisik</th><th>Selisih</th><th>Aksi</th></tr></thead><tbody id="koreksiMultiRows"></tbody></table></div>
+                <div class="erp-table-responsive multi-correction-table-wrap"><table class="erp-table stock-entry-table"><thead><tr><th>No.</th><th>Barang</th><th>Saldo sistem</th><th>Saldo fisik</th><th>Selisih</th><th>Aksi</th></tr></thead><tbody id="koreksiMultiRows"></tbody></table></div>
                 <div class="form-group" style="margin-top:14px;"><label for="koreksiMultiAlasan">Alasan koreksi</label><textarea id="koreksiMultiAlasan" minlength="5" maxlength="500" rows="3" required placeholder="Contoh: hasil stock opname tanggal ..." style="width:100%;padding:9px 12px;border:1px solid var(--erp-border);border-radius:6px;font:inherit;resize:vertical;"></textarea></div>
                 <small style="display:block;margin:-4px 0 12px;color:var(--erp-text-muted);">Maksimal 50 barang sekali simpan. Setiap barang akan dicatat dengan transaksi dan audit terpisah.</small>
                 <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Simpan Semua Koreksi</button>
@@ -675,7 +683,10 @@
             </div>
           </div>
         </div>
-        <div class="erp-card" id="correctionHistoryCard" style="margin-top:16px;">
+      </div>
+
+      <div id="tabKoreksiHistoryView" role="tabpanel" aria-labelledby="tabKoreksiHistoryBtn" style="display:none;">
+        <div class="erp-card" id="correctionHistoryCard">
           <div class="erp-card-header"><div class="erp-card-title"><i class="fa-solid fa-clock-rotate-left"></i> Riwayat Koreksi Stok</div></div>
           <div class="erp-card-body">
             <p class="form-hint" style="margin:0 0 12px;color:var(--erp-text-muted);font-size:11px;">Isi minimal satu filter tanggal atau kata kunci. Riwayat hanya menampilkan aksi koreksi stok.</p>
@@ -1395,6 +1406,7 @@
     const technicianOpening = roleName === 'ADMIN_TEKNISI';
     const openingOnlyStockRole = technicianOpening || temporaryOpeningStaff || temporaryOpeningDivision;
     koreksiMenu.hidden = !(sesiUser.isAdmin || openingOnlyStockRole);
+    document.getElementById('koreksiHistoryMenuItem').hidden = !sesiUser.isAdmin;
     document.getElementById('masterBarangMenuItem').hidden = !sesiUser.isAdmin;
     if (openingOnlyStockRole) {
       document.querySelector('#koreksiStokMenuItem span').textContent = technicianOpening ? 'Masukan Saldo Awal' : 'Saldo Awal (Sementara)';
@@ -1470,8 +1482,9 @@
     const technicianOpening = roleName === 'ADMIN_TEKNISI';
     const openingOnlyStockRole = technicianOpening || temporaryOpeningStaff || temporaryOpeningDivision;
     if (tab === 'koreksi' && !(sesiUser.isAdmin || openingOnlyStockRole)) return showToast('Menu ini hanya tersedia untuk admin.', 'error');
+    if (tab === 'koreksiHistory' && !sesiUser.isAdmin) return showToast('Riwayat koreksi stok hanya tersedia untuk admin.', 'error');
     if (tab === 'masterBarang' && !sesiUser.isAdmin) return showToast('Menu ini hanya tersedia untuk ADMIN.', 'error');
-    const tabs = {stok: ['tabStokBtn','tabStokView','Jurnal Stok & Mutasi'], transaksi: ['tabTransaksiBtn','tabTransaksiView','Pusat Transaksi Gudang'], history: ['tabHistoryBtn','tabHistoryView','Riwayat Mutasi'], audit: ['tabAuditBtn','tabAuditView','Jejak Audit Stok'], lihatStok: ['tabLihatStokBtn','tabLihatStokView','Lihat Saldo Stok'], historyBarang: ['tabHistoryBarangBtn','tabHistoryBarangView','History Stok per Barang'], koreksi: ['tabKoreksiBtn','tabKoreksiView','Koreksi Stok'], kandang: ['tabPemakaianKandangBtn','tabPemakaianKandangView','Pemakaian per Lokasi'], masterBarang: ['tabMasterBarangBtn','tabMasterBarangView','Master Barang']};
+    const tabs = {stok: ['tabStokBtn','tabStokView','Jurnal Stok & Mutasi'], transaksi: ['tabTransaksiBtn','tabTransaksiView','Pusat Transaksi Gudang'], history: ['tabHistoryBtn','tabHistoryView','Riwayat Mutasi'], audit: ['tabAuditBtn','tabAuditView','Jejak Audit Stok'], lihatStok: ['tabLihatStokBtn','tabLihatStokView','Lihat Saldo Stok'], historyBarang: ['tabHistoryBarangBtn','tabHistoryBarangView','History Stok per Barang'], kandang: ['tabPemakaianKandangBtn','tabPemakaianKandangView','Pemakaian per Lokasi'], koreksi: ['tabKoreksiBtn','tabKoreksiView','Koreksi Stok'], koreksiHistory: ['tabKoreksiHistoryBtn','tabKoreksiHistoryView','Riwayat Koreksi Stok'], masterBarang: ['tabMasterBarangBtn','tabMasterBarangView','Master Barang']};
     if (!tabs[tab]) return;
     Object.keys(tabs).forEach(key => {
       const [buttonId, panelId] = tabs[key];
