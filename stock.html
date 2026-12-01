@@ -373,7 +373,10 @@
             <button type="button" class="btn btn-outline" onclick="muatTabelMasterBarang()"><i class="fa-solid fa-rotate"></i> Muat Ulang</button>
           </div>
           <div class="erp-card-body">
-            <div class="erp-filter-bar"><div class="erp-filter-group"><label for="masterBarangSearch">Cari barang</label><input id="masterBarangSearch" type="search" placeholder="Nama, kode, kategori, satuan" oninput="renderTabelMasterBarang()"></div></div>
+            <div class="erp-filter-bar">
+              <div class="erp-filter-group" style="flex:2;min-width:240px;"><label for="masterBarangSearch">Cari barang</label><input id="masterBarangSearch" type="search" placeholder="Nama, kode, kategori, satuan" oninput="renderTabelMasterBarang()"></div>
+              <div class="erp-filter-group" style="min-width:200px;"><label for="masterBarangCategoryFilter">Filter kategori</label><select id="masterBarangCategoryFilter" onchange="renderTabelMasterBarang()"><option value="">Semua kategori</option></select></div>
+            </div>
             <div id="masterBarangTable" class="erp-table-responsive" aria-live="polite"><p style="padding:18px;color:var(--erp-text-muted);">Memuat master barang…</p></div>
           </div>
         </div>
@@ -2434,6 +2437,12 @@
       masterBarangData = Array.isArray(result.data) ? result.data : [];
       masterBarangCategories = gabungkanKategoriStok(result.categories || [], masterBarangData.map(item => item.kategori));
       masterCategoriesLoaded = true;
+      const categoryFilter = document.getElementById('masterBarangCategoryFilter');
+      if (categoryFilter) {
+        const selectedCategory = categoryFilter.value;
+        categoryFilter.innerHTML = '<option value="">Semua kategori</option>' + masterBarangCategories.map(category => `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`).join('');
+        if (masterBarangCategories.includes(selectedCategory)) categoryFilter.value = selectedCategory;
+      }
       renderTabelMasterBarang();
     } catch (error) {
       target.innerHTML = `<p style="padding:18px;color:var(--erp-danger);">${escapeHtml(error.message || 'Master barang gagal dimuat.')}</p>`;
@@ -2444,7 +2453,8 @@
     const target = document.getElementById('masterBarangTable');
     if (!target) return;
     const query = String(document.getElementById('masterBarangSearch').value || '').trim().toLowerCase();
-    const rows = masterBarangData.map((item, index) => ({item, index})).filter(({item}) => !query || [item.kodeBarang, item.namaBarang, item.kategori, item.satuan, item.supplier].some(value => String(value || '').toLowerCase().includes(query)));
+    const selectedCategory = String(document.getElementById('masterBarangCategoryFilter')?.value || '').trim().toLowerCase();
+    const rows = masterBarangData.map((item, index) => ({item, index})).filter(({item}) => (!selectedCategory || String(item.kategori || '').trim().toLowerCase() === selectedCategory) && (!query || [item.kodeBarang, item.namaBarang, item.kategori, item.satuan, item.supplier].some(value => String(value || '').toLowerCase().includes(query))));
     if (!rows.length) { target.innerHTML = '<p style="padding:18px;color:var(--erp-text-muted);">Tidak ada barang yang cocok.</p>'; return; }
     target.innerHTML = `<table class="erp-table"><thead><tr><th>Kode</th><th>Nama barang</th><th>Kategori</th><th>Satuan</th><th>Supplier</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${rows.map(({item,index}) => { const status=String(item.statusBarang||'AKTIF').toUpperCase(); const statusBadge=status==='AKTIF'?'<span class="badge badge-success">Aktif</span>':status==='NONAKTIF'?'<span class="badge badge-warning">Nonaktif</span>':'<span class="badge badge-danger">Dihapus · arsip</span>'; const controls=status==='DIHAPUS'?`<button type="button" class="btn btn-outline btn-sm" onclick="setStatusMasterBarang(${index},'AKTIF')"><i class="fa-solid fa-rotate-left"></i> Pulihkan</button>`:`<button type="button" class="btn btn-outline btn-sm" onclick="bukaEditMasterBarang(${index})"><i class="fa-solid fa-pen"></i> Edit</button>`; return `<tr><td class="mono">${escapeHtml(item.kodeBarang || '-')}</td><td><b>${escapeHtml(item.namaBarang || '-')}</b></td><td>${escapeHtml(item.kategori || '-')}</td><td>${escapeHtml(item.satuan || '-')}</td><td>${escapeHtml(item.supplier || '-')}</td><td>${statusBadge}</td><td style="white-space:nowrap;">${controls}</td></tr>`; }).join('')}</tbody></table>`;
   }
