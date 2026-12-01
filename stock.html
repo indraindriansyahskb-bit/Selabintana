@@ -473,6 +473,10 @@
             <div class="erp-card-title"><i class="fa-solid fa-right-left"></i> Pusat Eksekusi Transaksi Gudang</div>
           </div>
           <div class="erp-card-body">
+            <div id="stockDateModeControl" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;margin-bottom:18px;border:1px solid var(--erp-border-light);border-radius:8px;background:#f6f9f7;">
+              <div><b id="stockDateModeTitle">Tanggal transaksi terkunci</b><div id="stockDateModeHint" style="margin-top:4px;font-size:11px;color:var(--erp-text-muted);">Penerimaan dan pemakaian dicatat dengan tanggal hari ini.</div></div>
+              <button id="stockDateModeToggle" type="button" class="btn btn-outline" onclick="toggleStockDateEntryMode()" hidden>Buka kunci tanggal</button>
+            </div>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 25px;">
               <button onclick="bukaModalPenerimaan()" class="btn btn-success" style="padding: 20px; font-size: 13px; flex-direction: column; background:#047857; color:#fff;">
                 <i class="fa-solid fa-box-archive fa-2xl" style="margin-bottom: 8px;"></i> 1. Penerimaan Barang Masuk
@@ -708,6 +712,7 @@
           <option value="PERMINTAAN_ACC">Penerimaan untuk Tiket Portal</option>
         </select>
       </div>
+      <div class="form-group"><label for="penTanggalTransaksi">Tanggal transaksi penerimaan</label><input type="date" id="penTanggalTransaksi" required><small id="penTanggalHint" style="display:block;margin-top:5px;color:var(--erp-text-muted);">Tanggal hari ini digunakan. Pilihan tanggal lama hanya tersedia saat admin membuka kunci.</small></div>
       <div id="penTicketWrap" class="form-group" style="display:none;">
         <label for="penTicketItem">Pilih permintaan portal</label>
         <select id="penTicketItem" onchange="pilihTiketPenerimaan()"><option value="">Memuat daftar permintaan…</option></select>
@@ -758,6 +763,7 @@
       </div>
       <div id="singlePemakaianPanel">
       <form id="formPemakaian">
+      <div class="form-group"><label for="pemTanggalTransaksi">Tanggal transaksi pemakaian</label><input type="date" id="pemTanggalTransaksi" required><small id="pemTanggalHint" style="display:block;margin-top:5px;color:var(--erp-text-muted);">Tanggal hari ini digunakan. Pilihan tanggal lama hanya tersedia saat admin membuka kunci.</small></div>
       <div class="form-group"><label for="pemBarangPilih">Pilih Barang Dari Gudang</label><select id="pemBarangPilih" onchange="updateSelectedStockHint('pemBarangPilih', 'pemSaldoTersedia')" required></select><small id="pemSaldoTersedia" aria-live="polite" style="display:block;margin-top:6px;color:var(--erp-text-muted);"></small></div>
       <div class="form-group"><label for="pemLokasiKandang">Lokasi / Peruntukan Pemakaian</label><input type="text" id="pemLokasiKandang" maxlength="120" list="listKandangPemakaian" placeholder="Contoh: Kandang BD01 atau Gudang Telur" autocomplete="off" required><datalist id="listKandangPemakaian"></datalist><small style="display:block;margin-top:5px;color:var(--erp-text-muted);">Isi kandang, Gudang Telur, atau lokasi pemakaian lain. Lokasi baru dapat diketik langsung.</small></div>
       <div class="form-group"><label for="pemJumlah">Jumlah Pemakaian</label><input type="number" id="pemJumlah" min="0.001" max="1000000000" step="any" aria-describedby="pemSaldoTersedia" required></div>
@@ -771,7 +777,7 @@
       <div id="bulkFeedPanel" hidden>
         <form id="formPemakaianPakanBulk">
           <div class="form-row">
-            <div class="form-group"><label for="pemakaianPakanTanggal">Tanggal pemakaian</label><input type="date" id="pemakaianPakanTanggal" required><small style="display:block;margin-top:5px;color:var(--erp-text-muted);">Masukkan pemakaian untuk tanggal ini.</small></div>
+            <div class="form-group"><label for="pemakaianPakanTanggal">Tanggal transaksi pemakaian</label><input type="date" id="pemakaianPakanTanggal" required><small id="pemakaianPakanTanggalHint" style="display:block;margin-top:5px;color:var(--erp-text-muted);">Tanggal hari ini digunakan. Pilihan tanggal lama hanya tersedia saat admin membuka kunci.</small></div>
             <div class="form-group"><label for="pemakaianPakanCatatan">Catatan umum (opsional)</label><input type="text" id="pemakaianPakanCatatan" maxlength="500" placeholder="Contoh: pembagian pakan harian"></div>
           </div>
           <div class="form-row">
@@ -931,14 +937,15 @@
 <div id="modalTransferReceipt" class="modal">
   <div class="modal-content">
     <div class="modal-header">
-      <h3 style="font-size:14px;font-weight:700;color:var(--erp-primary);"><i class="fa-solid fa-calendar-xmark"></i> Detail Penerimaan Gudang OVK</h3>
+      <h3 style="font-size:14px;font-weight:700;color:var(--erp-primary);"><i class="fa-solid fa-box-archive"></i> Detail Penerimaan Mutasi</h3>
       <button type="button" aria-label="Tutup penerimaan mutasi" onclick="tutupModal('modalTransferReceipt')" style="background:none;border:0;cursor:pointer;font-size:16px;"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <form id="formTransferReceipt" class="modal-body">
       <input type="hidden" id="transferReceiptId">
-      <p style="margin-bottom:14px;color:var(--erp-text-muted);">Penerimaan ke gudang OVK harus mencatat tanggal kedaluwarsa. Nomor batch boleh dikosongkan jika tidak tersedia.</p>
+      <p style="margin-bottom:14px;color:var(--erp-text-muted);">Periksa tanggal transaksi penerimaan. Untuk gudang OVK, tanggal kedaluwarsa wajib diisi.</p>
+      <div class="form-group"><label for="transferReceiptDate">Tanggal transaksi penerimaan</label><input type="date" id="transferReceiptDate" required><small id="transferReceiptDateHint" style="display:block;margin-top:5px;color:var(--erp-text-muted);"></small></div>
       <div class="form-group"><label for="transferReceiptBatch">Nomor batch (opsional)</label><input type="text" id="transferReceiptBatch" maxlength="120" placeholder="Nomor batch"></div>
-      <div class="form-group"><label for="transferReceiptExpiry">Tanggal kedaluwarsa</label><input type="date" id="transferReceiptExpiry" required><small style="display:block;margin-top:5px;color:var(--erp-text-muted);">Tanggal tidak boleh sebelum hari ini.</small></div>
+      <div class="form-group" id="transferReceiptExpiryWrap"><label for="transferReceiptExpiry">Tanggal kedaluwarsa</label><input type="date" id="transferReceiptExpiry"><small style="display:block;margin-top:5px;color:var(--erp-text-muted);">Tanggal tidak boleh sebelum hari ini.</small></div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
         <button type="button" onclick="tutupModal('modalTransferReceipt')" class="btn btn-outline">Batal</button>
         <button type="submit" class="btn btn-primary">Konfirmasi Penerimaan</button>
@@ -974,7 +981,7 @@
     <form id="formHapusTransaksi" class="modal-body">
       <input type="hidden" id="hapusTransaksiIdSumber"><input type="hidden" id="hapusTransaksiIdsSumber">
       <div id="hapusTransaksiDetail" style="background:#f6f9f7;border:1px solid var(--erp-border-light);border-radius:8px;padding:12px;margin-bottom:14px;"></div>
-      <div class="form-group"><label for="hapusTransaksiAlasan">Alasan penghapusan (wajib)</label><textarea id="hapusTransaksiAlasan" minlength="10" maxlength="500" rows="4" required placeholder="Jelaskan kesalahan input dan alasan transaksi dibatalkan." style="width:100%;padding:9px 12px;border:1px solid var(--erp-border);border-radius:6px;font:inherit;resize:vertical;"></textarea><small style="display:block;margin-top:5px;color:var(--erp-text-muted);">10–500 karakter. Alasan dan nama admin disimpan dalam riwayat penghapusan.</small></div>
+      <div class="form-group"><label for="hapusTransaksiAlasan">Alasan pembatalan (wajib)</label><textarea id="hapusTransaksiAlasan" minlength="10" maxlength="500" rows="4" required placeholder="Jelaskan kesalahan input dan alasan transaksi dibatalkan." style="width:100%;padding:9px 12px;border:1px solid var(--erp-border);border-radius:6px;font:inherit;resize:vertical;"></textarea><small style="display:block;margin-top:5px;color:var(--erp-text-muted);">10–500 karakter. Alasan dan nama admin disimpan dalam riwayat penghapusan.</small></div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
         <button type="button" onclick="tutupModal('modalHapusTransaksi')" class="btn btn-outline">Batal</button>
         <button id="btnKonfirmasiHapusTransaksi" type="submit" class="btn btn-danger"><i class="fa-solid fa-trash-can"></i> Batalkan dan Catat Alasan</button>
@@ -1017,7 +1024,7 @@
   const AUTH_SESSION_KEY = 'selabintana_app_session';
   const LEGACY_SESSION_KEYS = ['portal_user_session', 'stok_app_user_session'];
 
-  let sesiUser = {}; let masterUnits = []; let allUnits = []; let masterGudang = []; let rawJurnalData = []; let displayedJournalRows = []; let rawStokList = [];
+  let sesiUser = {}; let masterUnits = []; let allUnits = []; let masterGudang = []; let rawJurnalData = []; let displayedJournalRows = []; let rawStokList = []; let stockDateEntryUnlocked = false;
   let rawStockSnapshot = []; let appliedStockSnapshotFilters = null; let stockItemHistoryLoading = false; let loadedStockItemHistory = null; let loadedStockItemHistoryFilters = null; let transferRows = []; let ticketReceiptOptions = []; let technicianTransferOptions = []; let stockTransactionIds = Object.create(null); let allowedGudang = [];
   let jurnalLoaded = false; let stockAuditLoaded = false; let correctionHistoryLoaded = false;
   let deletableTransactionRows = []; let deleteCandidatesLoaded = false; let deletedHistoryLoaded = false;
@@ -1202,6 +1209,67 @@
     location.replace('index.html?return=stock.html');
   }
   function todayJakarta() { return new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10); }
+
+  function applyStockDateEntryMode() {
+    const today = todayJakarta();
+    const fields = [
+      ['penTanggalTransaksi', 'penTanggalHint'],
+      ['pemTanggalTransaksi', 'pemTanggalHint'],
+      ['pemakaianPakanTanggal', 'pemakaianPakanTanggalHint'],
+      ['transferReceiptDate', 'transferReceiptDateHint']
+    ];
+    fields.forEach(([fieldId, hintId]) => {
+      const field = document.getElementById(fieldId);
+      if (!field) return;
+      field.max = today;
+      if (!stockDateEntryUnlocked || !field.value) field.value = today;
+      field.disabled = !stockDateEntryUnlocked;
+      const hint = document.getElementById(hintId);
+      if (hint) hint.textContent = stockDateEntryUnlocked
+        ? 'Admin membuka pilihan tanggal transaksi. Tanggal hari ini atau tanggal sebelumnya dapat dipilih; tanggal mendatang ditolak.'
+        : 'Tanggal hari ini digunakan. Pilihan tanggal lama sedang dikunci oleh admin.';
+    });
+    const title = document.getElementById('stockDateModeTitle');
+    const hint = document.getElementById('stockDateModeHint');
+    const button = document.getElementById('stockDateModeToggle');
+    if (title) title.textContent = stockDateEntryUnlocked ? 'Input tanggal transaksi sedang dibuka' : 'Tanggal transaksi terkunci';
+    if (hint) hint.textContent = stockDateEntryUnlocked
+      ? 'Semua pengguna dapat memilih tanggal hari ini atau tanggal sebelumnya untuk penerimaan dan pemakaian.'
+      : 'Penerimaan dan pemakaian dicatat dengan tanggal hari ini.';
+    if (button) {
+      button.hidden = !sesiUser.isAdmin;
+      button.textContent = stockDateEntryUnlocked ? 'Kunci kembali tanggal' : 'Buka kunci tanggal';
+      button.className = stockDateEntryUnlocked ? 'btn btn-warning' : 'btn btn-outline';
+    }
+  }
+
+  async function muatModeTanggalTransaksi() {
+    if (!sesiUser.token) return;
+    try {
+      const response = await postPayload({action: 'getStockDateEntryMode', token: sesiUser.token});
+      const result = await response.json();
+      if (cekSesiBerakhir(result) || result.status !== 'success') return;
+      stockDateEntryUnlocked = result.unlocked === true;
+      applyStockDateEntryMode();
+    } catch (error) { applyStockDateEntryMode(); }
+  }
+
+  async function toggleStockDateEntryMode() {
+    if (!sesiUser.isAdmin) return showToast('Hanya admin yang dapat membuka atau mengunci tanggal transaksi.', 'error');
+    const nextState = !stockDateEntryUnlocked;
+    const button = document.getElementById('stockDateModeToggle');
+    if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
+    try {
+      const response = await postPayload({action: 'setStockDateEntryMode', token: sesiUser.token, unlocked: nextState});
+      const result = await response.json();
+      if (cekSesiBerakhir(result)) return;
+      if (result.status !== 'success') throw new Error(result.message || 'Pengaturan tanggal gagal disimpan.');
+      stockDateEntryUnlocked = result.unlocked === true;
+      applyStockDateEntryMode();
+      showToast(result.message || 'Pengaturan tanggal transaksi diperbarui.');
+    } catch (error) { showToast(error.message || 'Pengaturan tanggal transaksi gagal disimpan.', 'error'); }
+    finally { if (button) { button.disabled = false; button.removeAttribute('aria-busy'); } }
+  }
   function setDefaultJournalRange() {
     const startInput = document.getElementById('filterTglAwal');
     const endInput = document.getElementById('filterTglAkhir');
@@ -1323,6 +1391,8 @@
     `;
 
     setDefaultJournalRange();
+    applyStockDateEntryMode();
+    muatModeTanggalTransaksi();
     muatMetaUnitsGudang();
     muatMasterStokBarang();
   }
@@ -1381,7 +1451,7 @@
     document.getElementById('currentPageTitle').textContent = tab === 'koreksi' && openingOnlyStockRole ? 'Masukan Saldo Awal' : tabs[tab][2];
     if (tab === 'history') muatPendingTransfers();
     if (tab === 'koreksi') muatMasterBarangKategori();
-    if (tab === 'transaksi') muatTiketPenerimaan();
+    if (tab === 'transaksi') { muatTiketPenerimaan(); muatModeTanggalTransaksi(); }
     if (tab === 'historyBarang') { populateStockItemHistoryUnits(); populateStockItemHistoryItems(); }
     if (tab === 'masterBarang') muatTabelMasterBarang();
   }
@@ -3123,13 +3193,14 @@
     let html = '<table class="erp-table"><thead><tr><th>Waktu / ID Transaksi</th><th>Barang</th><th>Jenis</th><th>Jumlah</th><th>Unit / Gudang</th><th>Pelaku / Keterangan</th><th>Aksi</th></tr></thead><tbody>';
     html += rows.map(row => {
       const childIds = Array.isArray(row.childTransactionIds) ? row.childTransactionIds : [];
+      const isBulkGroup = childIds.length > 0;
       const isGrouped = childIds.length > 1;
       const locations = (row.lokasiKandangList || []).filter(Boolean);
-      const detail = isGrouped
+      const detail = isBulkGroup
         ? `<b>${childIds.length} baris lokasi/peruntukan</b>${locations.length ? `<br><small>${escapeHtml(locations.join(', '))}</small>` : ''}`
         : escapeHtml(row.lokasiKandang || row.keterangan || '-');
-      const qtyText = `${formatNumber(row.jumlah)} ${escapeHtml(row.satuan || 'pcs')}${isGrouped ? `<br><small>${childIds.length} baris dalam 1 transaksi</small>` : ''}`;
-      return `<tr><td><small class="mono">${escapeHtml(row.waktu)}</small><br><small>${escapeHtml(row.idTransaksi)}</small></td><td><b>${escapeHtml(row.namaBarang)}</b><br><small class="mono">${escapeHtml(row.kodeBarang)} · ${escapeHtml(row.kategori)}</small></td><td><span class="badge ${row.tipeMutasi === 'MASUK' ? 'badge-success' : 'badge-danger'}">${escapeHtml(row.aksi)} / ${escapeHtml(row.tipeMutasi)}</span></td><td class="mono"><b>${qtyText}</b></td><td>${escapeHtml(row.kodeUnit)}<br><small>${escapeHtml(row.kodeGudang)}</small></td><td>${escapeHtml(row.pelaku)}<br><small>${detail}</small></td><td><button type="button" class="btn btn-outline btn-sm" style="color:var(--erp-danger);" onclick="bukaModalHapusTransaksi(${inlineArg(row.idTransaksi)})"><i class="fa-solid fa-trash-can"></i> ${isGrouped ? 'Batalkan semua' : 'Hapus'}</button></td></tr>`;
+      const qtyText = `${formatNumber(row.jumlah)} ${escapeHtml(row.satuan || 'pcs')}${isBulkGroup ? `<br><small>${childIds.length} baris dalam 1 transaksi</small>` : ''}`;
+      return `<tr><td><small class="mono">${escapeHtml(row.waktu)}</small><br><small>${escapeHtml(row.idTransaksi)}</small></td><td><b>${escapeHtml(row.namaBarang)}</b><br><small class="mono">${escapeHtml(row.kodeBarang)} · ${escapeHtml(row.kategori)}</small></td><td><span class="badge ${row.tipeMutasi === 'MASUK' ? 'badge-success' : 'badge-danger'}">${escapeHtml(row.aksi)} / ${escapeHtml(row.tipeMutasi)}</span></td><td class="mono"><b>${qtyText}</b></td><td>${escapeHtml(row.kodeUnit)}<br><small>${escapeHtml(row.kodeGudang)}</small></td><td>${escapeHtml(row.pelaku)}<br><small>${detail}</small></td><td><button type="button" class="btn btn-outline btn-sm" style="color:var(--erp-danger);" onclick="bukaModalHapusTransaksi(${inlineArg(row.idTransaksi)})"><i class="fa-solid fa-trash-can"></i> ${isGrouped ? 'Batalkan semua' : 'Batalkan'}</button></td></tr>`;
     }).join('');
     container.innerHTML = html + '</tbody></table>';
   }
@@ -3138,12 +3209,12 @@
     const row = deletableTransactionRows.find(item => String(item.idTransaksi) === String(transactionId));
     if (!row) return showToast('Transaksi tidak lagi tersedia. Cari ulang sebelum menghapus.', 'error');
     const childIds = Array.isArray(row.childTransactionIds) ? row.childTransactionIds : [];
-    const isGrouped = childIds.length > 1;
+    const isBulkGroup = childIds.length > 0;
     document.getElementById('formHapusTransaksi').reset();
-    document.getElementById('hapusTransaksiIdSumber').value = isGrouped ? '' : row.idTransaksi;
-    document.getElementById('hapusTransaksiIdsSumber').value = isGrouped ? JSON.stringify(childIds) : '';
+    document.getElementById('hapusTransaksiIdSumber').value = isBulkGroup ? '' : row.idTransaksi;
+    document.getElementById('hapusTransaksiIdsSumber').value = isBulkGroup ? JSON.stringify(childIds) : '';
     const locationText = (row.lokasiKandangList || []).filter(Boolean).join(', ');
-    document.getElementById('hapusTransaksiDetail').innerHTML = isGrouped
+    document.getElementById('hapusTransaksiDetail').innerHTML = isBulkGroup
       ? `<b>${escapeHtml(row.namaBarang)}</b> · ${escapeHtml(row.kodeBarang)}<br>${escapeHtml(row.aksi)} · Total ${formatNumber(row.jumlah)} ${escapeHtml(row.satuan)}<br>${escapeHtml(row.kodeUnit)} / ${escapeHtml(row.kodeGudang)}<br><b>${childIds.length} baris lokasi/peruntukan</b>${locationText ? `<br><small>${escapeHtml(locationText)}</small>` : ''}<br><small>${escapeHtml(row.waktu)} · ID transaksi ${escapeHtml(row.idTransaksi)}</small><p style="margin:8px 0 0;color:var(--erp-danger);">Semua baris dalam transaksi ini akan dibatalkan sekaligus.</p>`
       : `<b>${escapeHtml(row.namaBarang)}</b> · ${escapeHtml(row.kodeBarang)}<br>${escapeHtml(row.tipeMutasi)} ${formatNumber(row.jumlah)} ${escapeHtml(row.satuan)} · ${escapeHtml(row.kodeUnit)} / ${escapeHtml(row.kodeGudang)}<br><small>${escapeHtml(row.waktu)} · ID ${escapeHtml(row.idTransaksi)}</small>`;
     document.getElementById('modalHapusTransaksi').style.display = 'flex';
@@ -3281,20 +3352,26 @@
   }
 
   async function konfirmasiTerimaTransfer(idTransfer) {
+    await muatModeTanggalTransaksi();
     const transfer = transferRows.find(row => String(row.idTransfer) === String(idTransfer));
-    if (transfer && isOvkWarehouseClient(transfer.gudangTujuan, transfer.unitTujuan)) {
+    const isOvkReceipt = transfer && isOvkWarehouseClient(transfer.gudangTujuan, transfer.unitTujuan);
+    if (isOvkReceipt || stockDateEntryUnlocked) {
       document.getElementById('formTransferReceipt').reset();
       document.getElementById('transferReceiptId').value = idTransfer;
       document.getElementById('transferReceiptExpiry').min = todayJakarta();
+      document.getElementById('transferReceiptExpiry').required = Boolean(isOvkReceipt);
+      document.getElementById('transferReceiptExpiryWrap').style.display = isOvkReceipt ? '' : 'none';
+      document.getElementById('transferReceiptDate').value = todayJakarta();
+      applyStockDateEntryMode();
       document.getElementById('modalTransferReceipt').style.display = 'flex';
       return;
     }
     const receiptPrompt = transfer && transfer.kodeTiket ? `Konfirmasi penerimaan ${transfer.jumlah} ${transfer.satuan} untuk tiket ${transfer.kodeTiket} item ${transfer.noItem} di farm tujuan?` : "Apakah barang mutasi telah fisik diterima secara akurat?";
     if(!confirm(receiptPrompt)) return;
-    const payload = { action: "konfirmasiTerimaTransfer", idTransfer: idTransfer, idTransaksi: `MUT-${idTransfer}-TERIMA` };
+    const payload = { action: "konfirmasiTerimaTransfer", idTransfer: idTransfer, idTransaksi: `MUT-${idTransfer}-TERIMA`, tanggalTransaksi: todayJakarta() };
     await kirimAksiStok(payload, async function(result, submittedPayload) {
       await Promise.all([muatPendingTransfers(), muatJurnalTransaksiBarang(), muatMasterStokBarang()]);
-      if (!result.duplicate) tampilkanBuktiTransaksi(bentukVoucherMutasi(Object.assign({}, transfer, {status: 'DITERIMA', waktu: new Date().toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), idTransaksi: result.idTransaksi || submittedPayload.idTransaksi, kodeBarang: result.kodeBarang || transfer.kodeBarang, saldoSebelum: result.saldoSebelum, saldoSesudah: result.saldoSesudah})));
+      if (!result.duplicate) tampilkanBuktiTransaksi(bentukVoucherMutasi(Object.assign({}, transfer, {status: 'DITERIMA', waktu: new Date(`${submittedPayload.tanggalTransaksi || todayJakarta()}T12:00:00+07:00`).toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), idTransaksi: result.idTransaksi || submittedPayload.idTransaksi, kodeBarang: result.kodeBarang || transfer.kodeBarang, saldoSebelum: result.saldoSebelum, saldoSesudah: result.saldoSesudah})));
     });
   }
 
@@ -3438,6 +3515,7 @@
   }
 
   async function bukaModalPenerimaan() {
+    await muatModeTanggalTransaksi();
     updateSubGudangPilih('penUnit', 'penGudang');
     document.getElementById('modalPenerimaan').style.display = 'flex';
     muatMasterBarangKategori();
@@ -3457,7 +3535,8 @@
       kodeGudang: document.getElementById('penGudang').value,
       supplier: document.getElementById('penSupplier').value.trim(),
       batch: document.getElementById('penBatch').value.trim(),
-      tanggalKadaluarsa: document.getElementById('penKadaluarsa').value
+      tanggalKadaluarsa: document.getElementById('penKadaluarsa').value,
+      tanggalTransaksi: document.getElementById('penTanggalTransaksi').value
     };
     if (payload.sumberPenerimaan === 'PERMINTAAN_ACC') {
       payload.kodeTiket = document.getElementById('penTicketItem').value;
@@ -3472,13 +3551,15 @@
     }
     await kirimAksiStok(payload, async function(result, submittedPayload) {
       document.getElementById('formPenerimaan').reset();
+      document.getElementById('penTanggalTransaksi').value = todayJakarta();
+      applyStockDateEntryMode();
       toggleReceiptSource();
       updateSubGudangPilih('penUnit', 'penGudang');
       tutupModal('modalPenerimaan');
       await Promise.all([muatJurnalTransaksiBarang(), muatMasterStokBarang(), muatTiketPenerimaan()]);
       if (!result.duplicate) tampilkanBuktiTransaksi({
         judul: 'Bukti Penerimaan Barang', idTransaksi: result.idTransaksi || submittedPayload.idTransaksi,
-        waktu: new Date().toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), status: 'Tercatat',
+        waktu: new Date(`${submittedPayload.tanggalTransaksi}T12:00:00+07:00`).toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), status: 'Tercatat',
         sumber: submittedPayload.sumberPenerimaan === 'PERMINTAAN_ACC' ? `Tiket Portal ${submittedPayload.kodeTiket}` : `Supplier: ${submittedPayload.supplier || '-'}`,
         kodeUnit: submittedPayload.kodeUnit || (result.items && result.items[0] && result.items[0].kodeUnit), kodeGudang: submittedPayload.kodeGudang || (result.items && result.items[0] && result.items[0].kodeGudang), pelaku: sesiUser.nama || sesiUser.username,
         catatan: submittedPayload.sumberPenerimaan === 'PERMINTAAN_ACC' ? 'Penerimaan beberapa barang untuk pemenuhan tiket portal.' : 'Penerimaan beberapa barang dari supplier.',
@@ -3488,6 +3569,7 @@
   });
 
   async function bukaModalPemakaian() {
+    await muatModeTanggalTransaksi();
     if (!rawStokList.length) await muatMasterStokBarang();
     document.getElementById('modalPemakaian').style.display = 'flex';
     switchPemakaianMode('single');
@@ -3503,6 +3585,7 @@
       kodeBarang: selection.kodeBarang,
       kodeUnit: selection.kodeUnit,
       kodeGudang: selection.kodeGudang,
+      tanggalTransaksi: document.getElementById('pemTanggalTransaksi').value,
       lokasiKandang: document.getElementById('pemLokasiKandang').value.trim(),
       jumlah: document.getElementById('pemJumlah').value,
       keterangan: document.getElementById('pemKet').value.trim()
@@ -3510,10 +3593,12 @@
     const usedItem = rawStokList.find(item => String(item.kodeBarang) === String(selection.kodeBarang) && String(item.kodeUnit) === String(selection.kodeUnit) && String(item.kodeGudang) === String(selection.kodeGudang));
     await kirimAksiStok(payload, async function(result, submittedPayload) {
       tutupModal('modalPemakaian');
+      document.getElementById('pemTanggalTransaksi').value = todayJakarta();
+      applyStockDateEntryMode();
       await Promise.all([muatJurnalTransaksiBarang(), muatMasterStokBarang()]);
       if (!result.duplicate) tampilkanBuktiTransaksi({
         judul: 'Bukti Pengeluaran / Pemakaian Barang', idTransaksi: result.idTransaksi || submittedPayload.idTransaksi,
-        waktu: new Date().toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), status: 'Tercatat', sumber: 'Pemakaian operasional',
+        waktu: new Date(`${submittedPayload.tanggalTransaksi}T12:00:00+07:00`).toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), status: 'Tercatat', sumber: 'Pemakaian operasional',
         kodeUnit: submittedPayload.kodeUnit, kodeGudang: submittedPayload.kodeGudang, pelaku: sesiUser.nama || sesiUser.username,
         catatan: submittedPayload.keterangan || `Pemakaian untuk: ${submittedPayload.lokasiKandang}`,
         items: [{idTransaksi: result.idTransaksi || submittedPayload.idTransaksi, kodeBarang: result.kodeBarang || submittedPayload.kodeBarang, namaBarang: usedItem && usedItem.namaBarang, kategori: usedItem && usedItem.kategori, tipeMutasi: 'KELUAR', jumlah: submittedPayload.jumlah, satuan: usedItem && usedItem.satuan, lokasiKandang: submittedPayload.lokasiKandang, saldoSebelum: result.saldoSebelum, saldoSesudah: result.saldoSesudah}]
@@ -3544,6 +3629,8 @@
       document.getElementById('formPemakaianPakanBulk').reset();
       document.getElementById('pemakaianPakanRows').innerHTML = '';
       pemakaianPakanRowCounter = 0;
+      document.getElementById('pemakaianPakanTanggal').value = todayJakarta();
+      applyStockDateEntryMode();
       document.getElementById('pemakaianBulkBarang').disabled = true;
       document.getElementById('tambahBarisPemakaianBulkBtn').disabled = true;
       document.getElementById('pemakaianBulkStokHint').textContent = 'Pilih gudang untuk melihat barang yang tersedia.';
@@ -3679,12 +3766,13 @@
     const payload = {
       action: 'konfirmasiTerimaTransfer', idTransfer, idTransaksi: `MUT-${idTransfer}-TERIMA`,
       batch: document.getElementById('transferReceiptBatch').value.trim(),
-      tanggalKadaluarsa: document.getElementById('transferReceiptExpiry').value
+      tanggalKadaluarsa: document.getElementById('transferReceiptExpiry').value,
+      tanggalTransaksi: document.getElementById('transferReceiptDate').value
     };
     await kirimAksiStok(payload, async function(result, submittedPayload) {
       tutupModal('modalTransferReceipt');
       await Promise.all([muatPendingTransfers(), muatJurnalTransaksiBarang(), muatMasterStokBarang()]);
-      if (!result.duplicate) tampilkanBuktiTransaksi(bentukVoucherMutasi(Object.assign({}, transfer, {status: 'DITERIMA', waktu: new Date().toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), idTransaksi: result.idTransaksi || submittedPayload.idTransaksi, kodeBarang: result.kodeBarang || transfer.kodeBarang, batch: submittedPayload.batch, tanggalKadaluarsa: submittedPayload.tanggalKadaluarsa, saldoSebelum: result.saldoSebelum, saldoSesudah: result.saldoSesudah})));
+      if (!result.duplicate) tampilkanBuktiTransaksi(bentukVoucherMutasi(Object.assign({}, transfer, {status: 'DITERIMA', waktu: new Date(`${submittedPayload.tanggalTransaksi}T12:00:00+07:00`).toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), idTransaksi: result.idTransaksi || submittedPayload.idTransaksi, kodeBarang: result.kodeBarang || transfer.kodeBarang, batch: submittedPayload.batch, tanggalKadaluarsa: submittedPayload.tanggalKadaluarsa, saldoSebelum: result.saldoSebelum, saldoSesudah: result.saldoSesudah})));
     }, 'formTransferReceipt');
   });
 
