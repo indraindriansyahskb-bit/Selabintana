@@ -1641,28 +1641,28 @@
     finally { if (triggerButton) { triggerButton.disabled = false; triggerButton.innerHTML = triggerButton.dataset.originalText || 'Simpan'; } }
   }
   let documentUploadPopup=null;
-  function showDocumentUploadPopup(){
+  function showDocumentUploadPopup(anchor){
     if(!documentUploadPopup){
-      documentUploadPopup=document.createElement('dialog');
+      documentUploadPopup=document.createElement('div');
       documentUploadPopup.id='documentUploadPopup';
       documentUploadPopup.setAttribute('role','status');
       documentUploadPopup.setAttribute('aria-live','assertive');
       documentUploadPopup.setAttribute('aria-label','Status upload dokumen');
-      documentUploadPopup.style.cssText='position:fixed;inset:0;z-index:2147483647;box-sizing:border-box;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:18px;border:0;background:rgba(10,25,17,.58);color:inherit;';
       documentUploadPopup.innerHTML='<div style="width:min(390px,100%);margin:auto;padding:24px 22px;border:1px solid #dce7df;border-radius:14px;background:#fff;color:#244b34;box-shadow:0 20px 60px rgba(0,0,0,.25);text-align:center;font:600 15px/1.5 system-ui,sans-serif"><i id="documentUploadPopupIcon" class="fa-solid fa-circle-notch fa-spin" aria-hidden="true" style="font-size:28px;margin-bottom:13px;color:#287044"></i><div id="documentUploadPopupMessage">Sedang proses upload dokumen</div><small id="documentUploadPopupHint" style="display:block;margin-top:6px;color:#65766a;font-size:12px;font-weight:400">Mohon tunggu, jangan tutup halaman ini.</small></div>';
-      documentUploadPopup.addEventListener('cancel',event=>event.preventDefault());
-      document.body.appendChild(documentUploadPopup);
     }
+    const uploadWindow=anchor&&anchor.closest('.modal-content, dialog');
+    const host=uploadWindow||document.body;
+    if(host!==document.body&&host.tagName!=='DIALOG')host.style.position='relative';
+    if(documentUploadPopup.parentElement!==host)host.appendChild(documentUploadPopup);
     const icon=document.getElementById('documentUploadPopupIcon');
     if(icon)icon.className='fa-solid fa-circle-notch fa-spin';
     const message=document.getElementById('documentUploadPopupMessage');
     if(message)message.textContent='Sedang proses upload dokumen';
     const hint=document.getElementById('documentUploadPopupHint');
     if(hint)hint.textContent='Mohon tunggu, jangan tutup halaman ini.';
-    if(!documentUploadPopup.open)documentUploadPopup.showModal();
-    documentUploadPopup.style.display='grid';
+    documentUploadPopup.style.cssText='position:absolute;inset:0;z-index:2147483647;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:18px;border:0;border-radius:12px;background:rgba(10,25,17,.58);';
   }
-  function hideDocumentUploadPopup(){if(documentUploadPopup){if(documentUploadPopup.open)documentUploadPopup.close();documentUploadPopup.style.display='';}}
+  function hideDocumentUploadPopup(){if(documentUploadPopup)documentUploadPopup.style.display='none';}
   function finishDocumentUploadPopup(success,message){
     const icon=document.getElementById('documentUploadPopupIcon');
     if(icon){icon.className=success?'fa-solid fa-circle-check':'fa-solid fa-circle-exclamation';icon.style.color=success?'#287044':'#a52b22';}
@@ -1684,7 +1684,7 @@
     const originalText=button&&button.innerHTML;
     let uploadSucceeded=false,uploadMessage='Upload dokumen gagal.';
     if(button){button.disabled=true;button.setAttribute('aria-busy','true');button.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Menyiapkan dokumen…';}
-    showDocumentUploadPopup();
+    showDocumentUploadPopup(input);
     try{
       const base64Data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||'').split(',')[1]||'');reader.onerror=()=>reject(new Error('PDF gagal dibaca.'));reader.readAsDataURL(file);});
       if(button)button.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Mengunggah dokumen…';
