@@ -601,6 +601,7 @@
             </div>
             <div class="erp-filter-bar" id="correctionModeControls" style="margin-bottom:16px;">
               <button type="button" id="btnModeKoreksiSatu" class="btn btn-primary" onclick="setCorrectionModeView('single')">Koreksi satu barang</button>
+              <button type="button" id="btnModeKoreksiMulti" class="btn btn-outline" onclick="setCorrectionModeView('multi')"><i class="fa-solid fa-layer-group"></i> Koreksi beberapa barang</button>
               <button type="button" id="btnModeSaldoAwalBulk" class="btn btn-outline" onclick="setCorrectionModeView('bulk')"><i class="fa-solid fa-layer-group"></i> Saldo awal banyak barang</button>
             </div>
             <div id="singleCorrectionPanel">
@@ -637,6 +638,22 @@
               <div class="form-group"><label for="koreksiAlasan">Alasan koreksi</label><textarea id="koreksiAlasan" minlength="5" maxlength="500" rows="3" required placeholder="Contoh: saldo awal per 1 Januari atau hasil stock opname tanggal ..." style="width:100%;padding:9px 12px;border:1px solid var(--erp-border);border-radius:6px;font:inherit;resize:vertical;"></textarea></div>
               <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Simpan Koreksi</button>
             </form>
+            </div>
+            <div id="multiCorrectionPanel" hidden>
+              <form id="formKoreksiStokMulti">
+                <div class="form-row">
+                  <div class="form-group"><label for="koreksiMultiUnit">Unit / Farm</label><select id="koreksiMultiUnit" onchange="ubahLokasiKoreksiMulti()" required><option value="">-- Pilih Unit --</option></select></div>
+                  <div class="form-group"><label for="koreksiMultiGudang">Gudang</label><select id="koreksiMultiGudang" onchange="populateBarangKoreksiMulti()" required><option value="">-- Pilih Gudang --</option></select></div>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0;">
+                  <div><b>Daftar barang yang dikoreksi</b><small style="display:block;margin-top:4px;color:var(--erp-text-muted);">Pilih beberapa barang dari gudang yang sama, lalu masukkan saldo fisik masing-masing.</small></div>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="tambahBarisKoreksiMulti()"><i class="fa-solid fa-plus"></i> Tambah barang</button>
+                </div>
+                <div class="erp-table-responsive"><table class="erp-table stock-entry-table"><thead><tr><th>No.</th><th>Barang</th><th>Saldo sistem</th><th>Saldo fisik</th><th>Selisih</th><th>Aksi</th></tr></thead><tbody id="koreksiMultiRows"></tbody></table></div>
+                <div class="form-group" style="margin-top:14px;"><label for="koreksiMultiAlasan">Alasan koreksi</label><textarea id="koreksiMultiAlasan" minlength="5" maxlength="500" rows="3" required placeholder="Contoh: hasil stock opname tanggal ..." style="width:100%;padding:9px 12px;border:1px solid var(--erp-border);border-radius:6px;font:inherit;resize:vertical;"></textarea></div>
+                <small style="display:block;margin:-4px 0 12px;color:var(--erp-text-muted);">Maksimal 50 barang sekali simpan. Setiap barang akan dicatat dengan transaksi dan audit terpisah.</small>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Simpan Semua Koreksi</button>
+              </form>
             </div>
             <div id="bulkOpeningPanel" hidden>
               <form id="formSaldoAwalBulk">
@@ -1070,8 +1087,8 @@
 
   function aktifkanPencarianSelectBarang() {
     const ids = ['penTicketItem', 'stockItemHistoryItem', 'koreksiBarang', 'pemBarangPilih', 'trTicketItem', 'trBarangAsal', 'intraStockSource'];
-    ids.forEach(id => {
-      const select = document.getElementById(id);
+    const selects = ids.map(id => document.getElementById(id)).filter(Boolean).concat(Array.from(document.querySelectorAll('[data-searchable-stock]')));
+    selects.forEach(select => {
       if (!select || select.dataset.searchable === 'true') return;
       select.dataset.searchable = 'true';
       select._searchableRequired = select.required;
@@ -1512,6 +1529,7 @@
     const penUnit = document.getElementById('penUnit');
     const trUnitTujuan = document.getElementById('trUnitTujuan');
     const koreksiUnit = document.getElementById('koreksiUnit');
+    const koreksiMultiUnit = document.getElementById('koreksiMultiUnit');
 
     const canSelectAcrossUnits = sesiUser.canViewAllLocations || sesiUser.isAdmin || (sesiUser.customAccessConfigured && masterUnits.length > 1);
     if (canSelectAcrossUnits) {
@@ -1524,7 +1542,9 @@
     }
     if (koreksiUnit) {
       const correctionUnits = sesiUser.isAdmin ? (allUnits.length ? allUnits : masterUnits) : [];
-      koreksiUnit.innerHTML = '<option value="">-- Pilih Unit --</option>' + correctionUnits.map(u => `<option value="${escapeHtml(u.kodeUnit)}">${escapeHtml(u.namaUnit)}</option>`).join('');
+      const correctionUnitOptions = '<option value="">-- Pilih Unit --</option>' + correctionUnits.map(u => `<option value="${escapeHtml(u.kodeUnit)}">${escapeHtml(u.namaUnit)}</option>`).join('');
+      koreksiUnit.innerHTML = correctionUnitOptions;
+      if (koreksiMultiUnit) koreksiMultiUnit.innerHTML = correctionUnitOptions;
     }
     const openingUnit = document.getElementById('saldoAwalUnit');
     if (openingUnit) {
@@ -2529,11 +2549,15 @@
 
   function setCorrectionModeView(mode) {
     const showBulk = mode === 'bulk';
-    document.getElementById('singleCorrectionPanel').hidden = showBulk;
+    const showMulti = mode === 'multi';
+    document.getElementById('singleCorrectionPanel').hidden = showBulk || showMulti;
+    document.getElementById('multiCorrectionPanel').hidden = !showMulti;
     document.getElementById('bulkOpeningPanel').hidden = !showBulk;
-    document.getElementById('btnModeKoreksiSatu').className = showBulk ? 'btn btn-outline' : 'btn btn-primary';
+    document.getElementById('btnModeKoreksiSatu').className = (showBulk || showMulti) ? 'btn btn-outline' : 'btn btn-primary';
+    document.getElementById('btnModeKoreksiMulti').className = showMulti ? 'btn btn-primary' : 'btn btn-outline';
     document.getElementById('btnModeSaldoAwalBulk').className = showBulk ? 'btn btn-primary' : 'btn btn-outline';
     if (showBulk && !document.querySelector('#saldoAwalRows .opening-stock-row')) tambahBarisSaldoAwal();
+    if (showMulti && !document.querySelector('#koreksiMultiRows .multi-correction-row')) tambahBarisKoreksiMulti();
   }
 
   function updateBulkOpeningWarehouses() {
@@ -2622,6 +2646,69 @@
       }).join('')
       : '<option value="">Tidak ada barang terdaftar di lokasi ini</option>';
     updatePreviewKoreksi();
+  }
+
+  function ubahLokasiKoreksiMulti() {
+    updateSubGudangPilih('koreksiMultiUnit', 'koreksiMultiGudang');
+    populateBarangKoreksiMulti();
+  }
+
+  function populateBarangKoreksiMulti() {
+    const unit = document.getElementById('koreksiMultiUnit').value;
+    const warehouse = document.getElementById('koreksiMultiGudang').value;
+    const matches = rawStokList.filter(item => String(item.statusBarang || 'AKTIF').toUpperCase() === 'AKTIF' && String(item.kodeUnit).toLowerCase() === unit.toLowerCase() && String(item.kodeGudang).toLowerCase() === warehouse.toLowerCase());
+    document.querySelectorAll('#koreksiMultiRows .multi-correction-row').forEach(row => {
+      const select = row.querySelector('[data-field="item"]');
+      const previous = select.value;
+      select.innerHTML = matches.length
+        ? '<option value="">-- Pilih barang --</option>' + matches.map(item => `<option value="${escapeHtml(item.kodeBarang)}">${escapeHtml(item.namaBarang)} · ${escapeHtml(item.kodeBarang)}</option>`).join('')
+        : '<option value="">Tidak ada barang aktif di gudang ini</option>';
+      if (matches.some(item => String(item.kodeBarang) === previous)) select.value = previous;
+      refreshBarisKoreksiMulti(row);
+    });
+  }
+
+  function tambahBarisKoreksiMulti() {
+    const container = document.getElementById('koreksiMultiRows');
+    const currentRows = container.querySelectorAll('.multi-correction-row').length;
+    if (currentRows >= 50) return showToast('Maksimal 50 barang dalam satu proses koreksi.', 'error');
+    const unit = document.getElementById('koreksiMultiUnit').value;
+    const warehouse = document.getElementById('koreksiMultiGudang').value;
+    const matches = rawStokList.filter(item => String(item.statusBarang || 'AKTIF').toUpperCase() === 'AKTIF' && String(item.kodeUnit).toLowerCase() === unit.toLowerCase() && String(item.kodeGudang).toLowerCase() === warehouse.toLowerCase());
+    const row = document.createElement('tr');
+    row.className = 'multi-correction-row';
+    row.innerHTML = `<td class="multi-correction-number">${currentRows + 1}</td><td><select data-field="item" data-searchable-stock="true" required onchange="refreshBarisKoreksiMulti(this.closest('tr'))"><option value="">${matches.length ? '-- Pilih barang --' : 'Pilih unit dan gudang terlebih dahulu'}</option>${matches.map(item => `<option value="${escapeHtml(item.kodeBarang)}">${escapeHtml(item.namaBarang)} · ${escapeHtml(item.kodeBarang)}</option>`).join('')}</select></td><td data-field="system" class="mono">-</td><td><input data-field="physical" type="number" min="0" max="1000000000" step="any" inputmode="decimal" required placeholder="Saldo hitung fisik" oninput="refreshBarisKoreksiMulti(this.closest('tr'))"></td><td data-field="delta">Pilih barang</td><td><button type="button" class="btn btn-outline btn-sm" onclick="hapusBarisKoreksiMulti(this)" aria-label="Hapus baris barang"><i class="fa-solid fa-trash"></i></button></td>`;
+    container.appendChild(row);
+    aktifkanPencarianSelectBarang();
+    refreshNomorBarisKoreksiMulti();
+  }
+
+  function hapusBarisKoreksiMulti(button) {
+    const row = button.closest('.multi-correction-row');
+    const container = document.getElementById('koreksiMultiRows');
+    if (container.querySelectorAll('.multi-correction-row').length <= 1) return showToast('Minimal satu barang harus tersedia di formulir.', 'error');
+    row.remove();
+    refreshNomorBarisKoreksiMulti();
+  }
+
+  function refreshNomorBarisKoreksiMulti() {
+    document.querySelectorAll('#koreksiMultiRows .multi-correction-number').forEach((cell, index) => { cell.textContent = String(index + 1); });
+  }
+
+  function refreshBarisKoreksiMulti(row) {
+    if (!row) return;
+    const code = row.querySelector('[data-field="item"]').value;
+    const unit = document.getElementById('koreksiMultiUnit').value;
+    const warehouse = document.getElementById('koreksiMultiGudang').value;
+    const stock = rawStokList.find(item => String(item.kodeBarang) === code && String(item.kodeUnit).toLowerCase() === unit.toLowerCase() && String(item.kodeGudang).toLowerCase() === warehouse.toLowerCase());
+    const current = stock ? Number(stock.sisaStok || 0) : null;
+    const targetField = row.querySelector('[data-field="physical"]');
+    row.querySelector('[data-field="system"]').textContent = stock ? `${formatNumber(current)} ${stock.satuan}` : '-';
+    const deltaCell = row.querySelector('[data-field="delta"]');
+    if (!stock || targetField.value === '') { deltaCell.textContent = stock ? 'Masukkan saldo fisik' : 'Pilih barang'; return; }
+    const delta = Number(targetField.value) - current;
+    deltaCell.textContent = delta === 0 ? `Tidak berubah · ${formatNumber(current)} ${stock.satuan}` : `${delta > 0 ? '+' : '−'}${formatNumber(Math.abs(delta))} ${stock.satuan}`;
+    deltaCell.style.color = delta === 0 ? 'var(--erp-text-muted)' : (delta > 0 ? 'var(--erp-success)' : 'var(--erp-danger)');
   }
 
   function updatePreviewKoreksi() {
@@ -3898,6 +3985,54 @@
         pelaku: sesiUser.nama || sesiUser.username, catatan: reason, items: printedItems
       });
     }, 'formSaldoAwalBulk');
+  });
+
+  document.getElementById('formKoreksiStokMulti').addEventListener('submit', async function(event) {
+    event.preventDefault();
+    if (!sesiUser.isAdmin) return showToast('Koreksi stok hanya dapat dilakukan admin.', 'error');
+    if (!this.reportValidity()) return;
+    const unit = document.getElementById('koreksiMultiUnit').value;
+    const warehouse = document.getElementById('koreksiMultiGudang').value;
+    const reason = document.getElementById('koreksiMultiAlasan').value.trim();
+    const rows = [...document.querySelectorAll('#koreksiMultiRows .multi-correction-row')];
+    if (!unit || !warehouse) return showToast('Pilih unit dan gudang terlebih dahulu.', 'error');
+    if (!rows.length || rows.length > 50) return showToast('Masukkan 1 sampai 50 barang dalam satu proses.', 'error');
+    const seen = new Set();
+    const items = [];
+    for (const row of rows) {
+      const kodeBarang = row.querySelector('[data-field="item"]').value;
+      const target = Number(row.querySelector('[data-field="physical"]').value);
+      if (!kodeBarang) return showToast('Pilih barang pada setiap baris.', 'error');
+      if (seen.has(kodeBarang)) return showToast('Barang yang sama hanya boleh dipilih satu kali.', 'error');
+      seen.add(kodeBarang);
+      const stock = rawStokList.find(item => String(item.kodeBarang) === kodeBarang && String(item.kodeUnit).toLowerCase() === unit.toLowerCase() && String(item.kodeGudang).toLowerCase() === warehouse.toLowerCase());
+      if (!stock) return showToast('Ada barang yang tidak ditemukan pada gudang terpilih.', 'error');
+      if (target === Number(stock.sisaStok || 0)) return showToast(`${stock.namaBarang} tidak memiliki selisih; ubah atau hapus baris tersebut.`, 'error');
+      items.push({kodeBarang, saldoFisik: target});
+    }
+    const payload = {action: 'koreksiStokMulti', kodeUnit: unit, kodeGudang: warehouse, alasan: reason, items};
+    await kirimAksiStok(payload, async function(result, submittedPayload) {
+      document.getElementById('formKoreksiStokMulti').reset();
+      document.getElementById('koreksiMultiUnit').value = unit;
+      ubahLokasiKoreksiMulti();
+      document.getElementById('koreksiMultiGudang').value = warehouse;
+      populateBarangKoreksiMulti();
+      document.getElementById('koreksiMultiRows').innerHTML = '';
+      tambahBarisKoreksiMulti();
+      const refreshTasks = [muatMasterStokBarang()];
+      if (jurnalLoaded) refreshTasks.push(muatJurnalTransaksiBarang());
+      if (appliedStockSnapshotFilters) refreshTasks.push(muatStockSnapshot());
+      if (stockAuditLoaded) refreshTasks.push(muatStockAudit());
+      if (correctionHistoryLoaded) refreshTasks.push(muatRiwayatKoreksiStok());
+      await Promise.all(refreshTasks);
+      if (!result.duplicate) tampilkanBuktiTransaksi({
+        judul: 'Bukti Koreksi Saldo Stok', idTransaksi: result.idTransaksi || submittedPayload.idTransaksi,
+        waktu: new Date().toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), status: 'Tercatat',
+        sumber: 'Koreksi hasil hitung fisik', kodeUnit: unit, kodeGudang: warehouse,
+        pelaku: sesiUser.nama || sesiUser.username, catatan: reason,
+        items: (result.items || []).map(item => Object.assign({}, item, {tipeMutasi: Number(item.selisih || 0) > 0 ? 'MASUK' : 'KELUAR'}))
+      });
+    }, 'formKoreksiStokMulti');
   });
 
   document.getElementById('formKoreksiStok').addEventListener('submit', async function(event) {
