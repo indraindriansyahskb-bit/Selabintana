@@ -38,6 +38,10 @@
 
   function closeDialog() {
     overlay.hidden = true;
+    if (overlay.parentElement !== document.body) {
+      document.body.appendChild(overlay);
+      overlay.style.cssText = '';
+    }
     pendingAction = null;
     if (lastFocused && lastFocused.isConnected) lastFocused.focus();
   }
@@ -45,6 +49,14 @@
   function askConfirmation(action) {
     pendingAction = action;
     lastFocused = document.activeElement;
+    const activeDialog = lastFocused && lastFocused.closest ? lastFocused.closest('dialog[open]') : null;
+    if (activeDialog) {
+      activeDialog.appendChild(overlay);
+      overlay.style.cssText = 'position:absolute;inset:0;z-index:2147483647;box-sizing:border-box;';
+    } else {
+      if (overlay.parentElement !== document.body) document.body.appendChild(overlay);
+      overlay.style.cssText = '';
+    }
     checkbox.checked = false;
     continueButton.disabled = true;
     overlay.hidden = false;
