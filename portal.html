@@ -135,6 +135,15 @@
     .erp-menu li[hidden], .erp-menu-item[hidden] { display:none!important; }
     .erp-content { width:100%; max-width:1440px; min-width:0; flex:1; margin:0 auto; padding:24px; }
     .portal-view[hidden] { display:none!important; }
+    .portal-intro { padding:20px 22px; margin-bottom:16px; border:1px solid #d5e5d9; border-radius:15px; background:linear-gradient(120deg,#fbfdfb,#f5faf6); box-shadow:0 12px 28px rgba(23,59,41,.06); }
+    .portal-intro .eyebrow { display:block; margin-bottom:8px; color:var(--erp-primary); font-size:10px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+    .portal-intro h1 { margin:0 0 6px; color:#193c2a; font-size:22px; line-height:1.25; }
+    .portal-intro p { max-width:680px; margin:0; color:#5e6e64; font-size:12px; line-height:1.6; }
+    .portal-tabs { display:flex; flex-wrap:wrap; gap:7px; width:max-content; max-width:100%; padding:5px; margin-bottom:16px; border:1px solid #dce7df; border-radius:11px; background:#eaf1ec; }
+    .portal-tab { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:38px; padding:8px 13px; border:1px solid transparent; border-radius:8px; background:#fff; color:#244b34; font:700 12px/1.2 'Inter',sans-serif; cursor:pointer; box-shadow:0 2px 5px rgba(20,45,29,.06); }
+    .portal-tab:hover { border-color:#c7d9cb; background:#fbfdfb; }
+    .portal-tab.active { border-color:#d7e5da; color:#173d28; background:#fff; box-shadow:0 3px 8px rgba(20,45,29,.1); }
+    .portal-tab:focus-visible { outline:3px solid var(--erp-accent-yellow); outline-offset:2px; }
     .erp-menu-item:focus-visible, .erp-topbar .btn:focus-visible { outline:3px solid var(--erp-accent-yellow); outline-offset:2px; }
     @media (max-width:760px) {
       .erp-app { display:flex; flex-direction:column; padding-bottom:68px; }
@@ -181,10 +190,7 @@
     <div class="erp-brand"><img src="logo.png" alt="Logo CV. Selabintana"><span>CV. SELABINTANA</span></div>
     <nav aria-label="Navigasi Portal Permintaan">
       <ul class="erp-menu">
-        <li class="erp-menu-label">Portal Permintaan</li>
-        <li><button type="button" id="menuRequestBtn" class="erp-menu-item active" aria-current="page" aria-controls="portalRequestView" onclick="switchPortalView('request')"><i class="fa-solid fa-file-circle-plus" aria-hidden="true"></i><span>Buat Permintaan</span></button></li>
-        <li id="menuQueueItem" hidden><button type="button" id="menuQueueBtn" class="erp-menu-item" aria-controls="portalQueueView" onclick="switchPortalView('queue')"><i class="fa-solid fa-inbox" aria-hidden="true"></i><span>Daftar Permintaan Barang</span></button></li>
-        <li><button type="button" id="menuHistoryBtn" class="erp-menu-item" aria-controls="portalHistoryView" onclick="switchPortalView('history')"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>History Permintaan</span></button></li>
+        <li class="erp-menu-label">Modul Operasional</li>
         <li><a class="erp-menu-item" href="perbaikan.html" style="text-decoration:none;"><i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i><span>Permintaan Perbaikan</span></a></li>
         <li><a class="erp-menu-item" href="proposal.html" style="text-decoration:none;"><i class="fa-solid fa-file-signature" aria-hidden="true"></i><span>Proposal Permintaan</span></a></li>
       </ul>
@@ -207,6 +213,12 @@
       </div>
     </header>
     <div class="erp-content">
+      <section class="portal-intro" aria-labelledby="portalIntroTitle"><span class="eyebrow">Portal Permintaan · CV. Selabintana</span><h1 id="portalIntroTitle">Permintaan Barang</h1><p>Ajukan permintaan barang, pantau antrean persetujuan, dan lihat riwayat permintaan di sini.</p></section>
+      <nav class="portal-tabs" aria-label="Menu Permintaan Barang">
+        <button type="button" id="menuRequestBtn" class="portal-tab active" aria-current="page" aria-controls="portalRequestView" onclick="switchPortalView('request')"><i class="fa-solid fa-file-circle-plus" aria-hidden="true"></i> Buat Permintaan</button>
+        <button type="button" id="menuQueueBtn" class="portal-tab" aria-controls="portalQueueView" onclick="switchPortalView('queue')" hidden><i class="fa-solid fa-inbox" aria-hidden="true"></i> Daftar Permintaan</button>
+        <button type="button" id="menuHistoryBtn" class="portal-tab" aria-controls="portalHistoryView" onclick="switchPortalView('history')"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> History Permintaan</button>
+      </nav>
       <section id="portalRequestView" class="portal-view" role="region" aria-labelledby="menuRequestBtn">
 <!-- FORM INPUT -->
     <div class="erp-card">
@@ -728,8 +740,8 @@
     document.getElementById('moduleProposalLink').hidden = activeModules.indexOf('proposal') < 0 && activeModules.indexOf('repair') < 0;
     document.querySelector('.erp-menu-item[href="perbaikan.html"]').parentElement.hidden = activeModules.indexOf('repair') < 0;
     document.querySelector('.erp-menu-item[href="proposal.html"]').parentElement.hidden = activeModules.indexOf('proposal') < 0 && activeModules.indexOf('repair') < 0;
-    document.getElementById('menuQueueItem').hidden = !canReviewRequestQueue();
-    document.getElementById('menuRequestBtn').parentElement.hidden = isPortalApprovalOnly();
+    document.getElementById('menuQueueBtn').hidden = !canReviewRequestQueue();
+    document.getElementById('menuRequestBtn').hidden = isPortalApprovalOnly();
     document.getElementById('userInfoHeader').innerHTML = `
       <div class="erp-avatar">${escapeHtml((sesiUser.nama || sesiUser.username || 'U').substring(0,2).toUpperCase())}</div>
       <div style="line-height:1.2;color:#f8fafc;"><div style="font-weight:700;font-size:12px;color:var(--erp-accent-yellow);">${escapeHtml(sesiUser.nama || sesiUser.username)}</div><div style="font-size:10px;color:#c2d1c7;">${escapeHtml(sesiUser.roleAccess || sesiUser.jabatan || 'Pengguna')} | <b>${escapeHtml(sesiUser.isAdminDivisi ? `Divisi ${sesiUser.divisi || ''}` : sesiUser.scopeGudang === 'ALL' ? 'Semua Gudang' : sesiUser.isPicGudang ? sesiUser.scopeGudang : sesiUser.unitLokasi)}</b></div></div>`;
