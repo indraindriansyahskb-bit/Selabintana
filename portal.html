@@ -559,7 +559,7 @@
   }
 
   let activeTransactionRequests = 0, transactionRequestFailed = false, transactionProgressTimer = 0;
-  function isTransactionAction(action) { return Boolean(action) && !/^(get|validate|login|logout|check|list|load|search|refresh|verify|export|download|upload)/i.test(String(action)); }
+  function isTransactionAction(action) { return Boolean(action) && !/^(get|validate|login|logout|check|list|load|search|refresh|verify|export|download)/i.test(String(action)); }
   function renderTransactionProgress(state = 'busy') {
     let node = document.getElementById('transactionProgress');
     if (!node) { node = document.createElement('div'); node.id = 'transactionProgress'; node.setAttribute('role', 'status'); node.setAttribute('aria-live', 'polite'); node.style.cssText = 'position:fixed;z-index:10000;left:50%;bottom:22px;transform:translateX(-50%);display:none;align-items:center;gap:10px;padding:12px 16px;border-radius:10px;background:#173d28;color:white;box-shadow:0 8px 24px rgba(0,0,0,.22);font:600 13px system-ui,sans-serif;max-width:calc(100vw - 24px);'; document.body.appendChild(node); }
@@ -1470,12 +1470,12 @@
         <div style="border:1px solid var(--erp-border-light);background:#fff;border-radius:7px;padding:12px;">
           <b>1. Scan tanda tangan unit</b><small style="display:block;color:#64748b;margin:4px 0 8px;">${sesiUser.isAdminDivisi ? 'Admin Divisi mengunggah sebagai dokumen Unit/Farm; nama pengunggah tetap tercatat sebagai Admin Divisi.' : 'Pemohon, Head Farm, dan General Manager'}</small>
           ${unitDocumentUrl ? `<a href="${escapeHtml(unitDocumentUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success" style="background:#047857;color:#fff;text-decoration:none;"><i class="fa-solid fa-eye"></i> Lihat scan unit</a>` : '<span class="badge badge-upload-no">Belum diunggah</span>'}
-          ${canUploadUnitDocument ? `<div style="display:flex;gap:8px;align-items:center;margin-top:9px;flex-wrap:wrap;"><input type="file" id="filePdfInput_UNIT" accept="application/pdf" style="font-size:11px;flex:1;min-width:160px;"><button type="button" class="btn btn-primary btn-sm" onclick="uploadDokumenPdf(${inlineArg(t.kodeTiket)},'UNIT')"><i class="fa-solid fa-upload"></i> ${sesiUser.isAdminDivisi ? (unitDocumentUrl ? 'Ganti scan Unit/Farm' : 'Upload scan Unit/Farm') : (unitDocumentUrl ? 'Ganti scan' : 'Upload scan')}</button></div>` : ''}
+          ${canUploadUnitDocument ? `<div style="display:flex;gap:8px;align-items:center;margin-top:9px;flex-wrap:wrap;"><input type="file" id="filePdfInput_UNIT" accept="application/pdf" style="font-size:11px;flex:1;min-width:160px;"><button type="button" class="btn btn-primary btn-sm" onclick="uploadDokumenPdf(${inlineArg(t.kodeTiket)},'UNIT')"><i class="fa-solid fa-upload"></i> ${sesiUser.isAdminDivisi ? (unitDocumentUrl ? 'Ganti scan Unit/Farm' : 'Upload scan Unit/Farm') : (unitDocumentUrl ? 'Ganti scan' : 'Upload scan')}</button>${unitDocumentUrl ? `<button type="button" class="btn btn-outline btn-sm" onclick="hapusDokumenPdf(${inlineArg(t.kodeTiket)},'UNIT')"><i class="fa-solid fa-trash"></i> Hapus scan</button>` : ''}</div>` : ''}
         </div>
         ${isTechTarget ? `<div style="border:1px solid var(--erp-border-light);background:#fff;border-radius:7px;padding:12px;">
           <b>2. Scan tanda tangan Kepala Teknisi</b><small style="display:block;color:#64748b;margin:4px 0 8px;">Diunggah Admin Teknisi setelah keputusan ACC</small>
           ${technicianDocumentUrl ? `<a href="${escapeHtml(technicianDocumentUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success" style="background:#047857;color:#fff;text-decoration:none;"><i class="fa-solid fa-eye"></i> Lihat scan teknisi</a>` : '<span class="badge badge-upload-no">Belum diunggah</span>'}
-          ${canUploadTechnicianDocument ? `<div style="display:flex;gap:8px;align-items:center;margin-top:9px;flex-wrap:wrap;"><input type="file" id="filePdfInput_TEKNISI" accept="application/pdf" style="font-size:11px;flex:1;min-width:160px;"><button type="button" class="btn btn-primary btn-sm" onclick="uploadDokumenPdf(${inlineArg(t.kodeTiket)},'TEKNISI')"><i class="fa-solid fa-upload"></i> ${technicianDocumentUrl ? 'Ganti scan' : 'Upload scan'}</button></div>` : ''}
+          ${canUploadTechnicianDocument ? `<div style="display:flex;gap:8px;align-items:center;margin-top:9px;flex-wrap:wrap;"><input type="file" id="filePdfInput_TEKNISI" accept="application/pdf" style="font-size:11px;flex:1;min-width:160px;"><button type="button" class="btn btn-primary btn-sm" onclick="uploadDokumenPdf(${inlineArg(t.kodeTiket)},'TEKNISI')"><i class="fa-solid fa-upload"></i> ${technicianDocumentUrl ? 'Ganti scan' : 'Upload scan'}</button>${technicianDocumentUrl ? `<button type="button" class="btn btn-outline btn-sm" onclick="hapusDokumenPdf(${inlineArg(t.kodeTiket)},'TEKNISI')"><i class="fa-solid fa-trash"></i> Hapus scan</button>` : ''}</div>` : ''}
         </div>` : ''}
       </div>
       <small style="display:block;color:#64748b;margin-top:9px;">PDF maksimal 10 MB. Dokumen setiap tahap disimpan sebagai riwayat terpisah.</small>
@@ -1488,7 +1488,7 @@
         return `<div style="padding:10px 0;border-top:1px solid #e2e8f0;">
           <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px;"><div style="min-width:160px;flex:1;"><b>Item ${Number(it.noItem)} · ${escapeHtml(it.namaBarang)}</b><br><small>${escapeHtml(it.kodeBarang || '')}</small></div><span class="badge ${photos.length?'badge-upload-ok':'badge-upload-no'}">${photos.length} foto</span>
           ${canUpload ? `<input type="file" id="fotoBarang_${Number(it.noItem)}" accept="image/jpeg,image/png,image/webp" multiple style="max-width:260px;font-size:11px;"><button type="button" class="btn btn-outline btn-sm" onclick="uploadFotoBarang(${inlineArg(t.kodeTiket)},${Number(it.noItem)})"><i class="fa-solid fa-upload"></i> Tambah foto</button>` : ''}</div>
-          ${photos.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;">${photos.map((photo,index)=>{const url=safeImageUrl(photo.url||photo);return url?`<div style="position:relative"><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="Lihat foto ${index+1}"><img src="${escapeHtml(url)}" alt="Foto ${index+1} ${escapeHtml(it.namaBarang)}" style="width:78px;height:78px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;"></a>${canUpload&&photo.photoId?`<button type="button" title="Hapus foto ${index+1}" onclick="hapusFotoBarang(${inlineArg(t.kodeTiket)},${Number(it.noItem)},${inlineArg(photo.photoId)})" style="position:absolute;right:-5px;top:-5px;width:23px;height:23px;border:0;border-radius:50%;background:#dc2626;color:white;cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>`:''}</div>`:''}).join('')}</div>`:''}
+          ${photos.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;">${photos.map((photo,index)=>{const url=safeImageUrl(photo.url||photo);return url?`<div style="position:relative"><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="Lihat foto ${index+1}"><img src="${escapeHtml(url)}" alt="Foto ${index+1} ${escapeHtml(it.namaBarang)}" style="width:78px;height:78px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;"></a>${canUpload&&photo.photoId?`<button type="button" title="Hapus foto ${index+1}" onclick="hapusFotoBarang(${inlineArg(t.kodeTiket)},${Number(it.noItem)},${inlineArg(photo.photoId)})" style="position:absolute;right:-5px;top:-5px;width:23px;height:23px;border:0;border-radius:50%;background:#dc2626;color:white;cursor:pointer;"><i class="fa-solid fa-xmark"></i></button><div style="margin-top:6px"><input type="file" id="gantiFoto_${Number(it.noItem)}_${index}" accept="image/jpeg,image/png,image/webp" style="width:112px;font-size:10px"><button type="button" class="btn btn-outline btn-sm" style="margin-top:4px;padding:3px 6px" onclick="gantiFotoBarang(${inlineArg(t.kodeTiket)},${Number(it.noItem)},${inlineArg(photo.photoId)},${index})">Ganti</button></div>`:''}</div>`:''}).join('')}</div>`:''}
         </div>`;
       }).join('')}
     </div>`;
@@ -1701,6 +1701,18 @@
     finally{await finishDocumentUploadPopup(uploadSucceeded,uploadMessage);if(button){button.disabled=false;button.removeAttribute('aria-busy');button.innerHTML=originalText||'<i class="fa-solid fa-upload"></i> Upload scan';}if(!uploadSucceeded)showToast(uploadMessage,'error');}
     if(uploadSucceeded){try{await bukaDetailTiket(kodeTiket);}catch(refreshError){showToast('Dokumen sudah diunggah, tetapi detail tiket gagal dimuat ulang. Tekan Muat Ulang.', 'error');}}
   }
+  async function hapusDokumenPdf(kodeTiket, documentStage) {
+    const stage=String(documentStage||'UNIT').toUpperCase();
+    if(!confirm(`Hapus scan tahap ${stage}? File akan dipindahkan ke Sampah Drive.`))return;
+    try {
+      const result=await(await postPayload({action:'hapusPdfTiket',token:sesiUser.token,kodeTiket,documentStage:stage})).json();
+      if(cekSesiBerakhir(result))return;
+      if(result.status!=='success')throw new Error(result.message||'Dokumen gagal dihapus.');
+      showToast(result.message||'Dokumen berhasil dihapus.');
+      await bukaDetailTiket(kodeTiket);
+    } catch(error) { showToast(error.message||'Dokumen gagal dihapus.','error'); }
+  }
+
   async function uploadFotoBarang(kodeTiket, noItem) {
     const input = document.getElementById(`fotoBarang_${Number(noItem)}`);
     const files = Array.from(input && input.files || []);
@@ -1745,6 +1757,21 @@
       await bukaDetailTiket(kodeTiket);
     } catch (error) { showToast(error.message || 'Foto gagal dihapus.', 'error'); }
     finally { if (removeButton) { removeButton.disabled=false; removeButton.innerHTML='<i class="fa-solid fa-xmark"></i>'; } }
+  }
+
+  async function gantiFotoBarang(kodeTiket,noItem,photoId,index) {
+    const input=document.getElementById(`gantiFoto_${Number(noItem)}_${Number(index)}`),file=input&&input.files&&input.files[0];
+    if(!file)return showToast('Pilih foto pengganti terlebih dahulu.','error');
+    if(!['image/jpeg','image/png','image/webp'].includes(file.type))return showToast('Foto harus JPEG, PNG, atau WEBP.','error');
+    if(file.size>5*1024*1024)return showToast('Ukuran foto maksimal 5 MB.','error');
+    try{
+      const fileData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||'').split(',')[1]||'');reader.onerror=()=>reject(new Error('Foto gagal dibaca.'));reader.readAsDataURL(file);});
+      const result=await(await postPayload({action:'gantiFotoBarang',token:sesiUser.token,kodeTiket,noItem,photoId,fileName:file.name,fileData})).json();
+      if(cekSesiBerakhir(result))return;
+      if(result.status!=='success')throw new Error(result.message||'Foto gagal diganti.');
+      showToast(result.message||'Foto berhasil diganti.');
+      await bukaDetailTiket(kodeTiket);
+    }catch(error){showToast(error.message||'Foto gagal diganti.','error');}
   }
 
   async function cetakStruk(kode) {
