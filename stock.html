@@ -2406,6 +2406,15 @@
     if (gudangSelectId === 'penGudang') updateReceiptOvkFields();
   }
 
+  function setLocationSelectValue(select, targetValue) {
+    if (!select) return false;
+    const target = String(targetValue || '').trim().toLowerCase();
+    if (!target) { select.value = ''; return false; }
+    const option = Array.from(select.options).find(item => String(item.value || '').trim().toLowerCase() === target);
+    select.value = option ? option.value : '';
+    return Boolean(option);
+  }
+
   function isOvkWarehouseClient(warehouseCode, unitCode) {
     const warehouse = masterGudang.find(item => String(item.kodeGudang).toLowerCase() === String(warehouseCode || '').toLowerCase() && (!unitCode || String(item.kodeUnit).toLowerCase() === String(unitCode).toLowerCase()));
     const pattern = /(^|[^A-Z0-9])OVK([^A-Z0-9]|$)/i;
@@ -3918,19 +3927,27 @@
     const rows = ticketReceiptOptions.filter(row => String(row.kodeTiket) === String(selectedTicket));
     if (!selectedTicket || !rows.length) { hint.textContent = ''; document.getElementById('penTicketItemsWrap').innerHTML = ''; return; }
     const item = rows[0];
-    unit.value = item.kodeUnit;
+    const unitMatched = setLocationSelectValue(unit, item.kodeUnit);
     updateSubGudangPilih('penUnit', 'penGudang');
-    document.getElementById('penGudang').value = item.kodeGudang || (['ALL', 'UNIT'].includes(String(sesiUser.scopeGudang || '').toUpperCase()) ? '' : sesiUser.scopeGudang);
+    const warehouseSelect = document.getElementById('penGudang');
+    const requestedWarehouse = item.kodeGudang || (!['ALL', 'UNIT'].includes(String(sesiUser.scopeGudang || '').toUpperCase()) ? sesiUser.scopeGudang : '');
+    let warehouseMatched = setLocationSelectValue(warehouseSelect, requestedWarehouse);
+    if (!requestedWarehouse && warehouseSelect.options.length === 2 && warehouseSelect.options[1].value) {
+      warehouseSelect.value = warehouseSelect.options[1].value;
+      warehouseMatched = true;
+    }
+    updateReceiptOvkFields();
     const receiverIsTechnician = String(sesiUser.roleAccess || '').toUpperCase() === 'ADMIN_TEKNISI';
-    document.getElementById('penGudang').disabled = receiverIsTechnician || Boolean(item.kodeGudangTujuan);
+    warehouseSelect.disabled = receiverIsTechnician || (Boolean(item.kodeGudangTujuan) && warehouseMatched);
     updateReceiptOvkFields();
     const receivedField = String(sesiUser.roleAccess || '').toUpperCase() === 'ADMIN_TEKNISI' ? 'jumlahDiterimaTeknisi' : 'jumlahTerpenuhi';
     document.getElementById('penTicketItemsWrap').innerHTML = `<div class="erp-table-responsive"><table class="erp-table"><thead><tr><th>Barang permintaan</th><th>Disetujui</th><th>Sudah diterima</th><th>Sisa</th><th>Jumlah diterima sekarang</th></tr></thead><tbody>${rows.map(row => {
       const remaining = Math.max(0, Number(row.sisaDisetujui || 0));
       return `<tr><td><b>${escapeHtml(row.namaBarang)}</b><br><small>Item ${Number(row.noItem)} · ${escapeHtml(row.kategori || 'LAINNYA')}</small></td><td>${formatNumber(row.jumlahDisetujui)} ${escapeHtml(row.satuan)}</td><td>${formatNumber(row[receivedField] || 0)} ${escapeHtml(row.satuan)}</td><td>${formatNumber(remaining)} ${escapeHtml(row.satuan)}</td><td><input type="number" class="pen-ticket-qty" data-no-item="${Number(row.noItem)}" min="0" max="${remaining}" step="any" placeholder="0" ${remaining <= 0 ? 'disabled' : ''} style="max-width:150px;"></td></tr>`;
     }).join('')}</tbody></table></div>`;
-    const warehouseHint = !receiverIsTechnician && !item.kodeGudangTujuan ? ' Pilih gudang penerimaan pada daftar Gudang.' : '';
-    hint.textContent = `Permintaan ${item.kodeTiket} · ${rows.length} barang ditampilkan. Isi jumlah pada barang yang benar-benar diterima; barang lain biarkan 0.${warehouseHint}`;
+    const warehouseHint = !receiverIsTechnician && !item.kodeGudangTujuan && !warehouseMatched ? ' Pilih gudang penerimaan pada daftar Gudang.' : '';
+    const unitHint = !unitMatched ? ' Unit pemohon tidak cocok dengan daftar lokasi akun; periksa akses unit/gudang.' : '';
+    hint.textContent = `Permintaan ${item.kodeTiket} · ${rows.length} barang ditampilkan. Isi jumlah pada barang yang benar-benar diterima; barang lain biarkan 0.${unitHint}${warehouseHint}`;
   }
 
   function tambahBarisPenerimaan() {
