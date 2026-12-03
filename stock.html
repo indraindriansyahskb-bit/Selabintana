@@ -123,7 +123,7 @@
 
     /* MODAL */
     .modal { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(3px); z-index: 1000; overflow-y: auto; padding: 20px; align-items: center; justify-content: center; }
-    .modal-content { background: white; width: 100%; max-width: 525px; border-radius: 12px; box-shadow: 0 20px 40px rgba(0,0,0,0.2); overflow: hidden; }
+    .modal-content { background: white; width: min(900px, calc(100vw - 40px)); max-width: 900px; max-height: min(92vh, 900px); max-height: min(92dvh, 900px); border-radius: 12px; box-shadow: 0 20px 40px rgba(0,0,0,0.2); overflow: auto; }
     .modal-header { padding: 18px 24px; background: #f6f9f7; border-bottom: 1px solid var(--erp-border-light); display: flex; justify-content: space-between; align-items: center; }
     .modal-body { padding: 24px; }
     .stock-entry-table { min-width: 650px; }
@@ -223,7 +223,7 @@
       .form-row { flex-direction: column; gap: 0; }
       .form-row .form-group { margin-bottom: 12px; }
       .modal { padding: 8px; align-items: flex-end; }
-      .modal-content { max-width: none; max-height: 94vh; overflow-y: auto; border-radius: 14px 14px 8px 8px; }
+      .modal-content { width: 100%; max-width: none; max-height: 94vh; max-height: 94dvh; overflow-y: auto; border-radius: 14px 14px 8px 8px; }
       .modal-body { padding: 16px; }
       .modal-header { padding: 14px 16px; position: sticky; top: 0; z-index: 2; }
       .btn { min-height: 40px; }
@@ -856,8 +856,8 @@
   #modalPemakaian.bulk-mode .modal-content {
     display: flex;
     flex-direction: column;
-    width: min(1120px, calc(100vw - 48px));
-    max-width: 1120px;
+    width: min(900px, calc(100vw - 40px));
+    max-width: 900px;
     height: min(900px, calc(100vh - 40px));
     height: min(900px, calc(100dvh - 40px));
     max-height: none;
@@ -981,7 +981,7 @@
 </div>
 
 <div id="modalMutasiGudang" class="modal">
-  <div class="modal-content" style="max-width:620px;">
+  <div class="modal-content" >
     <div class="modal-header">
       <h3 style="font-size:14px;font-weight:700;color:var(--erp-primary);"><i class="fa-solid fa-right-left"></i> Mutasi Antar Gudang dalam Satu Unit</h3>
       <button type="button" aria-label="Tutup form mutasi antar gudang" onclick="tutupModal('modalMutasiGudang')" style="background:none;border:0;cursor:pointer;font-size:16px;"><i class="fa-solid fa-xmark"></i></button>
@@ -1026,7 +1026,7 @@
 </div>
 
 <div id="modalGantiPassword" class="modal">
-  <div class="modal-content" style="max-width:480px;">
+  <div class="modal-content" >
     <div class="modal-header">
       <h3 style="font-size:14px;font-weight:700;color:var(--erp-primary);"><i class="fa-solid fa-key"></i> Ganti Password</h3>
       <button type="button" aria-label="Tutup form ganti password" onclick="tutupModalGantiPassword()" style="background:none;border:none;cursor:pointer;font-size:16px;"><i class="fa-solid fa-xmark"></i></button>
@@ -1044,7 +1044,7 @@
 </div>
 
 <div id="modalHapusTransaksi" class="modal">
-  <div class="modal-content" style="max-width:600px;">
+  <div class="modal-content" >
     <div class="modal-header">
       <h3 style="font-size:14px;font-weight:700;color:var(--erp-danger);"><i class="fa-solid fa-trash-can"></i> Batalkan Transaksi Stok</h3>
       <button type="button" aria-label="Tutup pembatalan transaksi" onclick="tutupModal('modalHapusTransaksi')" style="background:none;border:none;cursor:pointer;font-size:16px;"><i class="fa-solid fa-xmark"></i></button>
@@ -1096,7 +1096,7 @@
   const LEGACY_SESSION_KEYS = ['portal_user_session', 'stok_app_user_session'];
 
   let sesiUser = {}; let masterUnits = []; let allUnits = []; let masterGudang = []; let rawJurnalData = []; let displayedJournalRows = []; let rawStokList = []; let stockDateEntryUnlocked = false;
-  let rawStockSnapshot = []; let appliedStockSnapshotFilters = null; let stockItemHistoryLoading = false; let loadedStockItemHistory = null; let loadedStockItemHistoryFilters = null; let transferRows = []; let ticketReceiptOptions = []; let technicianTransferOptions = []; let stockTransactionIds = Object.create(null); let allowedGudang = [];
+  let rawStockSnapshot = []; let appliedStockSnapshotFilters = null; let stockItemHistoryLoading = false; let loadedStockItemHistory = null; let loadedStockItemHistoryFilters = null; let transferRows = []; let ticketReceiptOptions = []; let ticketReceiptOptionsLoaded = false; let ticketReceiptOptionsLoadedAt = 0; let ticketReceiptOptionsLoading = null; let technicianTransferOptions = []; let stockTransactionIds = Object.create(null); let allowedGudang = [];
   let jurnalLoaded = false; let stockAuditLoaded = false; let correctionHistoryLoaded = false; let stockReconciliationLoaded = false; let stocktakeSessions = []; let stockSnapshotPage = 1; const stockSnapshotPageSize = 50;
   let deletableTransactionRows = []; let deleteCandidatesLoaded = false; let deletedHistoryLoaded = false;
   let openingStockRowCounter = 0;
@@ -1529,7 +1529,7 @@
     document.getElementById('currentPageTitle').textContent = tab === 'koreksi' && openingOnlyStockRole ? 'Masukan Saldo Awal' : tabs[tab][2];
     if (tab === 'history') muatPendingTransfers();
     if (tab === 'koreksi') muatMasterBarangKategori();
-    if (tab === 'transaksi') { muatTiketPenerimaan(); muatModeTanggalTransaksi(); }
+    if (tab === 'transaksi') muatModeTanggalTransaksi();
     if (tab === 'historyBarang') { populateStockItemHistoryUnits(); populateStockItemHistoryItems(); }
     if (tab === 'masterBarang') muatTabelMasterBarang();
     if (tab === 'reconciliation') muatRekonsiliasiStok(true);
@@ -3646,7 +3646,7 @@
       if (appliedStockSnapshotFilters) refreshTasks.push(muatStockSnapshot());
       if (stockAuditLoaded) refreshTasks.push(muatStockAudit());
       if (correctionHistoryLoaded) refreshTasks.push(muatRiwayatKoreksiStok());
-      await Promise.all(refreshTasks);
+      void Promise.allSettled(refreshTasks);
     }, 'formHapusTransaksi');
   });
 
@@ -3752,7 +3752,7 @@
     }
     const payload = { action: "prosesAccAdminMutasi", idTransfer: idTransfer, keputusan: keputusan, catatanKeputusan, idTransaksi: `MUT-${idTransfer}-${keputusan}` };
     await kirimAksiStok(payload, async function(result) {
-      await Promise.all([muatPendingTransfers(), muatJurnalTransaksiBarang(), muatMasterStokBarang()]);
+      void Promise.allSettled([muatPendingTransfers(), muatJurnalTransaksiBarang(), muatMasterStokBarang()]);
       if (!result.duplicate) tampilkanBuktiTransaksi(bentukVoucherMutasi(Object.assign({}, transfer, {status: keputusan === 'ACC' ? 'ACC_ADMIN' : 'DITOLAK_ADMIN', waktu: new Date().toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), idTransaksi: result.idTransaksi || payload.idTransaksi, saldoSebelum: result.saldoSebelum, saldoSesudah: result.saldoSesudah, catatan: catatanKeputusan || 'Disetujui admin.'})));
     });
   }
@@ -3776,7 +3776,7 @@
     if(!confirm(receiptPrompt)) return;
     const payload = { action: "konfirmasiTerimaTransfer", idTransfer: idTransfer, idTransaksi: `MUT-${idTransfer}-TERIMA`, tanggalTransaksi: todayJakarta() };
     await kirimAksiStok(payload, async function(result, submittedPayload) {
-      await Promise.all([muatPendingTransfers(), muatJurnalTransaksiBarang(), muatMasterStokBarang()]);
+      void Promise.allSettled([muatPendingTransfers(), muatJurnalTransaksiBarang(), muatMasterStokBarang()]);
       if (!result.duplicate) tampilkanBuktiTransaksi(bentukVoucherMutasi(Object.assign({}, transfer, {status: 'DITERIMA', waktu: new Date(`${submittedPayload.tanggalTransaksi || todayJakarta()}T12:00:00+07:00`).toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), idTransaksi: result.idTransaksi || submittedPayload.idTransaksi, kodeBarang: result.kodeBarang || transfer.kodeBarang, saldoSebelum: result.saldoSebelum, saldoSesudah: result.saldoSesudah})));
     });
   }
@@ -3811,26 +3811,35 @@
     } finally { if (submitButton) { submitButton.disabled = false; submitButton.removeAttribute('aria-busy'); } }
   }
 
-  async function muatTiketPenerimaan() {
+  async function muatTiketPenerimaan(force = false) {
     const select = document.getElementById('penTicketItem');
     if (!select || !sesiUser.token) return;
+    if (!force && ticketReceiptOptionsLoaded && Date.now() - ticketReceiptOptionsLoadedAt < 15000) return;
+    if (!force && ticketReceiptOptionsLoading) return ticketReceiptOptionsLoading;
     select.innerHTML = '<option value="">Memuat tiket…</option>';
-    try {
-      const res = await postPayload({action: 'getApprovedTicketReceipts', useCase: 'BATCH_RECEIPT', token: sesiUser.token});
-      const json = await res.json();
-      if (cekSesiBerakhir(json)) return;
-      if (json.status !== 'success') throw new Error(json.message || 'Gagal memuat tiket portal.');
-      ticketReceiptOptions = json.data || [];
-      const tickets = [...new Map(ticketReceiptOptions.map(item => [String(item.kodeTiket), item])).values()];
-      select.innerHTML = tickets.length ? '<option value="">-- Pilih permintaan --</option>' + tickets.map(item =>
-        `<option value="${escapeHtml(item.kodeTiket)}">${escapeHtml(item.kodeTiket)} · ${escapeHtml(item.kodeUnitTujuan || item.kodeUnit)} · ${escapeHtml(item.kodeGudangTujuan || 'Gudang dipilih saat penerimaan')} · ${escapeHtml(item.pemohon || '')}</option>`
-      ).join('') : '<option value="">Tidak ada permintaan yang dapat diterima</option>';
-      document.getElementById('penTicketRemaining').textContent = tickets.length ? 'Setelah permintaan dipilih, semua barang yang disetujui akan ditampilkan. Isi jumlah hanya pada barang yang diterima.' : 'Tidak ada item permintaan yang masih dapat diterima.';
-      toggleReceiptSource();
-    } catch (error) {
-      select.innerHTML = '<option value="">Tiket tidak dapat dimuat</option>';
-      document.getElementById('penTicketRemaining').textContent = error.message || 'Gagal memuat tiket.';
-    }
+    ticketReceiptOptionsLoading = (async () => {
+      try {
+        const res = await postPayload({action: 'getApprovedTicketReceipts', useCase: 'BATCH_RECEIPT', token: sesiUser.token});
+        const json = await res.json();
+        if (cekSesiBerakhir(json)) return;
+        if (json.status !== 'success') throw new Error(json.message || 'Gagal memuat tiket portal.');
+        ticketReceiptOptions = json.data || [];
+        ticketReceiptOptionsLoaded = true;
+        ticketReceiptOptionsLoadedAt = Date.now();
+        const tickets = [...new Map(ticketReceiptOptions.map(item => [String(item.kodeTiket), item])).values()];
+        select.innerHTML = tickets.length ? '<option value="">-- Pilih permintaan --</option>' + tickets.map(item =>
+          `<option value="${escapeHtml(item.kodeTiket)}">${escapeHtml(item.kodeTiket)} · ${escapeHtml(item.kodeUnitTujuan || item.kodeUnit)} · ${escapeHtml(item.kodeGudangTujuan || 'Gudang dipilih saat penerimaan')} · ${escapeHtml(item.pemohon || '')}</option>`
+        ).join('') : '<option value="">Tidak ada permintaan yang dapat diterima</option>';
+        document.getElementById('penTicketRemaining').textContent = tickets.length ? 'Setelah permintaan dipilih, semua barang yang disetujui akan ditampilkan. Isi jumlah hanya pada barang yang diterima.' : 'Tidak ada item permintaan yang masih dapat diterima.';
+        toggleReceiptSource();
+      } catch (error) {
+        select.innerHTML = '<option value="">Tiket tidak dapat dimuat</option>';
+        document.getElementById('penTicketRemaining').textContent = error.message || 'Gagal memuat tiket.';
+      } finally {
+        ticketReceiptOptionsLoading = null;
+      }
+    })();
+    return ticketReceiptOptionsLoading;
   }
 
   function toggleReceiptSource() {
@@ -3929,12 +3938,13 @@
   }
 
   async function bukaModalPenerimaan() {
-    await muatModeTanggalTransaksi();
-    updateSubGudangPilih('penUnit', 'penGudang');
     document.getElementById('modalPenerimaan').style.display = 'flex';
+    updateSubGudangPilih('penUnit', 'penGudang');
     muatMasterBarangKategori();
     toggleReceiptSource();
-    if (document.getElementById('penSumber').value === 'PERMINTAAN_ACC') await muatTiketPenerimaan();
+    const backgroundLoads = [muatModeTanggalTransaksi()];
+    if (document.getElementById('penSumber').value === 'PERMINTAAN_ACC') backgroundLoads.push(muatTiketPenerimaan());
+    await Promise.allSettled(backgroundLoads);
   }
   document.getElementById('penNamaBarang').addEventListener('input', function() {
     if (!masterCategoriesLoaded) muatMasterBarangKategori();
@@ -3970,7 +3980,9 @@
       toggleReceiptSource();
       updateSubGudangPilih('penUnit', 'penGudang');
       tutupModal('modalPenerimaan');
-      await Promise.all([muatJurnalTransaksiBarang(), muatMasterStokBarang(), muatTiketPenerimaan()]);
+      ticketReceiptOptionsLoaded = false;
+      ticketReceiptOptionsLoadedAt = 0;
+      void Promise.allSettled([muatJurnalTransaksiBarang(), muatMasterStokBarang(), muatTiketPenerimaan(true)]);
       if (!result.duplicate) tampilkanBuktiTransaksi({
         judul: 'Bukti Penerimaan Barang', idTransaksi: result.idTransaksi || submittedPayload.idTransaksi,
         waktu: new Date(`${submittedPayload.tanggalTransaksi}T12:00:00+07:00`).toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), status: 'Tercatat',
@@ -3983,9 +3995,11 @@
   });
 
   async function bukaModalPemakaian() {
-    await muatModeTanggalTransaksi();
-    if (!rawStokList.length) await muatMasterStokBarang();
     document.getElementById('modalPemakaian').style.display = 'flex';
+    document.getElementById('pemakaianBulkStokHint').textContent = rawStokList.length ? 'Pilih gudang sumber untuk mulai menambahkan barang.' : 'Memuat data stok yang bisa dipakai…';
+    const backgroundLoads = [muatModeTanggalTransaksi()];
+    if (!rawStokList.length) backgroundLoads.push(muatMasterStokBarang());
+    await Promise.allSettled(backgroundLoads);
     switchPemakaianMode('all');
     document.getElementById('pemakaianPakanTanggal').max = todayJakarta();
     await muatKandangOptions();
@@ -4031,7 +4045,7 @@
       const refreshTasks = [muatJurnalTransaksiBarang(), muatMasterStokBarang()];
       if (appliedStockSnapshotFilters) refreshTasks.push(muatStockSnapshot());
       if (loadedStockItemHistoryFilters) refreshTasks.push(muatRiwayatBarangStock());
-      await Promise.all(refreshTasks);
+      void Promise.allSettled(refreshTasks);
       if (!result.duplicate) tampilkanBuktiTransaksi({
         judul: 'Bukti Pemakaian Barang', idTransaksi: result.idTransaksi || submittedPayload.idTransaksi,
         waktu: new Date(`${submittedPayload.tanggalPemakaian}T12:00:00+07:00`).toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}),
@@ -4109,7 +4123,7 @@
     await kirimAksiStok(payload, async function(result, submittedPayload) {
       tutupModal('modalMutasiGudang');
       document.getElementById('formMutasiGudang').reset();
-      await Promise.all([muatJurnalTransaksiBarang(), muatMasterStokBarang()]);
+      void Promise.allSettled([muatJurnalTransaksiBarang(), muatMasterStokBarang()]);
       const destinationItem = rawStokList.find(item => String(item.kodeBarang) === source.kodeBarang && String(item.kodeUnit) === source.kodeUnit && String(item.kodeGudang) === targetWarehouse);
       if (!result.duplicate) tampilkanBuktiTransaksi({
         judul: 'Bukti Mutasi Antar Gudang', idTransaksi: result.idTransaksi || submittedPayload.idTransaksi,
@@ -4144,7 +4158,7 @@
     const transferItem = rawStokList.find(item => String(item.kodeBarang) === String(selection.kodeBarang) && String(item.kodeUnit) === String(selection.kodeUnit) && String(item.kodeGudang) === String(selection.kodeGudang));
     await kirimAksiStok(payload, async function(result, submittedPayload) {
       tutupModal('modalTransfer');
-      await Promise.all([muatPendingTransfers(), muatJurnalTransaksiBarang()]);
+      void Promise.allSettled([muatPendingTransfers(), muatJurnalTransaksiBarang()]);
       const transferDocument = {idTransfer: result.idTransfer, idTransaksi: submittedPayload.idTransaksi, tgl: new Date().toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), namaBarang: transferItem && transferItem.namaBarang, kodeBarang: submittedPayload.kodeBarangAsal, jumlah: submittedPayload.jumlahTransfer, satuan: transferItem && transferItem.satuan, unitAsal: submittedPayload.kodeUnitAsal, gudangAsal: submittedPayload.kodeGudangAsal, unitTujuan: submittedPayload.unitTujuan, gudangTujuan: submittedPayload.gudangTujuan, kodeTiket: submittedPayload.kodeTiket, noItem: submittedPayload.noItem, status: 'PENDING_ADMIN'};
       if (!result.duplicate) tampilkanBuktiTransaksi(bentukVoucherMutasi(transferDocument));
     }, 'formTransferStok');
@@ -4164,7 +4178,7 @@
     };
     await kirimAksiStok(payload, async function(result, submittedPayload) {
       tutupModal('modalTransferReceipt');
-      await Promise.all([muatPendingTransfers(), muatJurnalTransaksiBarang(), muatMasterStokBarang()]);
+      void Promise.allSettled([muatPendingTransfers(), muatJurnalTransaksiBarang(), muatMasterStokBarang()]);
       if (!result.duplicate) tampilkanBuktiTransaksi(bentukVoucherMutasi(Object.assign({}, transfer, {status: 'DITERIMA', waktu: new Date(`${submittedPayload.tanggalTransaksi}T12:00:00+07:00`).toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), idTransaksi: result.idTransaksi || submittedPayload.idTransaksi, kodeBarang: result.kodeBarang || transfer.kodeBarang, batch: submittedPayload.batch, tanggalKadaluarsa: submittedPayload.tanggalKadaluarsa, saldoSebelum: result.saldoSebelum, saldoSesudah: result.saldoSesudah})));
     }, 'formTransferReceipt');
   });
@@ -4210,7 +4224,7 @@
       if (appliedStockSnapshotFilters) refreshTasks.push(muatStockSnapshot());
       if (stockAuditLoaded) refreshTasks.push(muatStockAudit());
       if (correctionHistoryLoaded) refreshTasks.push(muatRiwayatKoreksiStok());
-      await Promise.all(refreshTasks);
+      void Promise.allSettled(refreshTasks);
       if (!result.duplicate) tampilkanBuktiTransaksi({
         judul: 'Bukti Input Saldo Awal', idTransaksi: submittedPayload.idTransaksi,
         waktu: new Date(`${tanggalSaldoAwal}T12:00:00+07:00`).toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), status: 'Tercatat',
@@ -4257,7 +4271,7 @@
       if (appliedStockSnapshotFilters) refreshTasks.push(muatStockSnapshot());
       if (stockAuditLoaded) refreshTasks.push(muatStockAudit());
       if (correctionHistoryLoaded) refreshTasks.push(muatRiwayatKoreksiStok());
-      await Promise.all(refreshTasks);
+      void Promise.allSettled(refreshTasks);
       if (!result.duplicate) tampilkanBuktiTransaksi({
         judul: 'Bukti Koreksi Saldo Stok', idTransaksi: result.idTransaksi || submittedPayload.idTransaksi,
         waktu: new Date().toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), status: 'Tercatat',
