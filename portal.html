@@ -1156,7 +1156,7 @@
     pageData.forEach(t => {
       let st = (t.statusPermintaan || "").toUpperCase();
       let badge = `<span class="badge badge-pending">${escapeHtml(labelStatusPermintaan(t))}</span>`;
-      if(["ACC", "APPROVED", "DIPROSES"].includes(st)) badge = `<span class="badge badge-acc">DIPROSES</span>`;
+      if(["ACC", "APPROVED", "DIPROSES"].includes(st)) badge = `<span class="badge badge-acc" title="Permintaan sudah disetujui; proses pemenuhan dapat berjalan.">ACC</span>`;
       else if(st==="ACC_SEBAGIAN") badge = `<span class="badge badge-revisi">ACC SEBAGIAN</span>`;
       else if(st==="SEBAGIAN_TERPENUHI") badge = `<span class="badge badge-revisi">SEBAGIAN TERPENUHI</span>`;
       else if(st==="SELESAI") badge = `<span class="badge badge-acc">SELESAI</span>`;
