@@ -242,6 +242,7 @@
           <div class="form-group"><label for="namaHeadFarm">Nama Head Farm</label><input type="text" id="namaHeadFarm" maxlength="120" placeholder="Nama penanda tangan (opsional)"><small>Dicetak di bawah kolom tanda tangan Head Farm.</small></div>
           <div class="form-group"><label for="namaFarmManager">Nama Farm Manager</label><input type="text" id="namaFarmManager" maxlength="120" placeholder="Nama penanda tangan (opsional)"><small>Dicetak di bawah kolom tanda tangan Farm Manager.</small></div>
         </div>
+        <div id="namaDokterHewanGroup" class="form-group" hidden><label for="namaDokterHewan">Nama Dokter Hewan</label><input type="text" id="namaDokterHewan" maxlength="120" placeholder="Nama penanda tangan Dokter Hewan (opsional)"><small>Kolom tanda tangan Dokter Hewan dicetak untuk permintaan OVK.</small></div>
         <div class="form-group"><label for="tujuanPermintaan">Tujuan proses permintaan</label><select id="tujuanPermintaan" required onchange="scheduleRequestDraftSave()"><option value="TEKNISI" selected>Admin Teknisi terlebih dahulu, lalu ADMIN</option><option value="PURCHASING">ADMIN langsung</option></select><small style="display:block;margin-top:5px;color:var(--erp-text-muted);">Jika ditujukan ke Admin Teknisi, permintaan ditinjau teknisi terlebih dahulu lalu diteruskan ke ADMIN untuk keputusan pembelian.</small></div>
         <div style="font-size:13px; font-weight:700; color:var(--erp-primary); margin: 24px 0 12px 0; padding-bottom:8px; border-bottom:1px solid var(--erp-border-light);"><i class="fa-solid fa-boxes-stacked"></i> Rincian Item Barang</div>
         
@@ -473,6 +474,7 @@
       keterangan: document.getElementById('keterangan').value,
       namaHeadFarm: document.getElementById('namaHeadFarm').value,
       namaFarmManager: document.getElementById('namaFarmManager').value,
+      namaDokterHewan: document.getElementById('namaDokterHewan').value,
       items: Array.from(document.querySelectorAll('.item-box')).map(box => ({
         namaBarang: box.querySelector('.it-nama').value,
         kategori: box.querySelector('.it-kategori').value,
@@ -484,7 +486,7 @@
   }
 
   function requestDraftHasContent(draft) {
-    return Boolean(draft.tglDibutuhkan || draft.kodeGudangTujuan || String(draft.keterangan || '').trim() || String(draft.namaHeadFarm || '').trim() || String(draft.namaFarmManager || '').trim() ||
+    return Boolean(draft.tglDibutuhkan || draft.kodeGudangTujuan || String(draft.keterangan || '').trim() || String(draft.namaHeadFarm || '').trim() || String(draft.namaFarmManager || '').trim() || String(draft.namaDokterHewan || '').trim() ||
       String(draft.urgensi || 'REGULER') !== 'REGULER' ||
       (draft.items || []).some(item => item && [item.namaBarang, item.jumlah, item.satuan, item.kodeSupplier].some(value => String(value || '').trim())));
   }
@@ -534,6 +536,7 @@
     document.getElementById('keterangan').value = String(draft.keterangan || '').slice(0, 2000);
     document.getElementById('namaHeadFarm').value = String(draft.namaHeadFarm || '').slice(0, 120);
     document.getElementById('namaFarmManager').value = String(draft.namaFarmManager || '').slice(0, 120);
+    document.getElementById('namaDokterHewan').value = String(draft.namaDokterHewan || '').slice(0, 120);
     document.getElementById('kodeGudangTujuan').value = '';
     updateRequestFarmUnitDisplay();
 
@@ -547,6 +550,7 @@
       satuan: String(item.satuan || '').slice(0, 32),
       kodeSupplier: String(item.kodeSupplier || '').slice(0, 100)
     }));
+    updateOvkSignatureVisibility();
     restoringRequestDraft = false;
     const savedTime = saved.savedAt && !isNaN(new Date(saved.savedAt).getTime()) ? new Date(saved.savedAt).toLocaleString('id-ID', {hour:'2-digit', minute:'2-digit', day:'2-digit', month:'short'}) : '';
     document.getElementById('requestDraftMessage').textContent = `Draft dipulihkan${savedTime ? ` dari ${savedTime}` : ''}. Perubahan berikutnya tersimpan otomatis di tab ini.`;
@@ -686,6 +690,9 @@
   });
   document.getElementById('containerItems').addEventListener('input', event => {
     if (event.target.matches('.it-nama')) autofillRequestItemCategory(event.target);
+  });
+  document.getElementById('containerItems').addEventListener('change', event => {
+    if (event.target.matches('.it-kategori')) updateOvkSignatureVisibility();
   });
   document.getElementById('filterNamaBarang').addEventListener('focus', () => muatMasterBarang());
 
@@ -829,6 +836,20 @@
     return categories.map(category => `<option value="${escapeHtml(category)}"${category === selected ? ' selected' : ''}>${escapeHtml(category)}</option>`).join('');
   }
 
+  function isOvkCategory(category, itemName) {
+    const value = `${String(category || '')} ${String(itemName || '')}`.toUpperCase();
+    return /\bOVK\b|OBAT|VAKSIN|VITAMIN|KIMIA|DISINFEKTAN|ANTIBIOTIK/.test(value);
+  }
+
+  function isOvkRequest() {
+    return Array.from(document.querySelectorAll('#containerItems .item-box')).some(box => isOvkCategory(box.querySelector('.it-kategori')?.value, box.querySelector('.it-nama')?.value));
+  }
+
+  function updateOvkSignatureVisibility() {
+    const group = document.getElementById('namaDokterHewanGroup');
+    if (group) group.hidden = !isOvkRequest();
+  }
+
   function perbaruiDropdownKategoriPermintaan() {
     document.querySelectorAll('#containerItems .it-kategori').forEach(select => {
       const selected = select.value || 'LAINNYA';
@@ -846,6 +867,7 @@
     if (!masterBarangCategories.some(value => value.toLowerCase() === category.toLowerCase())) masterBarangCategories = gabungkanKategoriPermintaan(masterBarangCategories, [category]);
     if (!Array.from(select.options).some(option => option.value.toLowerCase() === category.toLowerCase())) select.innerHTML = opsiKategoriPermintaan(select.value);
     select.value = category;
+    updateOvkSignatureVisibility();
   }
 
   async function tambahKategoriPermintaan(button) {
@@ -901,6 +923,7 @@
         <div class="form-group"><label>Kode Ref</label><input type="text" class="it-kode" maxlength="100" value="${escapeHtml(data?data.kodeSupplier:'')}"></div>
       </div>`;
     document.getElementById('containerItems').appendChild(div);
+    updateOvkSignatureVisibility();
   }
   function hapusItemForm(id) {
     const item = document.getElementById(id);
@@ -931,6 +954,7 @@
       tglPermintaan: document.getElementById('tglPermintaan').value, tglDibutuhkan: document.getElementById('tglDibutuhkan').value,
       urgensi: document.getElementById('urgensi').value, keterangan: document.getElementById('keterangan').value.trim(),
       namaHeadFarm: document.getElementById('namaHeadFarm').value.trim(), namaFarmManager: document.getElementById('namaFarmManager').value.trim(),
+      namaDokterHewan: isOvkRequest() ? document.getElementById('namaDokterHewan').value.trim() : '',
       items: itemsArr
     };
     if (!idTiketEdit) {
@@ -969,7 +993,7 @@
         kodeTiket: item.kodeTiket, tglPermintaan: item.tglPermintaan, tglDibutuhkan: item.tglDibutuhkan,
         pemohon: item.pemohon, unitLokasi: item.unitLokasi, kodeGudang: item.kodeGudang || '', urgensi: item.urgensi,
         keterangan: item.keterangan, statusPermintaan: item.statusPermintaan, catatanAdmin: item.catatanAdmin,
-        namaHeadFarm: item.namaHeadFarm || '', namaFarmManager: item.namaFarmManager || '',
+        namaHeadFarm: item.namaHeadFarm || '', namaFarmManager: item.namaFarmManager || '', namaDokterHewan: item.namaDokterHewan || '',
         tujuanPermintaan: item.tujuanPermintaan || 'PURCHASING', statusTeknisi: item.statusTeknisi || '',
         catatanTeknisi: item.catatanTeknisi || '', namaTeknisi: item.namaTeknisi || '', jabatanTeknisi: item.jabatanTeknisi || '', waktuAccTeknisi: item.waktuAccTeknisi || '',
         dokumenPdf: item.dokumenPdf || '', dokumenUnitUrl: item.dokumenUnitUrl || '', dokumenTeknisiUrl: item.dokumenTeknisiUrl || '',
@@ -1801,8 +1825,10 @@
     const t = groupedTickets.find(x => x.kodeTiket === kode) || adminQueueTickets.find(x => x.kodeTiket === kode);
     if(!t) return;
     const isTechTarget = String(t.tujuanPermintaan || 'PURCHASING').toUpperCase() === 'TEKNISI';
+    const isOvkTicket = (t.items || []).some(item => isOvkCategory(item.kategori, item.namaBarang));
     const techSigned = isTechTarget && String(t.statusTeknisi || '').toUpperCase() === 'ACC';
     const techSignature = isTechTarget ? `<td class="sig-cell"><div class="sig-title">KEPALA TEKNISI</div>${techSigned ? `<div class="sig-status">ACC · ${escapeHtml(t.waktuAccTeknisi || '')}</div>` : ''}<div class="sig-line"></div><div class="sig-name">( A Silvado )</div></td>` : '';
+    const vetSignature = isOvkTicket ? `<td class="sig-cell"><div class="sig-title">DOKTER HEWAN</div><div class="sig-line"></div><div class="sig-name">(${escapeHtml(t.namaDokterHewan || '.......................')})</div></td>` : '';
     let printWin = window.open('', '_blank');
     if (!printWin) return showToast('Izinkan pop-up untuk mencetak formulir permintaan.', 'error');
     printWin.document.write('<!DOCTYPE html><html lang="id"><meta charset="UTF-8"><title>Menyiapkan cetakan</title><body style="font:14px Arial;padding:32px;color:#334155">Menyiapkan formulir dan lampiran foto untuk dicetak…</body></html>');
@@ -1847,7 +1873,7 @@
       .info-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px 16px; margin-bottom: 20px; background: #ffffff; display: flex; justify-content: space-between; }
       .info-col { width: 48%; } .info-row { display: flex; margin-bottom: 6px; } .info-label { width: 110px; font-weight: 600; color: #475569; } .info-val { flex: 1; font-weight: 600; color: #0f172a; }
       table { width: 100%; border-collapse: collapse; margin-bottom: 30px; } th { background: #f8fafc; color: #1e293b; font-weight: 700; text-transform: uppercase; font-size: 11px; padding: 9px 10px; border-top: 1px solid #cbd5e1; border-bottom: 2px solid #0f172a; text-align: left; }
-      .sig-table { width: 100%; border-collapse: collapse; margin-top: 48px; page-break-inside: avoid; } .sig-cell { width: ${isTechTarget ? '20%' : '25%'}; text-align: center; vertical-align: top; padding: 0 8px; }
+      .sig-table { width: 100%; border-collapse: collapse; margin-top: 48px; page-break-inside: avoid; } .sig-cell { width: ${((isTechTarget ? 1 : 0) + (isOvkTicket ? 1 : 0)) ? (100 / (4 + (isTechTarget ? 1 : 0) + (isOvkTicket ? 1 : 0))) + '%' : '25%'}; text-align: center; vertical-align: top; padding: 0 8px; }
       @page { size: A4 landscape; margin: 12mm; }
       * { box-sizing: border-box; }
       html, body { min-height: 0; }
@@ -1876,6 +1902,7 @@
           <td class="sig-cell"><div class="sig-title">HEAD FARM</div><div class="sig-line"></div><div class="sig-name">(${escapeHtml(t.namaHeadFarm || '.......................')})</div></td>
           <td class="sig-cell"><div class="sig-title">FARM MANAGER</div><div class="sig-line"></div><div class="sig-name">(${escapeHtml(t.namaFarmManager || '.......................')})</div></td>
           ${techSignature}
+          ${vetSignature}
           <td class="sig-cell"><div class="sig-title">GENERAL MANAGER</div><div class="sig-line"></div><div class="sig-name">( Drh. Titin Idayati )</div></td>
         </tr></table>
         </main>
@@ -1931,6 +1958,7 @@
     document.getElementById('urgensi').value = t.urgensi;
     document.getElementById('namaHeadFarm').value = t.namaHeadFarm || '';
     document.getElementById('namaFarmManager').value = t.namaFarmManager || '';
+    document.getElementById('namaDokterHewan').value = t.namaDokterHewan || '';
     editingRequestUnit = String(t.unitLokasi || '').trim();
     updateRequestFarmUnitDisplay();
     const requestTargetSelect = document.getElementById('tujuanPermintaan');
@@ -1940,6 +1968,7 @@
     document.getElementById('kodeGudangTujuan').value = '';
     document.getElementById('containerItems').innerHTML = ""; itemCounter = 0;
     t.items.forEach(it => tambahItemForm(it));
+    updateOvkSignatureVisibility();
     document.getElementById('btnSubmit').innerHTML = `<i class="fa-solid fa-save"></i> Simpan Revisi Tiket`;
     document.getElementById('btnBatalEdit').style.display = 'block';
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1950,6 +1979,7 @@
     idTiketEdit = null;
     document.getElementById('formTitle').innerHTML = `<i class="fa-solid fa-file-signature"></i> Buat Tiket Permintaan Baru`;
     document.getElementById('formPermintaan').reset();
+    document.getElementById('namaDokterHewan').value = '';
     document.getElementById('tujuanPermintaan').disabled = false;
     editingRequestUnit = '';
     updateRequestFarmUnitDisplay();
