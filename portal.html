@@ -1824,6 +1824,7 @@
   async function cetakStruk(kode) {
     const t = groupedTickets.find(x => x.kodeTiket === kode) || adminQueueTickets.find(x => x.kodeTiket === kode);
     if(!t) return;
+    const logo = new URL('logo.png', location.href).href;
     const isTechTarget = String(t.tujuanPermintaan || 'PURCHASING').toUpperCase() === 'TEKNISI';
     const isOvkTicket = (t.items || []).some(item => isOvkCategory(item.kategori, item.namaBarang));
     const techSigned = isTechTarget && String(t.statusTeknisi || '').toUpperCase() === 'ACC';
@@ -1867,8 +1868,9 @@
     `).join('');
     
     let printHTML = `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>Cetak Form - ${escapeHtml(t.kodeTiket)}</title>
-      <style>.header-container { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 15px; }
-      .company-title { font-size: 20px; font-weight: 800; color: #0f172a; } .form-subtitle { font-size: 12px; font-weight: 700; color: #475569; text-transform: uppercase; margin-top: 3px; }
+      <style>.header-container { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #193c2a; padding-bottom: 8px; margin-bottom: 15px; gap:12px; }
+      .header-brand { display:flex; align-items:center; gap:12px; } .header-logo { width:52px; height:52px; object-fit:contain; }
+      .company-title { font-size: 20px; font-weight: 800; color: #193c2a; } .form-subtitle { font-size: 12px; font-weight: 700; color: #475569; text-transform: uppercase; margin-top: 3px; }
       .ticket-code { font-size: 14px; font-weight: 700; color: #047857; text-align: right; font-family: monospace; } .ticket-date { font-size: 11px; color: #64748b; text-align: right; margin-top: 2px; }
       .info-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px 16px; margin-bottom: 20px; background: #ffffff; display: flex; justify-content: space-between; }
       .info-col { width: 48%; } .info-row { display: flex; margin-bottom: 6px; } .info-label { width: 110px; font-weight: 600; color: #475569; } .info-val { flex: 1; font-weight: 600; color: #0f172a; }
@@ -1894,7 +1896,7 @@
       }
       </style></head><body>
         <main class="print-page">
-        <div class="header-container"><div><div class="company-title">CV. SELABINTANA</div><div class="form-subtitle">FORM PERMINTAAN MATERIAL & BARANG</div></div><div><div class="ticket-code">${escapeHtml(t.kodeTiket)}</div><div class="ticket-date">${escapeHtml(t.tglPermintaan)}</div></div></div>
+        <div class="header-container"><div class="header-brand"><img class="header-logo" src="${escapeHtml(logo)}" alt="Logo CV. Selabintana"><div><div class="company-title">CV. SELABINTANA</div><div class="form-subtitle">FORM PERMINTAAN MATERIAL & BARANG</div></div></div><div><div class="ticket-code">${escapeHtml(t.kodeTiket)}</div><div class="ticket-date">${escapeHtml(t.tglPermintaan)}</div></div></div>
          <div class="info-box"><div class="info-col"><div class="info-row"><div class="info-label">Pemohon</div><div class="info-val">: ${escapeHtml(t.pemohon)}</div></div><div class="info-row"><div class="info-label">Unit / Farm</div><div class="info-val">: ${escapeHtml(t.unitLokasi)}</div></div><div class="info-row"><div class="info-label">Urgensi</div><div class="info-val">: ${escapeHtml(t.urgensi)}</div></div></div><div class="info-col"><div class="info-row"><div class="info-label">Tgl Diminta</div><div class="info-val">: ${escapeHtml(t.tglPermintaan.split(' ')[0])}</div></div><div class="info-row"><div class="info-label">Dibutuhkan</div><div class="info-val">: ${escapeHtml(t.tglDibutuhkan)}</div></div></div></div>
         <table><thead><tr><th>KODE BARANG</th><th>NAMA BARANG</th><th>JUMLAH</th><th>SUPPLIER</th><th>KETERANGAN</th></tr></thead><tbody>${htmlItems}</tbody></table>
         <table class="sig-table"><tr>
