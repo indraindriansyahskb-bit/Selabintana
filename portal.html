@@ -1124,9 +1124,13 @@
   function labelStatusPermintaan(ticket) {
     const status = String(ticket.statusPermintaan || '').toUpperCase();
     const teknisi = String(ticket.tujuanPermintaan || '').toUpperCase() === 'TEKNISI';
-    if (status === 'PENDING_TEKNISI') return ticket.dokumenUnitUrl || ticket.dokumenPdf ? 'Menunggu ACC Admin Teknisi' : 'Menunggu dokumen pemohon';
-    if (status === 'PENDING_PURCHASING') return teknisi && !ticket.dokumenTeknisiUrl ? 'Menunggu dokumen Kepala Teknisi' : 'Menunggu ACC ADMIN';
-    if (status === 'PENDING') return ticket.dokumenUnitUrl || ticket.dokumenPdf ? 'Menunggu ACC ADMIN' : 'Menunggu dokumen pemohon';
+    const hasUnitDocument = Boolean(ticket.dokumenUnitUrl || (!ticket.dokumenTeknisiUrl && ticket.dokumenPdf));
+    const hasTechnicianDocument = Boolean(ticket.dokumenTeknisiUrl);
+    const missingRequiredDocument = !hasUnitDocument || (teknisi && !hasTechnicianDocument);
+    if (missingRequiredDocument) return teknisi && hasUnitDocument && !hasTechnicianDocument ? 'Menunggu dokumen Kepala Teknisi' : 'Menunggu dokumen pemohon';
+    if (status === 'PENDING_TEKNISI') return 'Menunggu ACC Admin Teknisi';
+    if (status === 'PENDING_PURCHASING') return 'Menunggu ACC ADMIN';
+    if (status === 'PENDING') return 'Menunggu ACC ADMIN';
     if (status === 'REVISI') return String(ticket.statusTeknisi || '').toUpperCase() === 'REVISI_ADMIN' ? 'Perlu revisi ADMIN' : teknisi ? 'Perlu revisi Admin Teknisi' : 'Perlu revisi ADMIN';
     const labels = {ACC:'Disetujui',ACC_SEBAGIAN:'Disetujui sebagian · pemenuhan berjalan',DIPROSES:'Disetujui · pemenuhan berjalan',SEBAGIAN_TERPENUHI:'Sebagian diterima farm',SELESAI:'Selesai diterima',DITOLAK:'Ditolak',DIBATALKAN:'Dibatalkan'};
     return labels[status] || status.replace(/_/g, ' ');
@@ -1158,10 +1162,15 @@
       else if(st==="REVISI") badge = `<span class="badge badge-revisi">REVISI</span>`;
       else if(st==="DIBATALKAN") badge = `<span class="badge badge-reject">DIBATALKAN</span>`;
       
-      let badgeDoc = t.dokumenPdf ? `<span class="badge badge-upload-yes"><i class="fa-solid fa-check"></i> Uploaded</span>` : `<span class="badge badge-upload-no"><i class="fa-solid fa-clock"></i> Belum</span>`;
+      const isTechnicianTarget = String(t.tujuanPermintaan || '').toUpperCase() === 'TEKNISI';
+      const hasUnitDocument = Boolean(t.dokumenUnitUrl || (!t.dokumenTeknisiUrl && t.dokumenPdf));
+      const hasTechnicianDocument = Boolean(t.dokumenTeknisiUrl);
+      const documentsComplete = hasUnitDocument && (!isTechnicianTarget || hasTechnicianDocument);
+      const incompleteRequiredDocuments = !documentsComplete;
+      let badgeDoc = documentsComplete ? `<span class="badge badge-upload-yes"><i class="fa-solid fa-check"></i> Lengkap</span>` : `<span class="badge badge-upload-no"><i class="fa-solid fa-clock"></i> Belum lengkap</span>`;
       const receiptSummary = canViewReceiptProgress() ? `<td>${ringkasanPenerimaanTiket(t)}</td>` : '';
       const statusEditable = ["PENDING", "PENDING_TEKNISI", "PENDING_PURCHASING", "REVISI"].includes(st);
-      const canManagePending = Boolean(t.canEdit && statusEditable);
+      const canManagePending = Boolean(t.canEdit && (statusEditable || incompleteRequiredDocuments));
       const canRevisePending = canManagePending && !(t.tujuanPermintaan === 'TEKNISI' && String(t.statusTeknisi || '').toUpperCase() === 'ACC');
       const canCancelTicket = (sesiUser.isAdmin && st !== 'DIBATALKAN') || canManagePending;
       const pendingActions = canManagePending
@@ -1477,16 +1486,16 @@
     }
 
     html += `<div style="background:#f8fafc;border:1px dashed var(--erp-border);padding:15px;border-radius:8px;">
-      <div style="font-weight:700;color:var(--erp-primary);margin-bottom:8px;"><i class="fa-solid fa-file-pdf"></i> Dokumen Formulir Bertanda Tangan</div>
+      <div style="font-weight:700;color:var(--erp-primary);margin-bottom:8px;"><i class="fa-solid fa-file-pdf"></i> Dokumen formulir bertanda tangan</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;">
         <div style="border:1px solid var(--erp-border-light);background:#fff;border-radius:7px;padding:12px;">
-          <b>1. Scan tanda tangan unit</b><small style="display:block;color:#64748b;margin:4px 0 8px;">${sesiUser.isAdminDivisi ? 'Admin Divisi mengunggah sebagai dokumen Unit/Farm; nama pengunggah tetap tercatat sebagai Admin Divisi.' : 'Pemohon, Head Farm, dan General Manager'}</small>
-          ${unitDocumentUrl ? `<a href="${escapeHtml(unitDocumentUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success" style="background:#047857;color:#fff;text-decoration:none;"><i class="fa-solid fa-eye"></i> Lihat scan unit</a>` : '<span class="badge badge-upload-no">Belum diunggah</span>'}
+          <b>1. Dokumen dari unit / farm</b><small style="display:block;color:#64748b;margin:4px 0 8px;">${sesiUser.isAdminDivisi ? 'Admin Divisi mengunggah sebagai dokumen Unit/Farm; nama pengunggah tetap tercatat sebagai Admin Divisi.' : 'Pemohon, Head Farm, dan General Manager'}</small>
+          ${unitDocumentUrl ? `<p style="margin:0 0 8px;"><a href="${escapeHtml(unitDocumentUrl)}" target="_blank" rel="noopener noreferrer">Lihat PDF${t.dokumenNamaUnit ? ' · ' + escapeHtml(t.dokumenNamaUnit) : ''}</a></p>` : '<p style="margin:0 0 8px;color:#64748b;">Belum diunggah.</p>'}
           ${canUploadUnitDocument ? `<div style="display:flex;gap:8px;align-items:center;margin-top:9px;flex-wrap:wrap;"><input type="file" id="filePdfInput_UNIT" accept="application/pdf" style="font-size:11px;flex:1;min-width:160px;"><button type="button" class="btn btn-primary btn-sm" onclick="uploadDokumenPdf(${inlineArg(t.kodeTiket)},'UNIT')"><i class="fa-solid fa-upload"></i> ${sesiUser.isAdminDivisi ? (unitDocumentUrl ? 'Ganti scan Unit/Farm' : 'Upload scan Unit/Farm') : (unitDocumentUrl ? 'Ganti scan' : 'Upload scan')}</button>${unitDocumentUrl ? `<button type="button" class="btn btn-outline btn-sm" onclick="hapusDokumenPdf(${inlineArg(t.kodeTiket)},'UNIT')"><i class="fa-solid fa-trash"></i> Hapus scan</button>` : ''}</div>` : ''}
         </div>
         ${isTechTarget ? `<div style="border:1px solid var(--erp-border-light);background:#fff;border-radius:7px;padding:12px;">
-          <b>2. Scan tanda tangan Kepala Teknisi</b><small style="display:block;color:#64748b;margin:4px 0 8px;">Diunggah Admin Teknisi setelah keputusan ACC</small>
-          ${technicianDocumentUrl ? `<a href="${escapeHtml(technicianDocumentUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success" style="background:#047857;color:#fff;text-decoration:none;"><i class="fa-solid fa-eye"></i> Lihat scan teknisi</a>` : '<span class="badge badge-upload-no">Belum diunggah</span>'}
+          <b>2. Dokumen setelah tanda tangan Kepala Teknisi</b><small style="display:block;color:#64748b;margin:4px 0 8px;">Diunggah Admin Teknisi setelah keputusan ACC</small>
+          ${technicianDocumentUrl ? `<p style="margin:0 0 8px;"><a href="${escapeHtml(technicianDocumentUrl)}" target="_blank" rel="noopener noreferrer">Lihat PDF${t.dokumenNamaTeknisi ? ' · ' + escapeHtml(t.dokumenNamaTeknisi) : ''}</a></p>` : '<p style="margin:0 0 8px;color:#64748b;">Belum diunggah.</p>'}
           ${canUploadTechnicianDocument ? `<div style="display:flex;gap:8px;align-items:center;margin-top:9px;flex-wrap:wrap;"><input type="file" id="filePdfInput_TEKNISI" accept="application/pdf" style="font-size:11px;flex:1;min-width:160px;"><button type="button" class="btn btn-primary btn-sm" onclick="uploadDokumenPdf(${inlineArg(t.kodeTiket)},'TEKNISI')"><i class="fa-solid fa-upload"></i> ${technicianDocumentUrl ? 'Ganti scan' : 'Upload scan'}</button>${technicianDocumentUrl ? `<button type="button" class="btn btn-outline btn-sm" onclick="hapusDokumenPdf(${inlineArg(t.kodeTiket)},'TEKNISI')"><i class="fa-solid fa-trash"></i> Hapus scan</button>` : ''}</div>` : ''}
         </div>` : ''}
       </div>
