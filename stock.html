@@ -2410,7 +2410,7 @@
     if (!select) return false;
     const target = String(targetValue || '').trim().toLowerCase();
     if (!target) { select.value = ''; return false; }
-    const option = Array.from(select.options).find(item => String(item.value || '').trim().toLowerCase() === target);
+    const option = Array.from(select.options).find(item => String(item.value || '').trim().toLowerCase() === target || String(item.textContent || '').trim().toLowerCase() === target);
     select.value = option ? option.value : '';
     return Boolean(option);
   }
