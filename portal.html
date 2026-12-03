@@ -1034,13 +1034,15 @@
       return;
     }
     tbody.innerHTML = adminQueueTickets.map(ticket => {
-      const badgeDoc = ticket.dokumenPdf ? '<span class="badge badge-upload-yes"><i class="fa-solid fa-check"></i> Uploaded</span>' : '<span class="badge badge-upload-no"><i class="fa-solid fa-clock"></i> Belum</span>';
       const statusNow = String(ticket.statusPermintaan || '').toUpperCase();
-      const queueStatus = isTechApprover() || statusNow === 'PENDING_TEKNISI'
-        ? 'MENUNGGU TEKNISI'
-        : (ticket.tujuanPermintaan === 'TEKNISI'
-          ? (ticket.dokumenTeknisiUrl ? 'MENUNGGU PURCHASING' : 'ACC TEKNISI · MENUNGGU SCAN')
-          : 'MENUNGGU PURCHASING');
+      const isTechnicianTarget = String(ticket.tujuanPermintaan || '').toUpperCase() === 'TEKNISI';
+      const hasUnitDocument = Boolean(ticket.dokumenUnitUrl || (!ticket.dokumenTeknisiUrl && ticket.dokumenPdf));
+      const hasTechnicianDocument = Boolean(ticket.dokumenTeknisiUrl);
+      const documentsComplete = hasUnitDocument && (!isTechnicianTarget || hasTechnicianDocument);
+      const badgeDoc = documentsComplete ? '<span class="badge badge-upload-yes"><i class="fa-solid fa-check"></i> Lengkap</span>' : '<span class="badge badge-upload-no"><i class="fa-solid fa-clock"></i> Belum lengkap</span>';
+      const queueStatus = isTechApprover()
+        ? (statusNow === 'PENDING_TEKNISI' ? 'MENUNGGU TEKNISI' : (String(ticket.statusTeknisi || '').toUpperCase() === 'ACC' ? 'ACC TEKNISI · MENUNGGU SCAN' : 'DOKUMEN BELUM LENGKAP'))
+        : (statusNow === 'PENDING_TEKNISI' ? 'MENUNGGU TEKNISI' : (!documentsComplete ? (isTechnicianTarget && String(ticket.statusTeknisi || '').toUpperCase() === 'ACC' ? 'ACC TEKNISI · MENUNGGU SCAN' : 'MENUNGGU DOKUMEN') : 'MENUNGGU PURCHASING'));
       return `<tr>
         <td><span class="mono" style="color:var(--erp-primary);font-weight:700;">${escapeHtml(ticket.kodeTiket)}</span></td>
         <td><b>${escapeHtml(ticket.pemohon)}</b><br><small style="color:var(--erp-text-muted);">${escapeHtml(ticket.unitLokasi)}${ticket.kodeGudang ? ' · ' + escapeHtml(ticket.kodeGudang) : ''}</small></td>
