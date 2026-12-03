@@ -827,36 +827,20 @@
       <button type="button" aria-label="Tutup form pemakaian" onclick="tutupModal('modalPemakaian')" style="background:none; border:none; cursor:pointer; font-size:16px;"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
     </div>
     <div class="modal-body">
-      <div class="erp-filter-bar" style="margin:0 0 14px;padding:0;border:0;background:transparent;">
-        <button type="button" id="modePemakaianSatuBtn" class="btn btn-primary" onclick="switchPemakaianMode('single')">Satu transaksi</button>
-        <button type="button" id="modePemakaianPakanBtn" class="btn btn-outline" onclick="switchPemakaianMode('feed')"><i class="fa-solid fa-layer-group"></i> Pemakaian pakan / OVK multipel</button>
-      </div>
-      <div id="singlePemakaianPanel">
-      <form id="formPemakaian">
-      <div class="form-group"><label for="pemTanggalTransaksi">Tanggal transaksi pemakaian</label><input type="date" id="pemTanggalTransaksi" required><small id="pemTanggalHint" style="display:block;margin-top:5px;color:var(--erp-text-muted);">Tanggal hari ini digunakan. Pilihan tanggal lama hanya tersedia saat admin membuka kunci.</small></div>
-      <div class="form-group"><label for="pemBarangPilih">Pilih Barang Dari Gudang</label><select id="pemBarangPilih" onchange="updateSelectedStockHint('pemBarangPilih', 'pemSaldoTersedia')" required></select><small id="pemSaldoTersedia" aria-live="polite" style="display:block;margin-top:6px;color:var(--erp-text-muted);"></small></div>
-      <div class="form-group"><label for="pemLokasiKandang">Lokasi / Peruntukan Pemakaian</label><input type="text" id="pemLokasiKandang" maxlength="120" list="listKandangPemakaian" placeholder="Contoh: Kandang BD01 atau Gudang Telur" autocomplete="off" required><datalist id="listKandangPemakaian"></datalist><small style="display:block;margin-top:5px;color:var(--erp-text-muted);">Isi kandang, Gudang Telur, atau lokasi pemakaian lain. Lokasi baru dapat diketik langsung.</small></div>
-      <div class="form-group"><label for="pemJumlah">Jumlah Pemakaian</label><input type="number" id="pemJumlah" min="0.001" max="1000000000" step="any" aria-describedby="pemSaldoTersedia" required></div>
-      <div class="form-group"><label for="pemKet">Keterangan Tambahan</label><input type="text" id="pemKet" maxlength="500"></div>
-      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:15px;">
-        <button type="button" onclick="tutupModal('modalPemakaian')" class="btn btn-outline">Batal</button>
-        <button type="submit" class="btn btn-warning">Catat Pemakaian</button>
-      </div>
-      </form>
-      </div>
-      <div id="bulkFeedPanel" hidden>
+      <div id="bulkFeedPanel">
         <form id="formPemakaianPakanBulk">
           <div class="form-row">
             <div class="form-group"><label for="pemakaianPakanTanggal">Tanggal transaksi pemakaian</label><input type="date" id="pemakaianPakanTanggal" required><small id="pemakaianPakanTanggalHint" style="display:block;margin-top:5px;color:var(--erp-text-muted);">Tanggal hari ini digunakan. Pilihan tanggal lama hanya tersedia saat admin membuka kunci.</small></div>
-            <div class="form-group"><label for="pemakaianBulkGudang">Gudang sumber</label><select id="pemakaianBulkGudang" onchange="ubahGudangPemakaianBulk()" required><option value="">-- Pilih gudang pakan / OVK --</option></select></div>
+            <div class="form-group"><label for="pemakaianBulkGudang">Gudang sumber</label><select id="pemakaianBulkGudang" onchange="ubahGudangPemakaianBulk()" required><option value="">-- Pilih gudang sumber --</option></select></div>
           </div>
-          <div class="form-group"><label for="pemakaianPakanCatatan">Catatan umum (opsional)</label><input type="text" id="pemakaianPakanCatatan" maxlength="500" placeholder="Contoh: pembagian pakan harian"></div>
+          <div class="form-group"><label for="pemakaianPakanCatatan">Catatan umum (opsional)</label><input type="text" id="pemakaianPakanCatatan" maxlength="500" placeholder="Contoh: pemakaian operasional harian"></div>
           <div id="pemakaianBulkStokHint" class="bulk-feed-overview" role="status">Pilih gudang sumber untuk mulai menambahkan barang.</div>
+          <datalist id="listKandangPemakaian"></datalist>
           <div class="bulk-feed-toolbar">
             <div><b>Daftar barang dan peruntukan</b><small>Tambahkan barang, lalu isi satu atau beberapa kandang/lokasi untuk setiap barang.</small></div>
             <button id="tambahItemPemakaianBulkBtn" type="button" class="btn btn-primary" onclick="tambahItemPemakaianBulk()" disabled><i class="fa-solid fa-plus"></i> Tambah barang</button>
           </div>
-          <div id="pemakaianPakanRows" class="bulk-feed-item-list" aria-live="polite"><p class="bulk-feed-empty">Pilih gudang untuk melihat barang pakan/OVK yang memiliki stok.</p></div>
+          <div id="pemakaianPakanRows" class="bulk-feed-item-list" aria-live="polite"><p class="bulk-feed-empty">Pilih gudang untuk melihat barang yang memiliki stok.</p></div>
           <div class="bulk-feed-actions">
             <button type="button" onclick="tutupModal('modalPemakaian')" class="btn btn-outline">Batal</button>
             <button type="submit" class="btn btn-warning"><i class="fa-solid fa-floppy-disk"></i> Simpan Pemakaian</button>
@@ -1139,7 +1123,7 @@
   }
 
   function aktifkanPencarianSelectBarang() {
-    const ids = ['penTicketItem', 'stockItemHistoryItem', 'koreksiBarang', 'pemBarangPilih', 'trTicketItem', 'trBarangAsal', 'intraStockSource'];
+    const ids = ['penTicketItem', 'stockItemHistoryItem', 'koreksiBarang', 'trTicketItem', 'trBarangAsal', 'intraStockSource'];
     const selects = ids.map(id => document.getElementById(id)).filter(Boolean).concat(Array.from(document.querySelectorAll('[data-searchable-stock]')));
     selects.forEach(select => {
       if (!select || select.dataset.searchable === 'true') return;
@@ -1301,7 +1285,6 @@
     const today = todayJakarta();
     const fields = [
       ['penTanggalTransaksi', 'penTanggalHint'],
-      ['pemTanggalTransaksi', 'pemTanggalHint'],
       ['pemakaianPakanTanggal', 'pemakaianPakanTanggalHint'],
       ['transferReceiptDate', 'transferReceiptDateHint']
     ];
@@ -1756,26 +1739,17 @@
   }
 
   function switchPemakaianMode(mode) {
-    const feedMode = mode === 'feed';
-    document.getElementById('modalPemakaian').classList.toggle('bulk-mode', feedMode);
-    document.getElementById('singlePemakaianPanel').hidden = feedMode;
-    document.getElementById('bulkFeedPanel').hidden = !feedMode;
-    document.getElementById('modePemakaianSatuBtn').className = feedMode ? 'btn btn-outline' : 'btn btn-primary';
-    document.getElementById('modePemakaianPakanBtn').className = feedMode ? 'btn btn-primary' : 'btn btn-outline';
-    if (feedMode) {
-      const date = document.getElementById('pemakaianPakanTanggal');
-      date.max = todayJakarta();
-      if (!date.value) date.value = todayJakarta();
-      populateGudangPemakaianBulk();
-    }
+    document.getElementById('modalPemakaian').classList.add('bulk-mode');
+    const date = document.getElementById('pemakaianPakanTanggal');
+    date.max = todayJakarta();
+    if (!date.value) date.value = todayJakarta();
+    populateGudangPemakaianBulk();
   }
 
-  function daftarOpsiStokPakan() {
+  function daftarOpsiStokPemakaian() {
     return rawStokList.filter(item => {
       const isActive = String(item.statusBarang || 'AKTIF').toUpperCase() === 'AKTIF';
-      const isFeed = String(item.kategori || '').trim().toUpperCase() === 'PAKAN';
-      const isOvk = isOvkWarehouseClient(item.kodeGudang, item.kodeUnit);
-      return isActive && (isFeed || isOvk) && Number(item.sisaStok || 0) > 0 && clientCanAccessWarehouse(item.kodeUnit, item.kodeGudang);
+      return isActive && Number(item.sisaStok || 0) > 0 && clientCanAccessWarehouse(item.kodeUnit, item.kodeGudang);
     });
   }
 
@@ -1784,13 +1758,13 @@
     if (!select) return;
     const currentValue = select.value;
     const options = new Map();
-    daftarOpsiStokPakan().forEach(item => {
+    daftarOpsiStokPemakaian().forEach(item => {
       const key = JSON.stringify({kodeUnit: String(item.kodeUnit), kodeGudang: String(item.kodeGudang)});
       if (options.has(key)) return;
       const warehouse = masterGudang.find(row => String(row.kodeUnit).toLowerCase() === String(item.kodeUnit).toLowerCase() && String(row.kodeGudang).toLowerCase() === String(item.kodeGudang).toLowerCase());
       options.set(key, {kodeUnit: item.kodeUnit, kodeGudang: item.kodeGudang, namaGudang: warehouse && warehouse.namaGudang || item.kodeGudang});
     });
-    select.innerHTML = '<option value="">-- Pilih gudang pakan / OVK --</option>' + [...options.entries()].map(([value, item]) => `<option value="${escapeHtml(value)}">${escapeHtml(item.namaGudang)} · ${escapeHtml(item.kodeUnit)} / ${escapeHtml(item.kodeGudang)}</option>`).join('');
+    select.innerHTML = '<option value="">-- Pilih gudang sumber --</option>' + [...options.entries()].map(([value, item]) => `<option value="${escapeHtml(value)}">${escapeHtml(item.namaGudang)} · ${escapeHtml(item.kodeUnit)} / ${escapeHtml(item.kodeGudang)}</option>`).join('');
     if (options.has(currentValue)) select.value = currentValue;
     if (select.value && !document.querySelector('#pemakaianPakanRows .bulk-feed-item-card')) ubahGudangPemakaianBulk();
     else if (select.value) perbaruiRingkasanPemakaianBulk();
@@ -1818,7 +1792,7 @@
   function getOpsiBarangPemakaianBulk() {
     const warehouse = getGudangPemakaianBulk();
     if (!warehouse.kodeUnit || !warehouse.kodeGudang) return [];
-    return daftarOpsiStokPakan().filter(item => String(item.kodeUnit).toLowerCase() === String(warehouse.kodeUnit).toLowerCase() && String(item.kodeGudang).toLowerCase() === String(warehouse.kodeGudang).toLowerCase());
+    return daftarOpsiStokPemakaian().filter(item => String(item.kodeUnit).toLowerCase() === String(warehouse.kodeUnit).toLowerCase() && String(item.kodeGudang).toLowerCase() === String(warehouse.kodeGudang).toLowerCase());
   }
 
   function ambilPilihanBarangBulk(select) {
@@ -1856,7 +1830,7 @@
     const allOptions = getOpsiBarangPemakaianBulk();
     const existingKeys = new Set([...document.querySelectorAll('#pemakaianPakanRows .bulk-feed-item-select')].map(select => select.value).filter(Boolean));
     const available = allOptions.filter(item => !existingKeys.has(JSON.stringify({kodeBarang:item.kodeBarang,kodeUnit:item.kodeUnit,kodeGudang:item.kodeGudang})));
-    if (!available.length) return showToast('Semua barang pakan/OVK dengan stok di gudang ini sudah ditambahkan.', 'error');
+    if (!available.length) return showToast('Semua barang yang memiliki stok di gudang ini sudah ditambahkan.', 'error');
     container.querySelector('.bulk-feed-empty')?.remove();
     const itemId = `bulkItem_${++pemakaianBulkItemCounter}`;
     const card = document.createElement('section');
@@ -2949,13 +2923,11 @@
   }
 
   function populateBarangSelects() {
-    const pemBarangPilih = document.getElementById('pemBarangPilih');
     const trBarangAsal = document.getElementById('trBarangAsal');
     let opts = '<option value="">-- Pilih Barang Stok --</option>' + rawStokList.filter(i => String(i.statusBarang || 'AKTIF').toUpperCase() === 'AKTIF').map(i => {
       const locationValue = escapeHtml(JSON.stringify({kodeBarang: String(i.kodeBarang), kodeUnit: String(i.kodeUnit), kodeGudang: String(i.kodeGudang)}));
       return `<option value="${locationValue}">${escapeHtml(i.namaBarang)} · ${escapeHtml(i.kodeUnit)}/${escapeHtml(i.kodeGudang)} · Tersedia ${formatNumber(i.sisaStok)} ${escapeHtml(i.satuan)}</option>`;
     }).join('');
-    if(pemBarangPilih) pemBarangPilih.innerHTML = opts;
     if(trBarangAsal) trBarangAsal.innerHTML = opts;
     const intraSource = document.getElementById('intraStockSource');
     if (intraSource) {
@@ -2966,7 +2938,6 @@
       }).join('');
       aktifkanPencarianSelectBarang();
     }
-    updateSelectedStockHint('pemBarangPilih', 'pemSaldoTersedia');
     updateSelectedStockHint('trBarangAsal', 'trSaldoTersedia');
     updateMutasiGudangSource();
   }
@@ -4015,40 +3986,10 @@
     await muatModeTanggalTransaksi();
     if (!rawStokList.length) await muatMasterStokBarang();
     document.getElementById('modalPemakaian').style.display = 'flex';
-    switchPemakaianMode('single');
+    switchPemakaianMode('all');
     document.getElementById('pemakaianPakanTanggal').max = todayJakarta();
     await muatKandangOptions();
   }
-  document.getElementById('formPemakaian').addEventListener('submit', async function(e) {
-    e.preventDefault();
-    let selection;
-    try { selection = JSON.parse(document.getElementById('pemBarangPilih').value); } catch (error) { return showToast('Pilih barang dan gudang yang akan digunakan.', 'error'); }
-    const payload = {
-      action: "prosesPemakaianBarang",
-      kodeBarang: selection.kodeBarang,
-      kodeUnit: selection.kodeUnit,
-      kodeGudang: selection.kodeGudang,
-      tanggalTransaksi: document.getElementById('pemTanggalTransaksi').value,
-      lokasiKandang: document.getElementById('pemLokasiKandang').value.trim(),
-      jumlah: document.getElementById('pemJumlah').value,
-      keterangan: document.getElementById('pemKet').value.trim()
-    };
-    const usedItem = rawStokList.find(item => String(item.kodeBarang) === String(selection.kodeBarang) && String(item.kodeUnit) === String(selection.kodeUnit) && String(item.kodeGudang) === String(selection.kodeGudang));
-    await kirimAksiStok(payload, async function(result, submittedPayload) {
-      tutupModal('modalPemakaian');
-      document.getElementById('pemTanggalTransaksi').value = todayJakarta();
-      applyStockDateEntryMode();
-      await Promise.all([muatJurnalTransaksiBarang(), muatMasterStokBarang()]);
-      if (!result.duplicate) tampilkanBuktiTransaksi({
-        judul: 'Bukti Pengeluaran / Pemakaian Barang', idTransaksi: result.idTransaksi || submittedPayload.idTransaksi,
-        waktu: new Date(`${submittedPayload.tanggalTransaksi}T12:00:00+07:00`).toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), status: 'Tercatat', sumber: 'Pemakaian operasional',
-        kodeUnit: submittedPayload.kodeUnit, kodeGudang: submittedPayload.kodeGudang, pelaku: sesiUser.nama || sesiUser.username,
-        catatan: submittedPayload.keterangan || `Pemakaian untuk: ${submittedPayload.lokasiKandang}`,
-        items: [{idTransaksi: result.idTransaksi || submittedPayload.idTransaksi, kodeBarang: result.kodeBarang || submittedPayload.kodeBarang, namaBarang: usedItem && usedItem.namaBarang, kategori: usedItem && usedItem.kategori, tipeMutasi: 'KELUAR', jumlah: submittedPayload.jumlah, satuan: usedItem && usedItem.satuan, lokasiKandang: submittedPayload.lokasiKandang, saldoSebelum: result.saldoSebelum, saldoSesudah: result.saldoSesudah}]
-      });
-    }, 'formPemakaian');
-  });
-
   document.getElementById('formPemakaianPakanBulk').addEventListener('submit', async function(event) {
     event.preventDefault();
     if (!this.reportValidity()) return;
@@ -4079,7 +4020,7 @@
     await kirimAksiStok(payload, async function(result, submittedPayload) {
       tutupModal('modalPemakaian');
       document.getElementById('formPemakaianPakanBulk').reset();
-      document.getElementById('pemakaianPakanRows').innerHTML = '<p class="bulk-feed-empty">Pilih gudang untuk melihat barang pakan/OVK yang memiliki stok.</p>';
+      document.getElementById('pemakaianPakanRows').innerHTML = '<p class="bulk-feed-empty">Pilih gudang untuk melihat barang yang memiliki stok.</p>';
       pemakaianPakanRowCounter = 0;
       pemakaianBulkItemCounter = 0;
       document.getElementById('pemakaianPakanTanggal').value = todayJakarta();
@@ -4092,9 +4033,9 @@
       if (loadedStockItemHistoryFilters) refreshTasks.push(muatRiwayatBarangStock());
       await Promise.all(refreshTasks);
       if (!result.duplicate) tampilkanBuktiTransaksi({
-        judul: 'Bukti Pemakaian Barang Multipel', idTransaksi: result.idTransaksi || submittedPayload.idTransaksi,
+        judul: 'Bukti Pemakaian Barang', idTransaksi: result.idTransaksi || submittedPayload.idTransaksi,
         waktu: new Date(`${submittedPayload.tanggalPemakaian}T12:00:00+07:00`).toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}),
-        status: 'Tercatat', sumber: 'Pemakaian barang di gudang pakan / OVK',
+        status: 'Tercatat', sumber: 'Pemakaian operasional dari gudang',
         kodeUnit: result.kodeUnit || '-', kodeGudang: result.kodeGudang || 'Lihat rincian per baris',
         pelaku: sesiUser.nama || sesiUser.username, catatan: submittedPayload.keterangan || 'Pemakaian harian barang',
         items: (result.items || []).map(item => Object.assign({}, item, {tipeMutasi: 'KELUAR'}))
