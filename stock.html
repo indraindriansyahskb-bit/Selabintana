@@ -413,6 +413,9 @@
             <div id="duplicateMasterNamesTable" class="erp-table-responsive" aria-live="polite"><p style="padding:18px;color:var(--erp-text-muted);">Tekan Periksa ulang untuk memulai.</p></div>
             <h3 style="margin:22px 0 8px;color:var(--erp-primary);font-size:14px;">Nama ganda di stok semua gudang</h3>
             <div id="duplicateStockNamesTable" class="erp-table-responsive" aria-live="polite"><p style="padding:18px;color:var(--erp-text-muted);">Belum diperiksa.</p></div>
+            <h3 style="margin:22px 0 8px;color:var(--erp-primary);font-size:14px;">Rencana penggabungan manual</h3>
+            <p class="form-hint">Isi nama dan satuan standar, lalu rasio setiap kode: 1 satuan asal = berapa satuan standar. Rencana tersimpan di browser ini dan belum mengubah stok.</p>
+            <div id="duplicateMergePlanTable" aria-live="polite"><p style="padding:18px;color:var(--erp-text-muted);">Belum ada rencana.</p></div>
           </div>
         </div>
       </div>
@@ -2596,6 +2599,7 @@
       const stockGroups = Array.isArray(stockResult.data) ? stockResult.data : [];
       renderNamaGandaMaster(Array.isArray(itemStockResult.data) ? itemStockResult.data : []);
       renderNamaGandaStok(stockGroups);
+      renderRencanaGabungManual(masterBarangData, Array.isArray(itemStockResult.data) ? itemStockResult.data : [], Array.isArray(masterResult.data) ? masterResult.data : []);
       const mergeButton = document.getElementById('duplicateStockMergeBtn');
       if (mergeButton) mergeButton.hidden = !stockGroups.some(group => group.masterFound !== false && group.unitKompatibel && group.masterUnitSesuai);
     } catch (error) {
@@ -2635,6 +2639,61 @@
     if (!groups.length) { target.innerHTML = '<p style="padding:18px;color:var(--erp-text-muted);">Tidak ditemukan nama barang ganda pada stok di semua gudang.</p>'; return; }
     target.innerHTML = `<table class="erp-table"><thead><tr><th>Nama barang di stok</th><th>Master Barang / standar</th><th>Unit / gudang</th><th>Kode stok dan saldo</th><th>Status</th></tr></thead><tbody>${groups.map(group => { const canMerge=group.masterFound!==false&&group.unitKompatibel&&group.masterUnitSesuai; const codes=group.rows.map(row=>`${escapeHtml(row.kodeBarang||'-')} · ${formatNumber(row.saldo)} ${escapeHtml(row.satuan||group.satuanStok||'')}`).join('<br>'); const names=[...new Set(group.rows.map(row=>String(row.namaBarang||'').trim()).filter(Boolean))].join(', '); const masterCell=group.masterFound===false?`Tidak ditemukan di Master Barang${group.suggestedMasterNames&&group.suggestedMasterNames.length?`<br><small>Saran: ${group.suggestedMasterNames.map(escapeHtml).join(', ')}</small>`:''}`:`${escapeHtml(group.namaBarang)}<br><small class="mono">${escapeHtml(group.kodeMaster||'-')} · satuan standar ${escapeHtml(group.satuanMaster||'-')}</small>`; const status=canMerge?'<span class="badge badge-warning">Bisa digabung</span>':group.masterFound===false?'<span class="badge badge-danger">Perlu cocokkan master</span>':!group.unitKompatibel?'<span class="badge badge-danger">Satuan stok bercampur · perlu konversi</span>':!group.masterUnitSesuai?'<span class="badge badge-danger">Satuan stok berbeda dari standar</span>':'<span class="badge badge-danger">Perlu ditinjau</span>'; return `<tr><td><b>${escapeHtml(names||group.namaBarang)}</b></td><td>${masterCell}</td><td>${escapeHtml(group.lokasi)}</td><td>${codes}</td><td>${status}</td></tr>`; }).join('')}</tbody></table>`;
   }
+
+  const duplicateMergeDraftStorageKey = 'erp_duplicate_item_merge_drafts_v1';
+  let duplicateMergeDrafts = null;
+  function readDuplicateMergeDrafts() {
+    if (duplicateMergeDrafts) return duplicateMergeDrafts;
+    try { duplicateMergeDrafts = JSON.parse(localStorage.getItem(duplicateMergeDraftStorageKey) || '{}') || {}; }
+    catch (_) { duplicateMergeDrafts = {}; }
+    return duplicateMergeDrafts;
+  }
+  function renderRencanaGabungManual(masterItems, stockRows, canonicalItems) {
+    const target=document.getElementById('duplicateMergePlanTable'), groups=new Map(), masterByCode=new Map();
+    const norm=value=>normalizeMasterItemName(value);
+    const canonicalByName=new Map((canonicalItems||[]).map(item=>[norm(item.namaBarang),item.namaBarang]));
+    masterItems.forEach(item=>{const key=norm(item.namaBarang);if(!key)return;if(!groups.has(key))groups.set(key,{name:item.namaBarang,masters:[],variants:new Map()});groups.get(key).masters.push(item);if(item.kodeBarang)masterByCode.set(String(item.kodeBarang).trim(),item);});
+    stockRows.forEach(row=>{
+      const code=String(row.kodeBarang||'').trim(), master=masterByCode.get(code), label=master?.namaBarang||row.namaBarang, key=norm(label);
+      if(!key)return;
+      if(!groups.has(key))groups.set(key,{name:label,masters:[],variants:new Map()});
+      const group=groups.get(key), unit=String(row.satuanStok||row.satuan||'pcs').trim()||'pcs', variantKey=`${code}|${unit.toLowerCase()}`;
+      if(!group.variants.has(variantKey))group.variants.set(variantKey,{code:code||'-',unit:unit,balance:0,rows:0,locations:new Set(),masterCount:0});
+      const variant=group.variants.get(variantKey), location=`${row.kodeUnit||''}|${row.kodeGudang||''}`;
+      variant.balance+=Number(row.sisaStok||0);variant.rows++;variant.locations.add(location);
+    });
+    const stockedCodes=new Set(stockRows.map(row=>String(row.kodeBarang||'').trim()).filter(Boolean));
+    masterItems.forEach(item=>{const key=norm(item.namaBarang),group=groups.get(key),code=String(item.kodeBarang||'').trim();if(!group||!code||stockedCodes.has(code))return;const unit=String(item.satuan||'pcs').trim()||'pcs',variantKey=`${code}|${unit.toLowerCase()}`;if(!group.variants.has(variantKey))group.variants.set(variantKey,{code:code,unit:unit,balance:0,rows:0,locations:new Set(),masterCount:0});group.variants.get(variantKey).masterCount++;});
+    const plans=[...groups.entries()].map(([key,group])=>{
+      group.name=canonicalByName.get(key)||group.name;
+      const variants=[...group.variants.values()];
+      const duplicate=group.masters.length>1||variants.length>1||variants.some(v=>v.rows>v.locations.size);
+      if(!duplicate)return null;
+      const unitStats=new Map();variants.forEach(v=>{const unitKey=v.unit.toLowerCase(),entry=unitStats.get(unitKey)||{unit:v.unit,stockRows:0,masterRows:0};entry.stockRows+=v.rows;entry.masterRows+=v.masterCount;unitStats.set(unitKey,entry);});
+      const candidates=[...unitStats.values()].sort((a,b)=>b.stockRows-a.stockRows||b.masterRows-a.masterRows),draft=readDuplicateMergeDrafts()[key]||{};
+      const unit=candidates[0]?.unit||'pcs';
+      return {key,name:group.name,variants,candidates,standardName:draft.name||group.name,standardUnit:draft.unit||unit,factors:draft.factors||{}};
+    }).filter(Boolean);
+    if(!plans.length){target.innerHTML='<p style="padding:18px;color:var(--erp-text-muted);">Tidak ada barang ganda yang memerlukan rencana manual.</p>';return;}
+    target.innerHTML=plans.map((plan,index)=>`<div id="duplicateMergePlan-${index}" data-plan-key="${escapeHtml(plan.key)}" class="erp-card" style="margin:12px 0;border:1px solid var(--erp-border);box-shadow:none;"><div class="erp-card-body"><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:end;"><div class="erp-filter-group" style="flex:2;min-width:220px;"><label>Nama standar</label><input id="duplicateMergeName-${index}" value="${escapeHtml(plan.standardName)}" oninput="updateDuplicateMergeDraft(${index})"></div><div class="erp-filter-group" style="min-width:180px;"><label>Satuan standar</label><input id="duplicateMergeUnit-${index}" value="${escapeHtml(plan.standardUnit)}" oninput="updateDuplicateMergeDraft(${index})" onchange="resetDuplicateMergeFactors(${index})"></div><div style="font-size:12px;color:var(--erp-text-muted);">Usulan: ${plan.candidates.map(c=>`${escapeHtml(c.unit)} (${c.stockRows} baris stok)`).join(' · ')}</div></div><div class="erp-table-responsive" style="margin-top:10px;"><table class="erp-table"><thead><tr><th>Kode stok</th><th>Satuan asal</th><th>Saldo seluruh gudang</th><th>1 satuan asal = satuan standar</th></tr></thead><tbody>${plan.variants.map((variant,vi)=>{const saved=plan.factors[vi];const initial=saved!==undefined?saved:(variant.unit.toLowerCase()===plan.standardUnit.toLowerCase()?'1':'');return `<tr><td class="mono">${escapeHtml(variant.code)}</td><td>${escapeHtml(variant.unit)}</td><td>${formatNumber(variant.balance)} ${escapeHtml(variant.unit)}</td><td><input type="number" min="0.0000001" step="any" aria-label="Faktor konversi ${escapeHtml(variant.code)}" data-source-unit="${escapeHtml(variant.unit)}" id="duplicateMergeFactor-${index}-${vi}" value="${escapeHtml(initial)}" placeholder="Isi rasio" oninput="updateDuplicateMergeDraft(${index})" style="max-width:220px;"></td></tr>`;}).join('')}</tbody></table></div><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px;"><button type="button" class="btn btn-outline btn-sm" onclick="simpanDraftGabungNamaGanda(${index})"><i class="fa-solid fa-floppy-disk"></i> Simpan rencana</button><strong id="duplicateMergePreview-${index}" aria-live="polite">Lengkapi faktor konversi untuk melihat saldo rencana.</strong></div></div></div>`).join('');
+    plans.forEach((_,index)=>updateDuplicateMergeDraft(index,false));
+  }
+  function updateDuplicateMergeDraft(index, persist=true) {
+    const container=document.getElementById(`duplicateMergePlan-${index}`);if(!container)return;
+    const key=container.dataset.planKey,name=document.getElementById(`duplicateMergeName-${index}`).value.trim(),unit=document.getElementById(`duplicateMergeUnit-${index}`).value.trim();
+    const factors=[...container.querySelectorAll('[id^="duplicateMergeFactor-"]')].map(input=>input.value.trim());
+    if(persist){const drafts=readDuplicateMergeDrafts();drafts[key]={...(drafts[key]||{}),name,unit,factors};try{localStorage.setItem(duplicateMergeDraftStorageKey,JSON.stringify(drafts));}catch(_){}}
+    const variants=[...container.querySelectorAll('[id^="duplicateMergeFactor-"]')], rows=variants.map((input,vi)=>({factor:Number(input.value),balance:Number(input.closest('tr')?.children[2]?.textContent.replace(/[^0-9,.-]/g,'').replace(/\./g,'').replace(',','.')||0)}));
+    const preview=document.getElementById(`duplicateMergePreview-${index}`);
+    if(!name||!unit||rows.some(row=>!Number.isFinite(row.factor)||row.factor<=0)){preview.textContent='Lengkapi nama, satuan standar, dan semua faktor konversi.';return;}
+    const total=rows.reduce((sum,row)=>sum+row.balance*row.factor,0);preview.textContent=`Pratinjau saldo gabungan: ${formatNumber(total)} ${unit} (lintas gudang; rencana belum diterapkan)`;
+  }
+  function resetDuplicateMergeFactors(index) {
+    const container=document.getElementById(`duplicateMergePlan-${index}`),unit=String(document.getElementById(`duplicateMergeUnit-${index}`)?.value||'').trim().toLowerCase();if(!container)return;
+    container.querySelectorAll('[id^="duplicateMergeFactor-"]').forEach(input=>{input.value=String(input.dataset.sourceUnit||'').trim().toLowerCase()===unit?'1':'';});
+    updateDuplicateMergeDraft(index,true);
+  }
+  function simpanDraftGabungNamaGanda(index) { updateDuplicateMergeDraft(index,true);showToast('Rencana penggabungan disimpan di browser ini. Stok belum diubah.'); }
 
   function normalizeMasterItemName(value) { return String(value || '').trim().replace(/\s+/g, ' ').toLowerCase(); }
   function compactMasterItemName(value) { return normalizeMasterItemName(value).replace(/[^a-z0-9]/g, ''); }
