@@ -337,6 +337,11 @@
           <i class="fa-solid fa-boxes-stacked"></i><span>Master Barang</span>
         </button>
       </li>
+      <li id="deleteStockTransactionsMenuItem" hidden>
+        <button type="button" role="tab" aria-selected="false" aria-controls="tabDeleteTransactionsView" class="erp-menu-item" id="tabDeleteTransactionsBtn" onclick="switchTab('deleteTransactions')">
+          <i class="fa-solid fa-ban"></i><span>Pembatalan Transaksi</span>
+        </button>
+      </li>
     </ul></nav>
 
     <div class="erp-sidebar-footer">
@@ -760,6 +765,36 @@
             </div>
             <p class="form-hint" style="margin:0 0 12px;color:var(--erp-text-muted);font-size:11px;">Lokasi diambil dari transaksi pemakaian. Kandang, Gudang Telur, dan peruntukan lain yang diketik pada formulir akan muncul setelah tersimpan.</p>
             <div id="containerPemakaianKandang" class="erp-table-responsive" aria-live="polite"><p style="padding:20px;text-align:center;color:var(--erp-text-muted);">Pilih filter lalu tampilkan ringkasan.</p></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tabDeleteTransactionsView" role="tabpanel" aria-labelledby="tabDeleteTransactionsBtn" style="display:none;">
+        <div class="erp-card">
+          <div class="erp-card-header"><div class="erp-card-title"><i class="fa-solid fa-ban"></i> Pembatalan Transaksi Stok</div><span class="badge badge-warning">Khusus Admin</span></div>
+          <div class="erp-card-body">
+            <p class="form-hint" style="margin:0 0 12px;color:var(--erp-text-muted);font-size:12px;">Penerimaan beberapa barang dan pemakaian beberapa barang ditampilkan sebagai satu transaksi. Pembatalan membalik seluruh barang sekaligus dengan satu alasan, jika saldo masih memungkinkan.</p>
+            <div class="erp-filter-bar" style="margin-bottom:12px;">
+              <div class="erp-filter-group"><label for="deleteTxnStart">Dari tanggal</label><input type="date" id="deleteTxnStart"></div>
+              <div class="erp-filter-group"><label for="deleteTxnEnd">Sampai tanggal</label><input type="date" id="deleteTxnEnd"></div>
+              <div class="erp-filter-group"><label for="deleteTxnAction">Jenis transaksi</label><select id="deleteTxnAction"><option value="">Pilih jenis</option><option value="PENERIMAAN">Penerimaan</option><option value="PEMAKAIAN">Pemakaian</option></select></div>
+              <div class="erp-filter-group" style="flex:2;min-width:220px;"><label for="deleteTxnSearch">Cari transaksi / barang</label><input type="search" id="deleteTxnSearch" placeholder="ID, nama barang, unit, gudang"></div>
+              <button type="button" class="btn btn-primary" onclick="muatTransactionsForDeletion(true)"><i class="fa-solid fa-magnifying-glass"></i> Cari transaksi</button>
+            </div>
+            <div id="deleteTxnResults" class="erp-table-responsive" aria-live="polite"><p style="padding:16px;color:var(--erp-text-muted);">Isi salah satu filter, lalu cari transaksi yang dapat dibatalkan.</p></div>
+          </div>
+        </div>
+        <div class="erp-card" style="margin-top:16px;">
+          <div class="erp-card-header"><div class="erp-card-title"><i class="fa-solid fa-clock-rotate-left"></i> Riwayat Pembatalan Transaksi</div></div>
+          <div class="erp-card-body">
+            <div class="erp-filter-bar" style="margin-bottom:12px;">
+              <div class="erp-filter-group"><label for="deletedHistoryStart">Dari tanggal pembatalan</label><input type="date" id="deletedHistoryStart"></div>
+              <div class="erp-filter-group"><label for="deletedHistoryEnd">Sampai tanggal pembatalan</label><input type="date" id="deletedHistoryEnd"></div>
+              <div class="erp-filter-group" style="flex:2;min-width:220px;"><label for="deletedHistorySearch">Cari ID / barang / alasan</label><input type="search" id="deletedHistorySearch" placeholder="Ketik kata kunci"></div>
+              <button type="button" class="btn btn-outline" onclick="muatDeletedTransactions(true)"><i class="fa-solid fa-magnifying-glass"></i> Cari riwayat</button>
+            </div>
+            <div id="deletedHistorySummary" style="margin-bottom:12px;"></div>
+            <div id="deletedHistoryResults" class="erp-table-responsive" aria-live="polite"><p style="padding:16px;color:var(--erp-text-muted);">Isi filter lalu cari riwayat pembatalan.</p></div>
           </div>
         </div>
       </div>
@@ -1439,6 +1474,7 @@
     document.getElementById('reconciliationMenuItem').hidden = !sesiUser.isAdmin;
     document.getElementById('masterBarangMenuItem').hidden = !sesiUser.isAdmin;
     document.getElementById('stocktakeMenuItem').hidden = !sesiUser.isAdmin;
+    document.getElementById('deleteStockTransactionsMenuItem').hidden = !sesiUser.isAdmin;
     if (openingOnlyStockRole) {
       document.querySelector('#koreksiStokMenuItem span').textContent = technicianOpening ? 'Masukan Saldo Awal' : 'Saldo Awal (Sementara)';
       document.getElementById('correctionCardTitle').innerHTML = '<i class="fa-solid fa-boxes-stacked"></i> Masukan Saldo Awal';
@@ -1513,9 +1549,9 @@
     const temporaryOpeningDivision = roleName === 'ADMIN_DIVISI' && todayJakarta() <= '2026-11-30';
     const technicianOpening = roleName === 'ADMIN_TEKNISI';
     const openingOnlyStockRole = technicianOpening || temporaryOpeningStaff || temporaryOpeningDivision;
-    if (!sesiUser.isAdmin && ['stok','audit','reconciliation','stocktake','koreksi','koreksiHistory','masterBarang','kandang'].indexOf(tab) >= 0) return showToast('Menu ini hanya tersedia untuk ADMIN.', 'error');
+    if (!sesiUser.isAdmin && ['stok','audit','reconciliation','stocktake','koreksi','koreksiHistory','masterBarang','kandang','deleteTransactions'].indexOf(tab) >= 0) return showToast('Menu ini hanya tersedia untuk ADMIN.', 'error');
     if (tab === 'masterBarang' && !sesiUser.isAdmin) return showToast('Menu ini hanya tersedia untuk ADMIN.', 'error');
-    const tabs = {stok: ['tabStokBtn','tabStokView','Jurnal Stok & Mutasi'], transaksi: ['tabTransaksiBtn','tabTransaksiView','Pusat Transaksi Gudang'], history: ['tabHistoryBtn','tabHistoryView','Riwayat Mutasi'], audit: ['tabAuditBtn','tabAuditView','Jejak Audit Stok'], lihatStok: ['tabLihatStokBtn','tabLihatStokView','Lihat Saldo Stok'], reconciliation: ['tabReconciliationBtn','tabReconciliationView','Rekonsiliasi Stok'], stocktake: ['tabStocktakeBtn','tabStocktakeView','Stok Opname'], historyBarang: ['tabHistoryBarangBtn','tabHistoryBarangView','History Stok per Barang'], kandang: ['tabPemakaianKandangBtn','tabPemakaianKandangView','Pemakaian per Lokasi'], koreksi: ['tabKoreksiBtn','tabKoreksiView','Koreksi Stok'], koreksiHistory: ['tabKoreksiHistoryBtn','tabKoreksiHistoryView','Riwayat Koreksi Stok'], masterBarang: ['tabMasterBarangBtn','tabMasterBarangView','Master Barang']};
+    const tabs = {stok: ['tabStokBtn','tabStokView','Jurnal Stok & Mutasi'], transaksi: ['tabTransaksiBtn','tabTransaksiView','Pusat Transaksi Gudang'], history: ['tabHistoryBtn','tabHistoryView','Riwayat Mutasi'], audit: ['tabAuditBtn','tabAuditView','Jejak Audit Stok'], lihatStok: ['tabLihatStokBtn','tabLihatStokView','Lihat Saldo Stok'], reconciliation: ['tabReconciliationBtn','tabReconciliationView','Rekonsiliasi Stok'], stocktake: ['tabStocktakeBtn','tabStocktakeView','Stok Opname'], historyBarang: ['tabHistoryBarangBtn','tabHistoryBarangView','History Stok per Barang'], kandang: ['tabPemakaianKandangBtn','tabPemakaianKandangView','Pemakaian per Lokasi'], koreksi: ['tabKoreksiBtn','tabKoreksiView','Koreksi Stok'], koreksiHistory: ['tabKoreksiHistoryBtn','tabKoreksiHistoryView','Riwayat Koreksi Stok'], masterBarang: ['tabMasterBarangBtn','tabMasterBarangView','Master Barang'], deleteTransactions: ['tabDeleteTransactionsBtn','tabDeleteTransactionsView','Pembatalan Transaksi']};
     if (!tabs[tab]) return;
     Object.keys(tabs).forEach(key => {
       const [buttonId, panelId] = tabs[key];
@@ -1534,6 +1570,7 @@
     if (tab === 'masterBarang') muatTabelMasterBarang();
     if (tab === 'reconciliation') muatRekonsiliasiStok(true);
     if (tab === 'stocktake') { populateStocktakeUnits(); muatDaftarOpname(true); muatMonitoringStok(); muatRiwayatBackupStok(); }
+    if (tab === 'deleteTransactions') { deleteCandidatesLoaded = false; deletedHistoryLoaded = false; }
   }
 
   document.querySelector('[role="tablist"]').addEventListener('keydown', function(event) {
@@ -3602,11 +3639,13 @@
       const isBulkGroup = childIds.length > 0;
       const isGrouped = childIds.length > 1;
       const locations = (row.lokasiKandangList || []).filter(Boolean);
+      const stockLocations = (row.lokasiList || []).filter(Boolean);
       const detail = isBulkGroup
-        ? `<b>${childIds.length} baris lokasi/peruntukan</b>${locations.length ? `<br><small>${escapeHtml(locations.join(', '))}</small>` : ''}`
+        ? `<b>${childIds.length} barang dalam satu transaksi</b>${stockLocations.length ? `<br><small>${escapeHtml(stockLocations.join('; '))}</small>` : (locations.length ? `<br><small>${escapeHtml(locations.join(', '))}</small>` : '')}`
         : escapeHtml(row.lokasiKandang || row.keterangan || '-');
-      const qtyText = `${formatNumber(row.jumlah)} ${escapeHtml(row.satuan || 'pcs')}${isBulkGroup ? `<br><small>${childIds.length} baris dalam 1 transaksi</small>` : ''}`;
-      return `<tr><td><small class="mono">${escapeHtml(row.waktu)}</small><br><small>${escapeHtml(row.idTransaksi)}</small></td><td><b>${escapeHtml(row.namaBarang)}</b><br><small class="mono">${escapeHtml(row.kodeBarang)} · ${escapeHtml(row.kategori)}</small></td><td><span class="badge ${row.tipeMutasi === 'MASUK' ? 'badge-success' : 'badge-danger'}">${escapeHtml(row.aksi)} / ${escapeHtml(row.tipeMutasi)}</span></td><td class="mono"><b>${qtyText}</b></td><td>${escapeHtml(row.kodeUnit)}<br><small>${escapeHtml(row.kodeGudang)}</small></td><td>${escapeHtml(row.pelaku)}<br><small>${detail}</small></td><td><button type="button" class="btn btn-outline btn-sm" style="color:var(--erp-danger);" onclick="bukaModalHapusTransaksi(${inlineArg(row.idTransaksi)})"><i class="fa-solid fa-trash-can"></i> ${isGrouped ? 'Batalkan semua' : 'Batalkan'}</button></td></tr>`;
+      const qtyText = isBulkGroup ? `${childIds.length} barang/baris dalam 1 transaksi` : `${formatNumber(row.jumlah)} ${escapeHtml(row.satuan || 'pcs')}`;
+      const itemLabel = isBulkGroup && Array.isArray(row.barangList) ? row.barangList.join(', ') : row.namaBarang;
+      return `<tr><td><small class="mono">${escapeHtml(row.waktu)}</small><br><small>${escapeHtml(row.idTransaksi)}</small></td><td><b>${escapeHtml(itemLabel)}</b><br><small class="mono">${isBulkGroup ? `${childIds.length} baris barang` : `${escapeHtml(row.kodeBarang)} · ${escapeHtml(row.kategori)}`}</small></td><td><span class="badge ${row.tipeMutasi === 'MASUK' ? 'badge-success' : 'badge-danger'}">${escapeHtml(row.aksi)} / ${escapeHtml(row.tipeMutasi)}</span></td><td class="mono"><b>${qtyText}</b></td><td>${escapeHtml(row.kodeUnit)}<br><small>${escapeHtml(row.kodeGudang)}</small></td><td>${escapeHtml(row.pelaku)}<br><small>${detail}</small></td><td><button type="button" class="btn btn-outline btn-sm" style="color:var(--erp-danger);" onclick="bukaModalHapusTransaksi(${inlineArg(row.idTransaksi)})"><i class="fa-solid fa-trash-can"></i> ${isBulkGroup ? 'Batalkan transaksi' : 'Batalkan'}</button></td></tr>`;
     }).join('');
     container.innerHTML = html + '</tbody></table>';
   }
@@ -3619,9 +3658,9 @@
     document.getElementById('formHapusTransaksi').reset();
     document.getElementById('hapusTransaksiIdSumber').value = isBulkGroup ? '' : row.idTransaksi;
     document.getElementById('hapusTransaksiIdsSumber').value = isBulkGroup ? JSON.stringify(childIds) : '';
-    const locationText = (row.lokasiKandangList || []).filter(Boolean).join(', ');
+    const locationText = (row.lokasiList || row.lokasiKandangList || []).filter(Boolean).join('; ');
     document.getElementById('hapusTransaksiDetail').innerHTML = isBulkGroup
-      ? `<b>${escapeHtml(row.namaBarang)}</b> · ${escapeHtml(row.kodeBarang)}<br>${escapeHtml(row.aksi)} · Total ${formatNumber(row.jumlah)} ${escapeHtml(row.satuan)}<br>${escapeHtml(row.kodeUnit)} / ${escapeHtml(row.kodeGudang)}<br><b>${childIds.length} baris lokasi/peruntukan</b>${locationText ? `<br><small>${escapeHtml(locationText)}</small>` : ''}<br><small>${escapeHtml(row.waktu)} · ID transaksi ${escapeHtml(row.idTransaksi)}</small><p style="margin:8px 0 0;color:var(--erp-danger);">Semua baris dalam transaksi ini akan dibatalkan sekaligus.</p>`
+      ? `<b>${escapeHtml((row.barangList || [row.namaBarang]).join(', '))}</b><br>${escapeHtml(row.aksi)} · ${childIds.length} baris barang<br>${escapeHtml(locationText || `${row.kodeUnit} / ${row.kodeGudang}`)}<br><small>${escapeHtml(row.waktu)} · ID transaksi ${escapeHtml(row.idTransaksi)}</small><p style="margin:8px 0 0;color:var(--erp-danger);">Seluruh barang dalam transaksi ini akan dibatalkan sekaligus dan dicatat dengan satu alasan.</p>`
       : `<b>${escapeHtml(row.namaBarang)}</b> · ${escapeHtml(row.kodeBarang)}<br>${escapeHtml(row.tipeMutasi)} ${formatNumber(row.jumlah)} ${escapeHtml(row.satuan)} · ${escapeHtml(row.kodeUnit)} / ${escapeHtml(row.kodeGudang)}<br><small>${escapeHtml(row.waktu)} · ID ${escapeHtml(row.idTransaksi)}</small>`;
     document.getElementById('modalHapusTransaksi').style.display = 'flex';
     document.getElementById('hapusTransaksiAlasan').focus();
@@ -3668,10 +3707,13 @@
       deletedHistoryLoaded = true;
       const rows = json.data || [];
       const actorCounts = Object.create(null);
+      const countedDeletionGroups = Object.create(null);
       rows.filter(row => String(row.status || '').toUpperCase() === 'SELESAI').forEach(row => {
         const username = String(row.usernamePelakuAsal || '').trim() || String(row.pelakuAsal || 'Tidak diketahui').trim();
         if (!actorCounts[username]) actorCounts[username] = {username, name: row.pelakuAsal || username, count: 0};
-        actorCounts[username].count++;
+        const deletionGroup = String(row.idPenghapusan || row.idTransaksi || '');
+        const groupKey = `${username}|${deletionGroup}`;
+        if (!countedDeletionGroups[groupKey]) { countedDeletionGroups[groupKey] = true; actorCounts[username].count++; }
       });
       const actorSummary = Object.values(actorCounts).sort((a, b) => b.count - a.count || String(a.name).localeCompare(String(b.name)));
       document.getElementById('deletedHistorySummary').innerHTML = rows.length
