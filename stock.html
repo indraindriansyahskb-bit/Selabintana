@@ -3793,6 +3793,8 @@
     }
     const form = formId ? document.getElementById(formId) : null;
     const submitButton = form ? form.querySelector('button[type="submit"]') : null;
+    if (form && form.dataset.saving === 'true') return;
+    if (form) form.dataset.saving = 'true';
     if (submitButton) { submitButton.disabled = true; submitButton.setAttribute('aria-busy','true'); }
     setConnectionStatus('loading', 'Menyimpan transaksi…');
     try {
@@ -3807,8 +3809,11 @@
       if (onSuccess) await onSuccess(json, payload);
     } catch (e) {
       setConnectionStatus('error', 'Koneksi gagal');
-      showToast("Koneksi bermasalah. Coba ulangi; sistem akan mencegah ID transaksi yang sama tercatat dua kali.", "error");
-    } finally { if (submitButton) { submitButton.disabled = false; submitButton.removeAttribute('aria-busy'); } }
+      showToast(e && e.message ? `Tidak dapat menyimpan transaksi: ${e.message}` : "Koneksi bermasalah. Periksa koneksi lalu coba lagi.", "error");
+    } finally {
+      if (form) delete form.dataset.saving;
+      if (submitButton) { submitButton.disabled = false; submitButton.removeAttribute('aria-busy'); }
+    }
   }
 
   async function muatTiketPenerimaan(force = false) {
