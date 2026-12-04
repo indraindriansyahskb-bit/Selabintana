@@ -385,7 +385,7 @@
         <div class="erp-card">
           <div class="erp-card-header">
             <div><div class="erp-card-title"><i class="fa-solid fa-boxes-stacked"></i> Master Barang</div><small class="form-hint">Perubahan berlaku pada data master. Riwayat transaksi lama tetap menyimpan nama dan satuan saat transaksi dibuat.</small></div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" id="mergeDuplicateStockButton" class="btn btn-warning" onclick="rapikanStokDuplikat()" hidden><i class="fa-solid fa-object-group"></i> Satukan stok ganda</button><button type="button" class="btn btn-outline" onclick="muatTabelMasterBarang()"><i class="fa-solid fa-rotate"></i> Muat Ulang</button></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" id="mergeDuplicateStockButton" class="btn btn-warning" onclick="rapikanStokDuplikat(this)" hidden><i class="fa-solid fa-object-group"></i> Satukan stok ganda</button><button type="button" class="btn btn-outline" onclick="muatTabelMasterBarang()"><i class="fa-solid fa-rotate"></i> Muat Ulang</button></div>
           </div>
           <div class="erp-card-body">
             <div class="erp-filter-bar">
@@ -568,6 +568,7 @@
             <div class="erp-card-title"><i class="fa-solid fa-boxes-stacked"></i> Saldo Stok per Barang dan Lokasi</div>
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
               <span id="stockAsOfLabel" class="badge badge-info">Saldo saat ini</span>
+              <button type="button" id="mergeDuplicateStockSnapshotButton" class="btn btn-warning" onclick="rapikanStokDuplikat(this)" hidden><i class="fa-solid fa-object-group"></i> Periksa &amp; gabungkan nama ganda</button>
               <button type="button" id="exportStockSnapshotBtn" class="btn btn-success" onclick="eksporLihatStokKeExcel()" aria-label="Ekspor hasil lihat stok ke file Excel">
                 <i class="fa-solid fa-file-excel" aria-hidden="true"></i> Ekspor XLSX
               </button>
@@ -1475,6 +1476,7 @@
     document.getElementById('reconciliationMenuItem').hidden = !sesiUser.isAdmin;
     document.getElementById('masterBarangMenuItem').hidden = !sesiUser.isAdmin;
     document.getElementById('mergeDuplicateStockButton').hidden = !sesiUser.isAdmin;
+    document.getElementById('mergeDuplicateStockSnapshotButton').hidden = !sesiUser.isAdmin;
     document.getElementById('stocktakeMenuItem').hidden = !sesiUser.isAdmin;
     document.getElementById('deleteStockTransactionsMenuItem').hidden = !sesiUser.isAdmin;
     if (openingOnlyStockRole) {
@@ -2524,9 +2526,9 @@
     }
   }
 
-  async function rapikanStokDuplikat() {
+  async function rapikanStokDuplikat(button) {
     if (!sesiUser.isAdmin) return showToast('Fitur ini hanya tersedia untuk ADMIN.', 'error');
-    const button = document.getElementById('mergeDuplicateStockButton');
+    button = button || document.getElementById('mergeDuplicateStockButton');
     if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
     try {
       const checkResponse = await postPayload({action: 'getDuplicateStockByMaster', token: sesiUser.token});
@@ -2536,10 +2538,10 @@
       const groups = Array.isArray(check.data) ? check.data : [];
       const mergeable = groups.filter(group => group.unitKompatibel);
       const incompatible = groups.filter(group => !group.unitKompatibel);
-      if (!mergeable.length) return showToast(incompatible.length ? `Ada ${incompatible.length} kelompok duplikat dengan satuan yang berbeda dari Master Barang. Satuan perlu dibenahi dahulu; saldo tidak digabung.` : 'Tidak ada stok ganda. Nama dan saldo stok sudah sesuai Master Barang.');
-      const preview = mergeable.slice(0, 12).map(group => `• ${group.namaBarang} — ${group.lokasi}\n  Kode: ${group.rows.map(row => row.kodeBarang).join(', ')}\n  Saldo digabung: ${formatNumber(group.totalSaldo)} ${group.satuanMaster}`).join('\n');
+      if (!mergeable.length) return showToast(incompatible.length ? `Ada ${incompatible.length} kelompok nama ganda dalam gudang yang satuannya berbeda antarbaris. Samakan satuannya dahulu; saldo tidak digabung.` : 'Tidak ada stok ganda. Nama dan saldo stok sudah sesuai Master Barang.');
+      const preview = mergeable.slice(0, 12).map(group => `• ${group.namaBarang} — ${group.lokasi}\n  Kode: ${group.rows.map(row => row.kodeBarang).join(', ')}\n  Saldo digabung: ${formatNumber(group.totalSaldo)} ${group.satuanStok}${group.masterUnitSesuai ? '' : ` (satuan Master: ${group.satuanMaster}; satuan stok tetap dipertahankan)`}`).join('\n');
       const more = mergeable.length > 12 ? `\n… dan ${mergeable.length - 12} kelompok lainnya.` : '';
-      const warning = incompatible.length ? `\n\nCatatan: ${incompatible.length} kelompok dengan satuan tidak sesuai akan dilewati.` : '';
+      const warning = incompatible.length ? `\n\nCatatan: ${incompatible.length} kelompok nama ganda dengan satuan berbeda akan dilewati sampai satuannya dibenahi.` : '';
       if (!confirm(`Ditemukan ${mergeable.length} kelompok nama barang ganda.\n\n${preview}${more}${warning}\n\nSaldo awal, masuk, dan keluar akan dijumlahkan. Riwayat transaksi akan dialihkan ke satu kode stok dan baris lama disimpan di arsip. Lanjutkan?`)) return;
       const response = await postPayload({action: 'mergeDuplicateStockByMaster', token: sesiUser.token});
       const result = await response.json();
