@@ -1087,6 +1087,7 @@
     <form id="formHapusTransaksi" class="modal-body">
       <input type="hidden" id="hapusTransaksiIdSumber"><input type="hidden" id="hapusTransaksiIdsSumber">
       <div id="hapusTransaksiDetail" style="background:#f6f9f7;border:1px solid var(--erp-border-light);border-radius:8px;padding:12px;margin-bottom:14px;"></div>
+      <div id="hapusTransaksiItems" style="margin:0 0 14px;max-height:38vh;overflow:auto;"></div>
       <div class="form-group"><label for="hapusTransaksiAlasan">Alasan pembatalan (wajib)</label><textarea id="hapusTransaksiAlasan" minlength="10" maxlength="500" rows="4" required placeholder="Jelaskan kesalahan input dan alasan transaksi dibatalkan." style="width:100%;padding:9px 12px;border:1px solid var(--erp-border);border-radius:6px;font:inherit;resize:vertical;"></textarea><small style="display:block;margin-top:5px;color:var(--erp-text-muted);">10–500 karakter. Alasan dan nama admin disimpan dalam riwayat penghapusan.</small></div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
         <button type="button" onclick="tutupModal('modalHapusTransaksi')" class="btn btn-outline">Batal</button>
@@ -1133,7 +1134,7 @@
   let sesiUser = {}; let masterUnits = []; let allUnits = []; let masterGudang = []; let rawJurnalData = []; let displayedJournalRows = []; let rawStokList = []; let stockDateEntryUnlocked = false;
   let rawStockSnapshot = []; let appliedStockSnapshotFilters = null; let stockItemHistoryLoading = false; let loadedStockItemHistory = null; let loadedStockItemHistoryFilters = null; let transferRows = []; let ticketReceiptOptions = []; let ticketReceiptOptionsLoaded = false; let ticketReceiptOptionsLoadedAt = 0; let ticketReceiptOptionsLoading = null; let technicianTransferOptions = []; let stockTransactionIds = Object.create(null); let allowedGudang = [];
   let jurnalLoaded = false; let stockAuditLoaded = false; let correctionHistoryLoaded = false; let stockReconciliationLoaded = false; let stocktakeSessions = []; let stockSnapshotPage = 1; const stockSnapshotPageSize = 50;
-  let deletableTransactionRows = []; let deleteCandidatesLoaded = false; let deletedHistoryLoaded = false;
+  let deletableTransactionRows = []; let deleteCandidatesLoaded = false; let deletedHistoryLoaded = false; let pendingDeletionTransaction = null;
   let openingStockRowCounter = 0;
   let pemakaianPakanRowCounter = 0; let pemakaianBulkItemCounter = 0;
   let masterBarangData = []; let masterBarangCategories = ['PAKAN', 'OBAT', 'VAKSIN', 'VITAMIN', 'KIMIA', 'PERALATAN', 'LAINNYA'];
@@ -3645,7 +3646,7 @@
         : escapeHtml(row.lokasiKandang || row.keterangan || '-');
       const qtyText = isBulkGroup ? `${childIds.length} barang/baris dalam 1 transaksi` : `${formatNumber(row.jumlah)} ${escapeHtml(row.satuan || 'pcs')}`;
       const itemLabel = isBulkGroup && Array.isArray(row.barangList) ? row.barangList.join(', ') : row.namaBarang;
-      return `<tr><td><small class="mono">${escapeHtml(row.waktu)}</small><br><small>${escapeHtml(row.idTransaksi)}</small></td><td><b>${escapeHtml(itemLabel)}</b><br><small class="mono">${isBulkGroup ? `${childIds.length} baris barang` : `${escapeHtml(row.kodeBarang)} · ${escapeHtml(row.kategori)}`}</small></td><td><span class="badge ${row.tipeMutasi === 'MASUK' ? 'badge-success' : 'badge-danger'}">${escapeHtml(row.aksi)} / ${escapeHtml(row.tipeMutasi)}</span></td><td class="mono"><b>${qtyText}</b></td><td>${escapeHtml(row.kodeUnit)}<br><small>${escapeHtml(row.kodeGudang)}</small></td><td>${escapeHtml(row.pelaku)}<br><small>${detail}</small></td><td><button type="button" class="btn btn-outline btn-sm" style="color:var(--erp-danger);" onclick="bukaModalHapusTransaksi(${inlineArg(row.idTransaksi)})"><i class="fa-solid fa-trash-can"></i> ${isBulkGroup ? 'Batalkan transaksi' : 'Batalkan'}</button></td></tr>`;
+      return `<tr><td><small class="mono">${escapeHtml(row.waktu)}</small><br><small>${escapeHtml(row.idTransaksi)}</small></td><td><b>${escapeHtml(itemLabel)}</b><br><small class="mono">${isBulkGroup ? `${childIds.length} baris barang` : `${escapeHtml(row.kodeBarang)} · ${escapeHtml(row.kategori)}`}</small></td><td><span class="badge ${row.tipeMutasi === 'MASUK' ? 'badge-success' : 'badge-danger'}">${escapeHtml(row.aksi)} / ${escapeHtml(row.tipeMutasi)}</span></td><td class="mono"><b>${qtyText}</b></td><td>${escapeHtml(row.kodeUnit)}<br><small>${escapeHtml(row.kodeGudang)}</small></td><td>${escapeHtml(row.pelaku)}<br><small>${detail}</small></td><td><button type="button" class="btn btn-outline btn-sm" style="color:var(--erp-danger);" onclick="bukaModalHapusTransaksi(${inlineArg(row.idTransaksi)})"><i class="fa-solid fa-eye"></i> Tinjau transaksi</button></td></tr>`;
     }).join('');
     container.innerHTML = html + '</tbody></table>';
   }
@@ -3655,13 +3656,16 @@
     if (!row) return showToast('Transaksi tidak lagi tersedia. Cari ulang sebelum menghapus.', 'error');
     const childIds = Array.isArray(row.childTransactionIds) ? row.childTransactionIds : [];
     const isBulkGroup = childIds.length > 0;
+    pendingDeletionTransaction = row;
     document.getElementById('formHapusTransaksi').reset();
     document.getElementById('hapusTransaksiIdSumber').value = isBulkGroup ? '' : row.idTransaksi;
     document.getElementById('hapusTransaksiIdsSumber').value = isBulkGroup ? JSON.stringify(childIds) : '';
     const locationText = (row.lokasiList || row.lokasiKandangList || []).filter(Boolean).join('; ');
+    const detailItems = isBulkGroup && Array.isArray(row.detailItems) ? row.detailItems : [row];
     document.getElementById('hapusTransaksiDetail').innerHTML = isBulkGroup
       ? `<b>${escapeHtml((row.barangList || [row.namaBarang]).join(', '))}</b><br>${escapeHtml(row.aksi)} · ${childIds.length} baris barang<br>${escapeHtml(locationText || `${row.kodeUnit} / ${row.kodeGudang}`)}<br><small>${escapeHtml(row.waktu)} · ID transaksi ${escapeHtml(row.idTransaksi)}</small><p style="margin:8px 0 0;color:var(--erp-danger);">Seluruh barang dalam transaksi ini akan dibatalkan sekaligus dan dicatat dengan satu alasan.</p>`
       : `<b>${escapeHtml(row.namaBarang)}</b> · ${escapeHtml(row.kodeBarang)}<br>${escapeHtml(row.tipeMutasi)} ${formatNumber(row.jumlah)} ${escapeHtml(row.satuan)} · ${escapeHtml(row.kodeUnit)} / ${escapeHtml(row.kodeGudang)}<br><small>${escapeHtml(row.waktu)} · ID ${escapeHtml(row.idTransaksi)}</small>`;
+    document.getElementById('hapusTransaksiItems').innerHTML = `<h4 style="margin:0 0 8px;color:var(--erp-primary);">Isi transaksi (${detailItems.length} barang)</h4><div style="overflow:auto;border:1px solid var(--erp-border-light);border-radius:8px;"><table class="erp-table" style="margin:0;min-width:760px;"><thead><tr><th>Barang</th><th>Jenis / jumlah</th><th>Unit / gudang</th><th>Lokasi pemakaian</th><th>Catatan / batch</th></tr></thead><tbody>${detailItems.map(item => `<tr><td><b>${escapeHtml(item.namaBarang || '-')}</b><br><small>${escapeHtml(item.kodeBarang || '-')} · ${escapeHtml(item.kategori || '-')}</small></td><td>${escapeHtml(item.aksi || row.aksi)} / ${escapeHtml(item.tipeMutasi || row.tipeMutasi)}<br><b>${formatNumber(item.jumlah)} ${escapeHtml(item.satuan || 'pcs')}</b></td><td>${escapeHtml(item.kodeUnit || '-')}<br><small>${escapeHtml(item.kodeGudang || '-')}</small></td><td>${escapeHtml(item.lokasiKandang || '-')}</td><td>${escapeHtml(item.keterangan || '-')}<br><small>${[item.batch, item.tanggalKadaluarsa].filter(Boolean).map(escapeHtml).join(' · ') || '-'}</small></td></tr>`).join('')}</tbody></table></div>`;
     document.getElementById('modalHapusTransaksi').style.display = 'flex';
     document.getElementById('hapusTransaksiAlasan').focus();
   }
@@ -3675,9 +3679,11 @@
     try { sourceIds = childIdsRaw ? JSON.parse(childIdsRaw) : []; } catch (_) { return showToast('Daftar baris transaksi tidak valid. Cari ulang transaksi.', 'error'); }
     const payload = {action: 'hapusTransaksiStok', idTransaksiSumber: document.getElementById('hapusTransaksiIdSumber').value, alasan: reason};
     if (sourceIds.length) payload.idTransaksiSumberList = sourceIds;
-    await kirimAksiStok(payload, async function() {
+    await kirimAksiStok(payload, async function(result, submittedPayload) {
+      const cancelledTransaction = pendingDeletionTransaction || {};
       tutupModal('modalHapusTransaksi');
       document.getElementById('formHapusTransaksi').reset();
+      pendingDeletionTransaction = null;
       const refreshTasks = [muatMasterStokBarang()];
       if (deleteCandidatesLoaded) refreshTasks.push(muatTransactionsForDeletion());
       if (deletedHistoryLoaded) refreshTasks.push(muatDeletedTransactions());
@@ -3686,6 +3692,15 @@
       if (stockAuditLoaded) refreshTasks.push(muatStockAudit());
       if (correctionHistoryLoaded) refreshTasks.push(muatRiwayatKoreksiStok());
       void Promise.allSettled(refreshTasks);
+      const voucherItems = Array.isArray(result.items) ? result.items : [{idTransaksi: submittedPayload.idTransaksiSumber || cancelledTransaction.idTransaksi, kodeBarang: cancelledTransaction.kodeBarang, namaBarang: cancelledTransaction.namaBarang, kategori: cancelledTransaction.kategori, tipeMutasi: String(cancelledTransaction.tipeMutasi || '').toUpperCase() === 'MASUK' ? 'KELUAR' : 'MASUK', arah: String(cancelledTransaction.tipeMutasi || '').toUpperCase() === 'MASUK' ? 'PEMBATALAN PENERIMAAN' : 'PEMBATALAN PEMAKAIAN', jumlah: cancelledTransaction.jumlah, satuan: cancelledTransaction.satuan, kodeUnit: cancelledTransaction.kodeUnit, kodeGudang: cancelledTransaction.kodeGudang, lokasiKandang: cancelledTransaction.lokasiKandang}];
+      tampilkanBuktiTransaksi({
+        judul: 'Bukti Pembatalan Transaksi Stok', idTransaksi: result.idTransaksi || submittedPayload.idTransaksi,
+        waktu: new Date().toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), status: 'Dibatalkan',
+        sumber: `Transaksi asal ${cancelledTransaction.idTransaksi || submittedPayload.idTransaksiSumber || '-'}`,
+        kodeUnit: cancelledTransaction.kodeUnit, kodeGudang: cancelledTransaction.kodeGudang,
+        pelaku: sesiUser.nama || sesiUser.username, catatan: `Alasan pembatalan: ${submittedPayload.alasan || '-'} · Transaksi asal: ${cancelledTransaction.idTransaksi || submittedPayload.idTransaksiSumber || '-'}`,
+        items: voucherItems
+      });
     }, 'formHapusTransaksi');
   });
 
