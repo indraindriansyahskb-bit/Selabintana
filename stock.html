@@ -385,7 +385,7 @@
         <div class="erp-card">
           <div class="erp-card-header">
             <div><div class="erp-card-title"><i class="fa-solid fa-boxes-stacked"></i> Master Barang</div><small class="form-hint">Perubahan berlaku pada data master. Riwayat transaksi lama tetap menyimpan nama dan satuan saat transaksi dibuat.</small></div>
-            <button type="button" class="btn btn-outline" onclick="muatTabelMasterBarang()"><i class="fa-solid fa-rotate"></i> Muat Ulang</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" id="mergeDuplicateStockButton" class="btn btn-warning" onclick="rapikanStokDuplikat()" hidden><i class="fa-solid fa-object-group"></i> Satukan stok ganda</button><button type="button" class="btn btn-outline" onclick="muatTabelMasterBarang()"><i class="fa-solid fa-rotate"></i> Muat Ulang</button></div>
           </div>
           <div class="erp-card-body">
             <div class="erp-filter-bar">
@@ -1474,6 +1474,7 @@
     document.getElementById('koreksiHistoryMenuItem').hidden = !sesiUser.isAdmin;
     document.getElementById('reconciliationMenuItem').hidden = !sesiUser.isAdmin;
     document.getElementById('masterBarangMenuItem').hidden = !sesiUser.isAdmin;
+    document.getElementById('mergeDuplicateStockButton').hidden = !sesiUser.isAdmin;
     document.getElementById('stocktakeMenuItem').hidden = !sesiUser.isAdmin;
     document.getElementById('deleteStockTransactionsMenuItem').hidden = !sesiUser.isAdmin;
     if (openingOnlyStockRole) {
@@ -2521,6 +2522,33 @@
     } catch (error) {
       target.innerHTML = `<p style="padding:18px;color:var(--erp-danger);">${escapeHtml(error.message || 'Master barang gagal dimuat.')}</p>`;
     }
+  }
+
+  async function rapikanStokDuplikat() {
+    if (!sesiUser.isAdmin) return showToast('Fitur ini hanya tersedia untuk ADMIN.', 'error');
+    const button = document.getElementById('mergeDuplicateStockButton');
+    if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
+    try {
+      const checkResponse = await postPayload({action: 'getDuplicateStockByMaster', token: sesiUser.token});
+      const check = await checkResponse.json();
+      if (cekSesiBerakhir(check)) return;
+      if (check.status !== 'success') throw new Error(check.message || 'Pemeriksaan stok ganda gagal.');
+      const groups = Array.isArray(check.data) ? check.data : [];
+      const mergeable = groups.filter(group => group.unitKompatibel);
+      const incompatible = groups.filter(group => !group.unitKompatibel);
+      if (!mergeable.length) return showToast(incompatible.length ? `Ada ${incompatible.length} kelompok duplikat dengan satuan yang berbeda dari Master Barang. Satuan perlu dibenahi dahulu; saldo tidak digabung.` : 'Tidak ada stok ganda. Nama dan saldo stok sudah sesuai Master Barang.');
+      const preview = mergeable.slice(0, 12).map(group => `• ${group.namaBarang} — ${group.lokasi}\n  Kode: ${group.rows.map(row => row.kodeBarang).join(', ')}\n  Saldo digabung: ${formatNumber(group.totalSaldo)} ${group.satuanMaster}`).join('\n');
+      const more = mergeable.length > 12 ? `\n… dan ${mergeable.length - 12} kelompok lainnya.` : '';
+      const warning = incompatible.length ? `\n\nCatatan: ${incompatible.length} kelompok dengan satuan tidak sesuai akan dilewati.` : '';
+      if (!confirm(`Ditemukan ${mergeable.length} kelompok nama barang ganda.\n\n${preview}${more}${warning}\n\nSaldo awal, masuk, dan keluar akan dijumlahkan. Riwayat transaksi akan dialihkan ke satu kode stok dan baris lama disimpan di arsip. Lanjutkan?`)) return;
+      const response = await postPayload({action: 'mergeDuplicateStockByMaster', token: sesiUser.token});
+      const result = await response.json();
+      if (cekSesiBerakhir(result)) return;
+      if (result.status !== 'success') throw new Error(result.message || 'Penggabungan stok ganda gagal.');
+      showToast(result.message || 'Stok ganda berhasil disatukan.');
+      await Promise.allSettled([muatTabelMasterBarang(), muatMasterStokBarang()]);
+    } catch (error) { showToast(error.message || 'Gagal memeriksa dan menyatukan stok ganda.', 'error'); }
+    finally { if (button) { button.disabled = false; button.removeAttribute('aria-busy'); } }
   }
 
   function renderTabelMasterBarang() {
