@@ -405,7 +405,7 @@
       <div id="tabDuplicateNamesView" role="tabpanel" aria-labelledby="tabDuplicateNamesBtn" style="display:none;">
         <div class="erp-card">
           <div class="erp-card-header">
-            <div><div class="erp-card-title"><i class="fa-solid fa-copy"></i> Nama Barang Ganda</div><small class="form-hint">Pemeriksaan mencakup seluruh Master Barang serta stok di semua gudang, tanpa mengikuti filter saldo stok.</small></div>
+            <div><div class="erp-card-title"><i class="fa-solid fa-copy"></i> Nama Barang Ganda</div><small class="form-hint">Pemeriksaan mencakup seluruh Master Barang serta stok semua gudang. Satuan standar diusulkan dari satuan yang paling banyak dipakai pada data stok.</small></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" id="duplicateStockMergeBtn" class="btn btn-warning" onclick="rapikanStokDuplikat(this)" hidden><i class="fa-solid fa-object-group"></i> Gabungkan stok yang aman</button><button type="button" class="btn btn-outline" onclick="muatDaftarNamaGanda()"><i class="fa-solid fa-magnifying-glass"></i> Periksa ulang</button></div>
           </div>
           <div class="erp-card-body">
@@ -2531,7 +2531,7 @@
       const result = await response.json();
       if (cekSesiBerakhir(result)) return;
       if (result.status !== 'success') throw new Error(result.message || 'Master barang gagal dimuat.');
-      masterBarangData = Array.isArray(result.data) ? result.data : [];
+      masterBarangData = Array.isArray(result.allData) ? result.allData : (Array.isArray(result.data) ? result.data : []);
       masterBarangSimilarityIndex = null;
       masterBarangCategories = gabungkanKategoriStok(result.categories || [], masterBarangData.map(item => item.kategori));
       masterCategoriesLoaded = true;
@@ -2557,9 +2557,9 @@
       if (cekSesiBerakhir(check)) return;
       if (check.status !== 'success') throw new Error(check.message || 'Pemeriksaan stok ganda gagal.');
       const groups = Array.isArray(check.data) ? check.data : [];
-      const mergeable = groups.filter(group => group.masterFound !== false && group.unitKompatibel);
+      const mergeable = groups.filter(group => group.masterFound !== false && group.unitKompatibel && group.masterUnitSesuai);
       const unlinked = groups.filter(group => group.masterFound === false);
-      const unitConflicts = groups.filter(group => group.masterFound !== false && !group.unitKompatibel);
+      const unitConflicts = groups.filter(group => group.masterFound !== false && (!group.unitKompatibel || !group.masterUnitSesuai));
       if (!mergeable.length) return showToast(unlinked.length || unitConflicts.length ? `Ada ${unlinked.length} kelompok stok yang belum cocok dengan Master Barang dan ${unitConflicts.length} kelompok dengan satuan berbeda. Periksa menu Nama Barang Ganda; saldo tidak digabung otomatis.` : 'Tidak ditemukan stok ganda yang perlu digabung.');
       const preview = mergeable.slice(0, 12).map(group => `• ${group.namaBarang} — ${group.lokasi}\n  Kode: ${group.rows.map(row => row.kodeBarang).join(', ')}\n  Saldo digabung: ${formatNumber(group.totalSaldo)} ${group.satuanStok}${group.masterUnitSesuai ? '' : ` (satuan Master: ${group.satuanMaster}; satuan stok tetap dipertahankan)`}`).join('\n');
       const more = mergeable.length > 12 ? `\n… dan ${mergeable.length - 12} kelompok lainnya.` : '';
@@ -2581,38 +2581,59 @@
     masterTarget.innerHTML = '<p style="padding:18px;color:var(--erp-text-muted);">Memeriksa Master Barang…</p>';
     stockTarget.innerHTML = '<p style="padding:18px;color:var(--erp-text-muted);">Memeriksa stok di semua gudang…</p>';
     try {
-      const [masterResponse, stockResponse] = await Promise.all([
+      const [masterResponse, stockResponse, itemStockResponse] = await Promise.all([
         postPayload({action: 'getMasterBarang', token: sesiUser.token}),
-        postPayload({action: 'getDuplicateStockByMaster', token: sesiUser.token})
+        postPayload({action: 'getDuplicateStockByMaster', token: sesiUser.token}),
+        postPayload({action: 'getStokBarang', token: sesiUser.token})
       ]);
-      const [masterResult, stockResult] = await Promise.all([masterResponse.json(), stockResponse.json()]);
-      if (cekSesiBerakhir(masterResult) || cekSesiBerakhir(stockResult)) return;
+      const [masterResult, stockResult, itemStockResult] = await Promise.all([masterResponse.json(), stockResponse.json(), itemStockResponse.json()]);
+      if (cekSesiBerakhir(masterResult) || cekSesiBerakhir(stockResult) || cekSesiBerakhir(itemStockResult)) return;
       if (masterResult.status !== 'success') throw new Error(masterResult.message || 'Master Barang gagal diperiksa.');
       if (stockResult.status !== 'success') throw new Error(stockResult.message || 'Stok gudang gagal diperiksa.');
-      masterBarangData = Array.isArray(masterResult.data) ? masterResult.data : [];
+      if (itemStockResult.status !== 'success') throw new Error(itemStockResult.message || 'Frekuensi satuan stok gagal diperiksa.');
+      masterBarangData = Array.isArray(masterResult.allData) ? masterResult.allData : (Array.isArray(masterResult.data) ? masterResult.data : []);
       masterBarangSimilarityIndex = null;
       const stockGroups = Array.isArray(stockResult.data) ? stockResult.data : [];
-      renderNamaGandaMaster();
+      renderNamaGandaMaster(Array.isArray(itemStockResult.data) ? itemStockResult.data : []);
       renderNamaGandaStok(stockGroups);
       const mergeButton = document.getElementById('duplicateStockMergeBtn');
-      if (mergeButton) mergeButton.hidden = !stockGroups.some(group => group.masterFound !== false && group.unitKompatibel);
+      if (mergeButton) mergeButton.hidden = !stockGroups.some(group => group.masterFound !== false && group.unitKompatibel && group.masterUnitSesuai);
     } catch (error) {
       masterTarget.innerHTML = `<p style="padding:18px;color:var(--erp-danger);">${escapeHtml(error.message || 'Pemeriksaan nama ganda gagal.')}</p>`;
       stockTarget.innerHTML = '<p style="padding:18px;color:var(--erp-text-muted);">Pemeriksaan stok belum selesai.</p>';
     }
   }
 
-  function renderNamaGandaMaster() {
-    const target = document.getElementById('duplicateMasterNamesTable'), matches = getMasterBarangSimilarityIndex(), pairs = [];
-    matches.forEach((entries, index) => entries.forEach(match => { if (index < match.index) pairs.push({a: masterBarangData[index], b: masterBarangData[match.index], exact: match.exact, score: match.score}); }));
-    if (!pairs.length) { target.innerHTML = '<p style="padding:18px;color:var(--erp-text-muted);">Tidak ditemukan nama sama atau hampir sama di Master Barang.</p>'; return; }
-    target.innerHTML = `<table class="erp-table"><thead><tr><th>Jenis temuan</th><th>Nama / kode pertama</th><th>Nama / kode pembanding</th><th>Kategori / satuan</th></tr></thead><tbody>${pairs.map(pair => `<tr><td><span class="badge ${pair.exact?'badge-danger':'badge-warning'}">${pair.exact?'NAMA SAMA':'HAMPIR SAMA'}</span></td><td><b>${escapeHtml(pair.a.namaBarang)}</b><br><small class="mono">${escapeHtml(pair.a.kodeBarang||'-')}</small></td><td><b>${escapeHtml(pair.b.namaBarang)}</b><br><small class="mono">${escapeHtml(pair.b.kodeBarang||'-')}</small></td><td>${escapeHtml(pair.a.kategori||'-')} · ${escapeHtml(pair.a.satuan||'-')}<br><small>pembanding: ${escapeHtml(pair.b.kategori||'-')} · ${escapeHtml(pair.b.satuan||'-')}</small></td></tr>`).join('')}</tbody></table>`;
+  function renderNamaGandaMaster(stockRows) {
+    const target = document.getElementById('duplicateMasterNamesTable'), groups = new Map();
+    const norm = value => normalizeMasterItemName(value);
+    masterBarangData.forEach((item, index) => {
+      const key=norm(item.namaBarang); if(!key) return;
+      if(!groups.has(key)) groups.set(key,[]);
+      groups.get(key).push({item,index});
+    });
+    const stockCountByCode = new Map();
+    stockRows.forEach(row => { const code=String(row.kodeBarang||'').trim(); if(code) stockCountByCode.set(code,(stockCountByCode.get(code)||0)+1); });
+    const exactGroups = [...groups.values()].filter(group=>group.length>1).map(group=>{
+      const unitCounts=new Map();
+      group.filter(({item})=>String(item.statusBarang||'AKTIF').toUpperCase()!=='DIHAPUS').forEach(({item})=>{const unit=String(item.satuan||'pcs').trim();const key=unit.toLowerCase();const entry=unitCounts.get(key)||{satuan:unit,stok:0,master:0};entry.stok+=stockCountByCode.get(String(item.kodeBarang||'').trim())||0;entry.master+=1;unitCounts.set(key,entry);});
+      const choices=[...unitCounts.values()].sort((a,b)=>b.stok-a.stok||b.master-a.master);
+      const stockMax=choices[0]?.stok||0, masterMax=choices[0]?.master||0;
+      const tied=choices.filter(choice=>choice.stok===stockMax&&choice.master===masterMax).length>1;
+      return {group,choices,standard:choices[0],tied};
+    });
+    const matches = getMasterBarangSimilarityIndex(), pairs = [];
+    matches.forEach((entries, index) => entries.forEach(match => { if (index < match.index && !match.exact) pairs.push({a: masterBarangData[index], b: masterBarangData[match.index]}); }));
+    if (!exactGroups.length && !pairs.length) { target.innerHTML = '<p style="padding:18px;color:var(--erp-text-muted);">Tidak ditemukan nama sama atau hampir sama di Master Barang.</p>'; return; }
+    const exactRows=exactGroups.map(({group,choices,standard,tied})=>{const itemRows=group.map(({item})=>`${escapeHtml(item.kodeBarang||'-')} · ${escapeHtml(item.satuan||'pcs')} · ${stockCountByCode.get(String(item.kodeBarang||'').trim())||0} baris stok · ${escapeHtml(item.statusBarang||'AKTIF')}`).join('<br>');const units=choices.map(choice=>`${escapeHtml(choice.satuan)}: ${choice.stok} baris stok, ${choice.master} master`).join('<br>')||'Tidak ada record aktif';const recommendation=!standard?'Tidak ada satuan aktif untuk dijadikan standar':tied?`Satuan seri; sementara memakai <b>${escapeHtml(standard.satuan)}</b> berdasarkan urutan Master Barang`:`Usulan standar: <b>${escapeHtml(standard.satuan)}</b>${standard.stok?' · paling banyak dipakai di stok':' · dipilih dari jumlah master'}`;return `<tr><td><span class="badge badge-danger">NAMA SAMA</span></td><td><b>${escapeHtml(group[0].item.namaBarang)}</b><br><small>${itemRows}</small></td><td>${units}</td><td>${recommendation}${tied?'<br><small>Konfirmasi satuan sebelum migrasi.</small>':''}</td></tr>`;}).join('');
+    const similarRows=pairs.map(pair=>`<tr><td><span class="badge badge-warning">HAMPIR SAMA</span></td><td><b>${escapeHtml(pair.a.namaBarang)}</b><br><small class="mono">${escapeHtml(pair.a.kodeBarang||'-')} · ${escapeHtml(pair.a.satuan||'pcs')}</small></td><td><b>${escapeHtml(pair.b.namaBarang)}</b><br><small class="mono">${escapeHtml(pair.b.kodeBarang||'-')} · ${escapeHtml(pair.b.satuan||'pcs')}</small></td><td>Periksa apakah barangnya memang sama.</td></tr>`).join('');
+    target.innerHTML = `<table class="erp-table"><thead><tr><th>Temuan</th><th>Barang / kode master</th><th>Frekuensi satuan</th><th>Usulan satuan standar</th></tr></thead><tbody>${exactRows}${similarRows}</tbody></table><p class="form-hint" style="padding:10px 0 0;">Stok dengan satuan berbeda tidak dijumlahkan otomatis karena konversi (contoh: zak ke kg) belum diketahui.</p>`;
   }
 
   function renderNamaGandaStok(groups) {
     const target = document.getElementById('duplicateStockNamesTable');
     if (!groups.length) { target.innerHTML = '<p style="padding:18px;color:var(--erp-text-muted);">Tidak ditemukan nama barang ganda pada stok di semua gudang.</p>'; return; }
-    target.innerHTML = `<table class="erp-table"><thead><tr><th>Nama barang di stok</th><th>Master Barang / saran</th><th>Unit / gudang</th><th>Kode stok dan saldo</th><th>Status</th></tr></thead><tbody>${groups.map(group => { const canMerge=group.masterFound!==false&&group.unitKompatibel; const codes=group.rows.map(row=>`${escapeHtml(row.kodeBarang||'-')} · ${formatNumber(row.saldo)} ${escapeHtml(row.satuan||group.satuanStok||'')}`).join('<br>'); const names=[...new Set(group.rows.map(row=>String(row.namaBarang||'').trim()).filter(Boolean))].join(', '); const masterCell=group.masterFound===false?`Tidak ditemukan di Master Barang${group.suggestedMasterNames&&group.suggestedMasterNames.length?`<br><small>Saran: ${group.suggestedMasterNames.map(escapeHtml).join(', ')}</small>`:''}`:`${escapeHtml(group.namaBarang)}<br><small class="mono">${escapeHtml(group.kodeMaster||'-')}</small>`; const status=canMerge?'<span class="badge badge-warning">Bisa digabung</span>':group.masterFound===false?'<span class="badge badge-danger">Perlu cocokkan master</span>':'<span class="badge badge-danger">Satuan berbeda · perlu ditinjau</span>'; return `<tr><td><b>${escapeHtml(names||group.namaBarang)}</b></td><td>${masterCell}</td><td>${escapeHtml(group.lokasi)}</td><td>${codes}</td><td>${status}</td></tr>`; }).join('')}</tbody></table>`;
+    target.innerHTML = `<table class="erp-table"><thead><tr><th>Nama barang di stok</th><th>Master Barang / standar</th><th>Unit / gudang</th><th>Kode stok dan saldo</th><th>Status</th></tr></thead><tbody>${groups.map(group => { const canMerge=group.masterFound!==false&&group.unitKompatibel&&group.masterUnitSesuai; const codes=group.rows.map(row=>`${escapeHtml(row.kodeBarang||'-')} · ${formatNumber(row.saldo)} ${escapeHtml(row.satuan||group.satuanStok||'')}`).join('<br>'); const names=[...new Set(group.rows.map(row=>String(row.namaBarang||'').trim()).filter(Boolean))].join(', '); const masterCell=group.masterFound===false?`Tidak ditemukan di Master Barang${group.suggestedMasterNames&&group.suggestedMasterNames.length?`<br><small>Saran: ${group.suggestedMasterNames.map(escapeHtml).join(', ')}</small>`:''}`:`${escapeHtml(group.namaBarang)}<br><small class="mono">${escapeHtml(group.kodeMaster||'-')} · satuan standar ${escapeHtml(group.satuanMaster||'-')}</small>`; const status=canMerge?'<span class="badge badge-warning">Bisa digabung</span>':group.masterFound===false?'<span class="badge badge-danger">Perlu cocokkan master</span>':!group.unitKompatibel?'<span class="badge badge-danger">Satuan stok bercampur · perlu konversi</span>':!group.masterUnitSesuai?'<span class="badge badge-danger">Satuan stok berbeda dari standar</span>':'<span class="badge badge-danger">Perlu ditinjau</span>'; return `<tr><td><b>${escapeHtml(names||group.namaBarang)}</b></td><td>${masterCell}</td><td>${escapeHtml(group.lokasi)}</td><td>${codes}</td><td>${status}</td></tr>`; }).join('')}</tbody></table>`;
   }
 
   function normalizeMasterItemName(value) { return String(value || '').trim().replace(/\s+/g, ' ').toLowerCase(); }
