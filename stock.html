@@ -648,13 +648,14 @@
             </div>
             <div class="erp-filter-bar" style="margin-bottom:12px;">
               <div class="erp-filter-group"><label for="stocktakeSearch">Cari sesi / unit / gudang</label><input id="stocktakeSearch" type="search" placeholder="Ketik nomor sesi atau lokasi" oninput="renderStocktakeSessions()"></div>
-              <div class="erp-filter-group"><label for="stocktakeStatusFilter">Status sesi</label><select id="stocktakeStatusFilter" onchange="renderStocktakeSessions()"><option value="">Semua status</option><option value="DRAFT">Draft hitung</option><option value="DIAJUKAN">Menunggu persetujuan</option><option value="DISETUJUI">Selesai</option></select></div>
+              <div class="erp-filter-group"><label for="stocktakeStatusFilter">Status sesi</label><select id="stocktakeStatusFilter" onchange="renderStocktakeSessions()"><option value="">Semua status</option><option value="DRAFT">Draft hitung</option><option value="DIAJUKAN">Menunggu persetujuan</option><option value="DISETUJUI">Selesai</option><option value="DIBATALKAN">Dibatalkan</option></select></div>
               <div style="align-self:flex-end;padding:9px 2px;color:var(--erp-text-muted);font-size:11px;"><span id="stocktakeResultCount">0 sesi</span></div>
             </div>
             <div id="stocktakeSessions" class="erp-table-responsive" aria-live="polite"><p style="padding:14px;color:var(--erp-text-muted);">Memuat sesi opname…</p></div>
             <div id="stocktakeDetail" style="margin-top:14px;"></div>
-            <div class="erp-card" style="margin-top:14px;"><div class="erp-card-header"><div class="erp-card-title"><i class="fa-solid fa-cloud-arrow-down"></i> Riwayat Backup Spreadsheet</div></div><div class="erp-card-body"><div id="stockBackupResults" class="erp-table-responsive" aria-live="polite"><p style="padding:12px;color:var(--erp-text-muted);">Memuat riwayat backup…</p></div><p style="margin:10px 0 0;padding:10px 12px;border:1px solid var(--erp-border-light);border-radius:8px;background:#f8faf9;font-size:12px;color:var(--erp-text-muted);"><b>Backup harian:</b> fungsi <code>setupStockSafetyTriggers()</code> perlu dijalankan satu kali oleh pemilik Apps Script untuk memberi izin Drive dan memasang jadwal backup pukul 02.00 WIB serta monitoring pukul 03.00 WIB.</p></div></div>
-            <div class="erp-card" style="margin-top:16px;"><div class="erp-card-header"><div class="erp-card-title"><i class="fa-solid fa-heart-pulse"></i> Monitoring Integritas Stok</div><button type="button" class="btn btn-outline" onclick="jalankanMonitoringStok()"><i class="fa-solid fa-play"></i> Periksa Sekarang</button></div><div class="erp-card-body"><p style="font-size:12px;color:var(--erp-text-muted);">Pemeriksaan membaca saldo, jurnal, ID transaksi, lokasi ganda, saldo negatif, dan data tidak valid. Riwayat monitoring disimpan untuk ditinjau.</p><div id="stockMonitoringResults" class="erp-table-responsive"><p style="padding:12px;color:var(--erp-text-muted);">Memuat hasil monitoring…</p></div></div></div>
+            <div class="erp-card" style="margin-top:14px;"><div class="erp-card-header"><div><div class="erp-card-title"><i class="fa-solid fa-file-circle-check"></i> Riwayat Laporan Stok Opname</div><small class="form-hint">Laporan yang sudah disimpan dapat dibuka kembali dan dicetak ulang.</small></div><button type="button" class="btn btn-outline" onclick="muatRiwayatLaporanOpname()"><i class="fa-solid fa-arrows-rotate"></i> Muat Ulang</button></div><div class="erp-card-body"><div id="stocktakeReportHistory" class="erp-table-responsive" aria-live="polite"><p style="padding:12px;color:var(--erp-text-muted);">Memuat riwayat laporan…</p></div></div></div>
+            <div class="erp-card" style="margin-top:14px;"><div class="erp-card-header"><div><div class="erp-card-title"><i class="fa-solid fa-cloud-arrow-down"></i> Riwayat Backup Spreadsheet</div><small class="form-hint">Setiap backup adalah salinan penuh spreadsheet ke Google Drive.</small></div><button type="button" class="btn btn-outline" onclick="muatRiwayatBackupStok()"><i class="fa-solid fa-arrows-rotate"></i> Muat Ulang</button></div><div class="erp-card-body"><div id="stockBackupResults" class="erp-table-responsive" aria-live="polite"><p style="padding:12px;color:var(--erp-text-muted);">Memuat riwayat backup…</p></div><p style="margin:10px 0 0;padding:10px 12px;border:1px solid var(--erp-border-light);border-radius:8px;background:#f8faf9;font-size:12px;color:var(--erp-text-muted);"><b>Jadwal:</b> trigger memeriksa kalender setiap hari pukul 02.00 WIB, tetapi salinan hanya dibuat pada hari terakhir bulan dan maksimal satu salinan berhasil per bulan. Rincian menampilkan ukuran file serta jumlah baris dan kolom tiap sheet. Pemilik Apps Script perlu menjalankan <code>setupStockSafetyTriggers()</code> satu kali untuk memasang trigger dan memberi izin Drive. Monitoring integritas berjalan harian pukul 03.00 WIB.</p></div></div>
+            <div class="erp-card" style="margin-top:16px;"><div class="erp-card-header"><div><div class="erp-card-title"><i class="fa-solid fa-heart-pulse"></i> Monitoring Integritas Stok</div><small class="form-hint">Pemeriksaan baca-saja untuk menemukan data yang perlu ditinjau.</small></div><button type="button" class="btn btn-outline" onclick="jalankanMonitoringStok()"><i class="fa-solid fa-play"></i> Periksa Sekarang</button></div><div class="erp-card-body"><div style="padding:12px 14px;margin-bottom:12px;border:1px solid var(--erp-border-light);border-left:4px solid var(--erp-primary);border-radius:7px;background:#f6f9f7;color:var(--erp-text-muted);font-size:12px;line-height:1.65;"><b style="color:var(--erp-text-main);">Apa arti hasilnya?</b> Sistem membandingkan saldo stok dengan jurnal transaksi dan mencari data yang tidak konsisten. <b>Sesuai</b> berarti semua pemeriksaan bernilai nol. <b>Perlu diperiksa</b> berarti ada minimal satu masalah; angka pada kolom menunjukkan jumlah lokasi atau baris yang terdampak, bukan jumlah stok. Pemeriksaan ini tidak mengubah data. Mulai dari <b>Rekonsiliasi</b> untuk selisih saldo/baris ganda, lalu buka <b>Jejak Audit</b> untuk menelusuri transaksi. Koreksi hanya dilakukan setelah sumber masalah dipastikan.<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button type="button" class="btn btn-outline btn-sm" onclick="switchTab('reconciliation')"><i class="fa-solid fa-scale-balanced"></i> Buka Rekonsiliasi</button><button type="button" class="btn btn-outline btn-sm" onclick="switchTab('audit')"><i class="fa-solid fa-clipboard-check"></i> Buka Jejak Audit</button></div></div><div id="stockMonitoringResults" aria-live="polite"><p style="padding:12px;color:var(--erp-text-muted);">Memuat hasil monitoring…</p></div></div></div>
           </div>
         </div>
       </div>
@@ -1175,7 +1176,7 @@
 
   let sesiUser = {}; let masterUnits = []; let allUnits = []; let masterGudang = []; let rawJurnalData = []; let displayedJournalRows = []; let rawStokList = []; let stockDateEntryUnlocked = false;
   let rawStockSnapshot = []; let appliedStockSnapshotFilters = null; let stockItemHistoryLoading = false; let loadedStockItemHistory = null; let loadedStockItemHistoryFilters = null; let transferRows = []; let ticketReceiptOptions = []; let ticketReceiptOptionsLoaded = false; let ticketReceiptOptionsLoadedAt = 0; let ticketReceiptOptionsLoading = null; let technicianTransferOptions = []; let stockTransactionIds = Object.create(null); let allowedGudang = [];
-  let jurnalLoaded = false; let stockAuditLoaded = false; let correctionHistoryLoaded = false; let stockReconciliationLoaded = false; let stocktakeSessions = []; let stockSnapshotPage = 1; const stockSnapshotPageSize = 50;
+  let jurnalLoaded = false; let stockAuditLoaded = false; let correctionHistoryLoaded = false; let stockReconciliationLoaded = false; let stocktakeSessions = []; let stocktakeReportHistory = []; let stockSnapshotPage = 1; const stockSnapshotPageSize = 50;
   let deletableTransactionRows = []; let deleteCandidatesLoaded = false; let deletedHistoryLoaded = false; let pendingDeletionTransaction = null;
   let openingStockRowCounter = 0;
   let pemakaianPakanRowCounter = 0; let pemakaianBulkItemCounter = 0;
@@ -1614,7 +1615,7 @@
     if (tab === 'masterBarang') muatTabelMasterBarang();
     if (tab === 'duplicateNames') muatDaftarNamaGanda();
     if (tab === 'reconciliation') muatRekonsiliasiStok(true);
-    if (tab === 'stocktake') { populateStocktakeUnits(); muatDaftarOpname(true); muatMonitoringStok(); muatRiwayatBackupStok(); }
+    if (tab === 'stocktake') { populateStocktakeUnits(); muatDaftarOpname(true); muatRiwayatLaporanOpname(); muatMonitoringStok(); muatRiwayatBackupStok(); }
     if (tab === 'deleteTransactions') { deleteCandidatesLoaded = false; deletedHistoryLoaded = false; }
   }
 
@@ -3732,10 +3733,10 @@
       container.innerHTML = `<p style="padding:18px;text-align:center;color:var(--erp-text-muted);">${stocktakeSessions.length ? 'Tidak ada sesi yang cocok dengan filter.' : 'Belum ada sesi opname. Pilih unit dan gudang untuk memulai.'}</p>`;
       return;
     }
-    const statusLabels = {DRAFT: 'Draft hitung', DIAJUKAN: 'Menunggu persetujuan', DISETUJUI: 'Selesai'};
+    const statusLabels = {DRAFT: 'Draft hitung', DIAJUKAN: 'Menunggu persetujuan', DISETUJUI: 'Selesai', DIBATALKAN: 'Dibatalkan'};
     container.innerHTML = `<table class="erp-table"><thead><tr><th>Sesi</th><th>Unit / Gudang</th><th>Dibuat</th><th>Status</th><th>Progres hitung</th><th>Selisih</th><th>Aksi</th></tr></thead><tbody>${filtered.map(session => {
       const state = String(session.status || 'DRAFT').toUpperCase();
-      const badge = state === 'DISETUJUI' ? 'badge-success' : state === 'DIAJUKAN' ? 'badge-info' : 'badge-warning';
+      const badge = state === 'DISETUJUI' ? 'badge-success' : state === 'DIAJUKAN' ? 'badge-info' : state === 'DIBATALKAN' ? 'badge-danger' : 'badge-warning';
       const total = Number(session.jumlahBarang || 0), remaining = Number(session.jumlahBelumDihitung || 0);
       return `<tr><td class="mono">${escapeHtml(session.idOpname)}</td><td><b>${escapeHtml(session.kodeUnit)}</b><br><small>${escapeHtml(session.kodeGudang)}</small></td><td>${escapeHtml(session.dibuatPada || '-')}</td><td><span class="badge ${badge}">${escapeHtml(statusLabels[state] || state)}</span></td><td>${formatNumber(Math.max(0, total - remaining))} / ${formatNumber(total)}<br><small>${formatNumber(remaining)} belum dihitung</small></td><td><b>${formatNumber(session.jumlahSelisih || 0)}</b> barang</td><td><button type="button" class="btn btn-outline btn-sm" onclick="bukaSesiOpname(${inlineArg(session.idOpname)})"><i class="fa-solid fa-arrow-right"></i> Buka sesi</button></td></tr>`;
     }).join('')}</tbody></table>`;
@@ -3751,14 +3752,14 @@
     const variances = session.items.filter(item => item.selisih != null && Math.abs(Number(item.selisih)) > 0.000001);
     const surplus = variances.filter(item => Number(item.selisih) > 0).length;
     const shortage = variances.filter(item => Number(item.selisih) < 0).length;
-    const statusLabels = {DRAFT: 'Draft hitung', DIAJUKAN: 'Menunggu persetujuan', DISETUJUI: 'Selesai'};
+    const statusLabels = {DRAFT: 'Draft hitung', DIAJUKAN: 'Menunggu persetujuan', DISETUJUI: 'Selesai', DIBATALKAN: 'Dibatalkan'};
     container.innerHTML = `<div class="erp-card"><div class="erp-card-header"><div><div class="erp-card-title">Sesi ${escapeHtml(session.idOpname)}</div><small class="form-hint">${escapeHtml(session.kodeUnit)} / ${escapeHtml(session.kodeGudang)} · Dibuat ${escapeHtml(session.dibuatPada || '-')}</small></div><span class="badge ${session.status === 'DISETUJUI' ? 'badge-success' : session.status === 'DIAJUKAN' ? 'badge-info' : 'badge-warning'}">${escapeHtml(statusLabels[session.status] || session.status)}</span></div><div class="erp-card-body">
       <div class="stocktake-kpis"><div class="stocktake-kpi"><span>Total barang</span><b>${formatNumber(session.items.length)}</b></div><div class="stocktake-kpi"><span>Sudah dihitung</span><b id="stocktakeCountedMetric">${formatNumber(counted)}</b></div><div class="stocktake-kpi"><span>Surplus</span><b id="stocktakeSurplusMetric">${formatNumber(surplus)}</b></div><div class="stocktake-kpi"><span>Kurang</span><b id="stocktakeShortageMetric">${formatNumber(shortage)}</b></div></div>
       <p style="margin:0 0 10px;color:var(--erp-text-muted);font-size:12px;">${editable ? 'Hitung fisik per barang. Selisih diperbarui langsung saat angka dimasukkan. Simpan setelah seluruh barang selesai dihitung.' : 'Hasil hitung telah dikunci untuk review. Saldo sistem pembanding berasal dari saat sesi dibuat.'}</p>
       <div class="erp-table-responsive stocktake-table-wrap"><table class="erp-table"><thead><tr><th>No.</th><th>Barang</th><th>Saldo sistem</th><th>Saldo fisik</th><th>Selisih fisik − sistem</th><th>Hasil</th></tr></thead><tbody>${session.items.map((item, index) => `<tr><td>${index + 1}</td><td><b>${escapeHtml(item.namaBarang)}</b><br><small class="mono">${escapeHtml(item.kodeBarang)}</small></td><td class="mono">${formatNumber(item.saldoSistem)} ${escapeHtml(item.satuan)}</td><td>${editable ? `<input class="stocktake-physical" data-index="${index}" type="number" min="0" max="1000000000" step="any" inputmode="decimal" value="${item.saldoFisik == null ? '' : Number(item.saldoFisik)}" aria-label="Saldo fisik ${escapeHtml(item.namaBarang)}">` : `<span class="mono">${item.saldoFisik == null ? 'Belum dihitung' : `${formatNumber(item.saldoFisik)} ${escapeHtml(item.satuan)}`}</span>`}</td><td class="mono stocktake-variance" data-variance-index="${index}">${item.selisih == null ? '—' : `${Number(item.selisih) > 0 ? '+' : ''}${formatNumber(item.selisih)} ${escapeHtml(item.satuan)}`}</td><td data-result-index="${index}">${item.selisih == null ? '<span class="badge badge-warning">Belum dihitung</span>' : Math.abs(Number(item.selisih)) <= 0.000001 ? '<span class="badge badge-success">Sesuai</span>' : Number(item.selisih) > 0 ? '<span class="badge badge-info">Surplus</span>' : '<span class="badge badge-danger">Kurang</span>'}</td></tr>`).join('')}</tbody></table></div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px;">${editable ? `<button type="button" class="btn btn-primary" onclick="simpanHasilOpname(${inlineArg(session.idOpname)})"><i class="fa-solid fa-floppy-disk"></i> Simpan & Ajukan Review</button>` : ''}${approvable ? `<button type="button" class="btn btn-success" onclick="setujuiHasilOpname(${inlineArg(session.idOpname)})"><i class="fa-solid fa-check"></i> Setujui & Terapkan Koreksi</button>` : ''}</div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px;">${editable ? `<button type="button" class="btn btn-primary" onclick="simpanHasilOpname(${inlineArg(session.idOpname)})"><i class="fa-solid fa-floppy-disk"></i> Simpan & Ajukan Review</button>` : ''}${approvable ? `<button type="button" class="btn btn-success" onclick="setujuiHasilOpname(${inlineArg(session.idOpname)})"><i class="fa-solid fa-check"></i> Setujui & Terapkan Koreksi</button>` : ''}${['DRAFT', 'DIAJUKAN'].includes(session.status) ? `<button type="button" class="btn btn-outline" style="color:var(--erp-danger);border-color:#f3c3c3;" onclick="hapusSesiOpname(${inlineArg(session.idOpname)})"><i class="fa-solid fa-trash-can"></i> Hapus sesi</button>` : ''}</div>
       <section class="stocktake-report-form" aria-labelledby="stocktakeReportTitle"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px;"><div><h3 id="stocktakeReportTitle" style="font-size:14px;color:var(--erp-primary);"><i class="fa-solid fa-file-lines"></i> Form Laporan Hasil Stok Opname</h3><p style="margin-top:4px;color:var(--erp-text-muted);font-size:11px;">Lengkapi penanggung jawab dan catatan, lalu cetak atau simpan sebagai PDF.</p></div><span class="badge ${session.status === 'DISETUJUI' ? 'badge-success' : 'badge-info'}">${session.status === 'DISETUJUI' ? 'Final' : 'Untuk review'}</span></div>
-        <div class="stocktake-report-grid"><div class="form-group"><label for="stocktakeReportNumber">Nomor laporan</label><input id="stocktakeReportNumber" type="text" maxlength="80" value="BA-${escapeHtml(session.idOpname)}" required></div><div class="form-group"><label for="stocktakeReportDate">Tanggal opname</label><input id="stocktakeReportDate" type="date" value="${/^\d{4}-\d{2}-\d{2}/.test(String(session.dibuatPada || '')) ? String(session.dibuatPada).slice(0, 10) : todayJakarta()}" required></div><div class="form-group"><label for="stocktakeReportMethod">Metode penghitungan</label><select id="stocktakeReportMethod" required><option>Penghitungan fisik penuh</option><option>Penghitungan ulang bersama petugas</option><option>Penghitungan berkala terjadwal</option></select></div><div class="form-group"><label for="stocktakeReportLead">Penanggung jawab opname</label><input id="stocktakeReportLead" type="text" maxlength="120" value="${escapeHtml(sesiUser.nama || sesiUser.username || '')}" placeholder="Nama penanggung jawab" required></div><div class="form-group"><label for="stocktakeReportWitness">Petugas hitung / saksi</label><input id="stocktakeReportWitness" type="text" maxlength="120" placeholder="Nama petugas hitung" required></div><div class="form-group"><label for="stocktakeReportReviewer">Pemeriksa / penyetuju</label><input id="stocktakeReportReviewer" type="text" maxlength="120" placeholder="Nama pemeriksa" required></div><div class="form-group"><label for="stocktakeReportNote">Catatan dan tindak lanjut</label><textarea id="stocktakeReportNote" maxlength="1000" placeholder="Jelaskan temuan penting, penyebab selisih, dan tindak lanjut."></textarea></div></div>
+        <div class="stocktake-report-grid"><div class="form-group"><label for="stocktakeReportNumber">Nomor laporan</label><input id="stocktakeReportNumber" type="text" maxlength="80" value="BA-${escapeHtml(session.idOpname)}" required></div><div class="form-group"><label for="stocktakeReportDate">Tanggal opname</label><input id="stocktakeReportDate" type="date" value="${/^\d{4}-\d{2}-\d{2}/.test(String(session.dibuatPada || '')) ? String(session.dibuatPada).slice(0, 10) : todayJakarta()}" required></div><div class="form-group"><label for="stocktakeReportMethod">Metode penghitungan</label><select id="stocktakeReportMethod" required><option>Penghitungan fisik penuh</option><option>Penghitungan ulang bersama petugas</option><option>Penghitungan berkala terjadwal</option></select></div><div class="form-group"><label for="stocktakeReportLead">PIC Gudang</label><input id="stocktakeReportLead" type="text" maxlength="120" value="${escapeHtml(sesiUser.nama || sesiUser.username || '')}" placeholder="Nama PIC Gudang" required></div><div class="form-group"><label for="stocktakeReportWitness">Farm Head</label><input id="stocktakeReportWitness" type="text" maxlength="120" placeholder="Nama Farm Head" required></div><div class="form-group"><label for="stocktakeReportReviewer">PIC Stock Opname</label><input id="stocktakeReportReviewer" type="text" maxlength="120" placeholder="Nama PIC Stock Opname" required></div><div class="form-group"><label for="stocktakeReportNote">Catatan dan tindak lanjut</label><textarea id="stocktakeReportNote" maxlength="1000" placeholder="Jelaskan temuan penting, penyebab selisih, dan tindak lanjut."></textarea></div></div>
         <div style="display:flex;justify-content:flex-end;margin-top:12px;"><button type="button" class="btn btn-primary" onclick="buatLaporanOpname(${inlineArg(session.idOpname)})"><i class="fa-solid fa-print"></i> Pratinjau Laporan</button></div>
       </section></div></div>`;
     container.querySelectorAll('.stocktake-physical').forEach(input => {
@@ -3810,20 +3811,38 @@
     document.getElementById('stocktakeShortageMetric').textContent = formatNumber(shortage);
   }
 
-  function buatLaporanOpname(id) {
+  async function buatLaporanOpname(id) {
     const session = stocktakeSessions.find(item => String(item.idOpname) === String(id));
     if (!session) return showToast('Sesi opname tidak ditemukan. Muat ulang daftar sesi.', 'error');
     const missing = Number(session.jumlahBelumDihitung || 0);
-    if (missing > 0 || session.status === 'DRAFT') return showToast('Lengkapi dan simpan seluruh hasil hitung sebelum membuat laporan hasil opname.', 'error');
-    const reportNumber = document.getElementById('stocktakeReportNumber').value.trim();
-    const reportDate = document.getElementById('stocktakeReportDate').value;
-    const method = document.getElementById('stocktakeReportMethod').value;
-    const lead = document.getElementById('stocktakeReportLead').value.trim();
-    const witness = document.getElementById('stocktakeReportWitness').value.trim();
-    const reviewer = document.getElementById('stocktakeReportReviewer').value.trim();
-    const note = document.getElementById('stocktakeReportNote').value.trim();
-    if (!reportNumber || !reportDate || !method || !lead || !witness || !reviewer) return showToast('Lengkapi nomor, tanggal, metode, penanggung jawab, petugas hitung, dan pemeriksa laporan.', 'error');
-    const items = session.items || [];
+    if (missing > 0 || !['DIAJUKAN', 'DISETUJUI'].includes(session.status)) return showToast('Simpan seluruh hasil hitung terlebih dahulu. Laporan tidak dapat dibuat untuk sesi draft atau dibatalkan.', 'error');
+    const payload = {
+      action: 'saveStocktakeReport', token: sesiUser.token, idOpname: id,
+      nomorLaporan: document.getElementById('stocktakeReportNumber').value.trim(),
+      tanggalOpname: document.getElementById('stocktakeReportDate').value,
+      metode: document.getElementById('stocktakeReportMethod').value,
+      picGudang: document.getElementById('stocktakeReportLead').value.trim(),
+      farmHead: document.getElementById('stocktakeReportWitness').value.trim(),
+      picStockOpname: document.getElementById('stocktakeReportReviewer').value.trim(),
+      catatan: document.getElementById('stocktakeReportNote').value.trim()
+    };
+    if (!payload.nomorLaporan || !payload.tanggalOpname || !payload.metode || !payload.picGudang || !payload.farmHead || !payload.picStockOpname) return showToast('Lengkapi nomor, tanggal, metode, PIC Gudang, Farm Head, dan PIC Stock Opname.', 'error');
+    const button = document.querySelector('#stocktakeDetail .stocktake-report-form button');
+    if (button) button.disabled = true;
+    try {
+      const response = await postPayload(payload);
+      const result = await response.json();
+      if (cekSesiBerakhir(result)) return;
+      if (result.status !== 'success') throw new Error(result.message || 'Laporan stok opname gagal disimpan.');
+      await muatRiwayatLaporanOpname();
+      renderLaporanOpname(result.data);
+      showToast(result.message || 'Laporan tersimpan dan siap dicetak.');
+    } catch (error) { showToast(error.message || 'Laporan stok opname gagal disimpan.', 'error'); }
+    finally { if (button) button.disabled = false; }
+  }
+
+  function renderLaporanOpname(report) {
+    const items = Array.isArray(report.items) ? report.items : [];
     const surplus = items.filter(item => Number(item.selisih || 0) > 0);
     const shortage = items.filter(item => Number(item.selisih || 0) < 0);
     const matched = items.filter(item => Math.abs(Number(item.selisih || 0)) <= 0.000001);
@@ -3834,8 +3853,46 @@
     }).join('');
     const summary = [['Total barang', items.length], ['Sesuai', matched.length], ['Surplus', surplus.length], ['Kurang', shortage.length]].map(([label, value]) => `<div style="padding:9px 11px;border:1px solid #d7e1da;border-radius:6px;"><small style="display:block;color:#5e6e64;">${label}</small><b style="font-size:16px;">${formatNumber(value)}</b></div>`).join('');
     document.getElementById('printVoucherTitle').textContent = 'Berita Acara Hasil Stok Opname';
-    document.getElementById('printVoucherContent').innerHTML = `<header style="text-align:center;border-bottom:2px solid #1b3a26;padding-bottom:12px;"><div style="font-size:11px;font-weight:700;letter-spacing:1.2px;">CV. SELABINTANA</div><h1>Berita Acara Hasil Stok Opname</h1><div style="font-size:12px;margin-top:5px;">Nomor: ${escapeHtml(reportNumber)}</div></header><section class="voucher-meta"><div><b>Tanggal opname:</b> ${escapeHtml(reportDate)}</div><div><b>Nomor sesi:</b> ${escapeHtml(session.idOpname)}</div><div><b>Unit / farm:</b> ${escapeHtml(session.kodeUnit)}</div><div><b>Gudang:</b> ${escapeHtml(session.kodeGudang)}</div><div><b>Metode:</b> ${escapeHtml(method)}</div><div><b>Status:</b> ${escapeHtml(session.status === 'DISETUJUI' ? 'Disetujui / final' : 'Menunggu persetujuan')}</div><div><b>Sesi dibuat:</b> ${escapeHtml(session.dibuatPada || '-')}</div></section><section style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0;">${summary}</section>${note ? `<p style="margin:12px 0;"><b>Catatan dan tindak lanjut:</b><br>${escapeHtml(note).replace(/\n/g, '<br>')}</p>` : ''}<h2>Rincian Hasil Penghitungan</h2><table><thead><tr><th>No.</th><th>Kode</th><th>Nama barang</th><th>Saldo sistem</th><th>Saldo fisik</th><th>Selisih</th><th>Hasil</th></tr></thead><tbody>${rows}</tbody></table><div class="voucher-signatures"><div class="voucher-signature"><b>${escapeHtml(lead)}</b><br>Penanggung jawab opname</div><div class="voucher-signature"><b>${escapeHtml(witness)}</b><br>Petugas hitung / saksi</div><div class="voucher-signature"><b>${escapeHtml(reviewer)}</b><br>Pemeriksa / penyetuju</div></div><footer style="margin-top:18px;color:#5e6e64;font-size:10px;text-align:right;">Dicetak dari Sistem Operasional Farm · ${escapeHtml(new Date().toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}))}</footer>`;
+    document.getElementById('printVoucherContent').innerHTML = `<header style="text-align:center;border-bottom:2px solid #1b3a26;padding-bottom:12px;"><div style="font-size:11px;font-weight:700;letter-spacing:1.2px;">CV. SELABINTANA</div><h1>Berita Acara Hasil Stok Opname</h1><div style="font-size:12px;margin-top:5px;">Nomor: ${escapeHtml(report.nomorLaporan)}</div></header><section class="voucher-meta"><div><b>Tanggal opname:</b> ${escapeHtml(report.tanggalOpname)}</div><div><b>Nomor sesi:</b> ${escapeHtml(report.idOpname)}</div><div><b>Unit / farm:</b> ${escapeHtml(report.kodeUnit)}</div><div><b>Gudang:</b> ${escapeHtml(report.kodeGudang)}</div><div><b>Metode:</b> ${escapeHtml(report.metode)}</div><div><b>Status:</b> ${escapeHtml(report.statusSesi === 'DISETUJUI' ? 'Disetujui / final' : 'Menunggu persetujuan')}</div><div><b>Laporan disimpan:</b> ${escapeHtml(report.dibuatPada || '-')}</div></section><section style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0;">${summary}</section>${report.catatan ? `<p style="margin:12px 0;"><b>Catatan dan tindak lanjut:</b><br>${escapeHtml(report.catatan).replace(/\n/g, '<br>')}</p>` : ''}<h2>Rincian Hasil Penghitungan</h2><table><thead><tr><th>No.</th><th>Kode</th><th>Nama barang</th><th>Saldo sistem</th><th>Saldo fisik</th><th>Selisih</th><th>Hasil</th></tr></thead><tbody>${rows}</tbody></table><div class="voucher-signatures"><div class="voucher-signature"><b>${escapeHtml(report.picGudang)}</b><br>PIC Gudang</div><div class="voucher-signature"><b>${escapeHtml(report.farmHead)}</b><br>Farm Head</div><div class="voucher-signature"><b>${escapeHtml(report.picStockOpname)}</b><br>PIC Stock Opname</div></div><footer style="margin-top:18px;color:#5e6e64;font-size:10px;text-align:right;">Dicetak dari Sistem Operasional Farm · ${escapeHtml(new Date().toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}))}</footer>`;
     document.getElementById('modalPrintVoucher').style.display = 'flex';
+  }
+
+  async function muatRiwayatLaporanOpname() {
+    const container = document.getElementById('stocktakeReportHistory');
+    if (!container || !sesiUser.token) return false;
+    container.innerHTML = '<p style="padding:12px;color:var(--erp-text-muted);">Memuat riwayat laporan…</p>';
+    try {
+      const response = await postPayload({action: 'getStocktakeReportHistory', token: sesiUser.token});
+      const result = await response.json();
+      if (cekSesiBerakhir(result)) return false;
+      if (result.status !== 'success') throw new Error(result.message || 'Gagal memuat riwayat laporan opname.');
+      stocktakeReportHistory = result.data || [];
+      if (!stocktakeReportHistory.length) { container.innerHTML = '<p style="padding:14px;text-align:center;color:var(--erp-text-muted);">Belum ada laporan yang disimpan.</p>'; return true; }
+      container.innerHTML = `<table class="erp-table"><thead><tr><th>Nomor laporan</th><th>Tanggal opname</th><th>Unit / gudang</th><th>Barang</th><th>Status sesi</th><th>Disimpan</th><th>Aksi</th></tr></thead><tbody>${stocktakeReportHistory.map((report, index) => `<tr><td><b>${escapeHtml(report.nomorLaporan)}</b><br><small class="mono">${escapeHtml(report.idOpname)}</small></td><td>${escapeHtml(report.tanggalOpname)}</td><td>${escapeHtml(report.kodeUnit)}<br><small>${escapeHtml(report.kodeGudang)}</small></td><td>${formatNumber((report.items || []).length)} item</td><td><span class="badge ${report.statusSesi === 'DISETUJUI' ? 'badge-success' : 'badge-info'}">${report.statusSesi === 'DISETUJUI' ? 'Final' : 'Menunggu persetujuan'}</span></td><td>${escapeHtml(report.dibuatPada || '-')}<br><small>${escapeHtml(report.dibuatOleh || '-')}</small></td><td><button type="button" class="btn btn-outline btn-sm" onclick="cetakLaporanOpname(${inlineArg(report.idLaporan)})"><i class="fa-solid fa-print"></i> Cetak ulang</button></td></tr>`).join('')}</tbody></table>`;
+      return true;
+    } catch (error) { container.innerHTML = `<p style="padding:12px;color:var(--erp-danger);">${escapeHtml(error.message || 'Gagal memuat riwayat laporan opname.')}</p>`; return false; }
+  }
+
+  function cetakLaporanOpname(idLaporan) {
+    const report = stocktakeReportHistory.find(item => String(item.idLaporan) === String(idLaporan));
+    if (!report) return showToast('Laporan tidak ditemukan. Muat ulang riwayat laporan.', 'error');
+    renderLaporanOpname(report);
+  }
+
+  async function hapusSesiOpname(id) {
+    const reason = window.prompt('Alasan menghapus atau membatalkan sesi opname (minimal 5 karakter):');
+    if (reason == null) return;
+    if (reason.trim().length < 5) return showToast('Alasan minimal 5 karakter.', 'error');
+    if (!window.confirm('Sesi akan ditandai DIBATALKAN dan tetap disimpan di riwayat audit. Lanjutkan?')) return;
+    try {
+      const response = await postPayload({action: 'cancelStocktake', token: sesiUser.token, idOpname: id, alasan: reason.trim()});
+      const result = await response.json();
+      if (cekSesiBerakhir(result)) return;
+      if (result.status !== 'success') throw new Error(result.message || 'Sesi opname gagal dibatalkan.');
+      document.getElementById('stocktakeDetail').innerHTML = '';
+      showToast(result.message || 'Sesi opname dibatalkan.');
+      await muatDaftarOpname(true);
+    } catch (error) { showToast(error.message || 'Sesi opname gagal dibatalkan.', 'error'); }
   }
 
   async function simpanHasilOpname(id) {
@@ -3876,8 +3933,18 @@
   function renderStockMonitoring(rows) {
     const container = document.getElementById('stockMonitoringResults');
     if (!rows.length) { container.innerHTML = '<p style="padding:12px;color:var(--erp-text-muted);">Belum ada pemeriksaan integritas stok.</p>'; return; }
-    const columns = [['saldoNegatif','Saldo negatif'],['lokasiGanda','Lokasi ganda'],['barisTidakValid','Baris stok tidak valid'],['jurnalTanpaId','Jurnal tanpa ID'],['idGanda','ID ganda'],['jurnalTidakValid','Jurnal tidak valid'],['tanggalMasaDepan','Tanggal masa depan'],['jurnalTanpaStok','Jurnal tanpa stok'],['selisihSistemJurnal','Selisih sistem / jurnal']];
-    container.innerHTML = `<table class="erp-table"><thead><tr><th>Waktu</th><th>Status</th><th>Baris Stok</th>${columns.map(column => `<th>${escapeHtml(column[1])}</th>`).join('')}<th>Pelaksana</th></tr></thead><tbody>${rows.map(row => `<tr><td>${escapeHtml(row.waktu)}</td><td><span class="badge ${row.status === 'SESUAI' ? 'badge-success' : 'badge-warning'}">${escapeHtml(row.status)}</span></td><td>${Number(row.barisStok || 0)}</td>${columns.map(column => `<td class="mono">${Number(row[column[0]] || 0)}</td>`).join('')}<td>${escapeHtml(row.pelaksana || '-')}</td></tr>`).join('')}</tbody></table>`;
+    const columns = [
+      ['saldoNegatif','Saldo negatif','Lokasi dengan jumlah keluar melebihi saldo masuk dan saldo awal.'],
+      ['lokasiGanda','Lokasi ganda','SKU yang tercatat lebih dari sekali pada unit dan gudang yang sama.'],
+      ['barisTidakValid','Baris stok tidak valid','Baris stok dengan kode, lokasi, atau angka yang tidak dapat dipakai.'],
+      ['jurnalTanpaId','Jurnal tanpa ID','Baris mutasi yang tidak memiliki ID transaksi.'],
+      ['idGanda','ID transaksi ganda','ID transaksi yang muncul lebih dari sekali pada jurnal.'],
+      ['jurnalTidakValid','Jurnal tidak valid','Mutasi dengan jumlah, jenis, tanggal, atau lokasi yang tidak valid.'],
+      ['tanggalMasaDepan','Tanggal masa depan','Mutasi bertanggal setelah waktu pemeriksaan.'],
+      ['jurnalTanpaStok','Jurnal tanpa stok','Mutasi jurnal yang tidak menemukan SKU dan lokasi pada data stok.'],
+      ['selisihSistemJurnal','Saldo sistem ≠ jurnal','Lokasi saat saldo masuk/keluar di data stok berbeda dari jumlah di jurnal.']
+    ];
+    container.innerHTML = `<table class="erp-table"><thead><tr><th>Waktu</th><th>Status pemeriksaan</th><th title="Jumlah baris pada sheet stok; hanya konteks ukuran pemeriksaan.">Baris stok</th>${columns.map(column => `<th title="${escapeHtml(column[2])}">${escapeHtml(column[1])}</th>`).join('')}<th>Pelaksana</th></tr></thead><tbody>${rows.map(row => `<tr><td>${escapeHtml(row.waktu)}</td><td><span class="badge ${row.status === 'SESUAI' ? 'badge-success' : 'badge-warning'}">${row.status === 'SESUAI' ? 'Sesuai' : 'Perlu diperiksa'}</span></td><td>${formatNumber(row.barisStok || 0)}</td>${columns.map(column => { const value = Number(row[column[0]] || 0); return `<td class="mono" style="color:${value ? 'var(--erp-danger)' : 'var(--erp-success)'};" title="${escapeHtml(column[2])}">${formatNumber(value)}</td>`; }).join('')}<td>${escapeHtml(row.pelaksana || '-')}</td></tr>`).join('')}</tbody></table>`;
   }
 
   async function muatMonitoringStok() {
@@ -3901,7 +3968,14 @@
       if (result.status !== 'success') throw new Error(result.message || 'Gagal memuat riwayat backup.');
       const rows = result.data || [];
       if (!rows.length) { container.innerHTML = '<p style="padding:12px;color:var(--erp-text-muted);">Belum ada catatan backup. Jalankan setup pemicu terjadwal dari project Apps Script.</p>'; return true; }
-      container.innerHTML = `<table class="erp-table"><thead><tr><th>Waktu</th><th>Status</th><th>File</th><th>Lokasi</th><th>Pesan</th></tr></thead><tbody>${rows.map(row => `<tr><td>${escapeHtml(row.waktu)}</td><td><span class="badge ${row.status === 'BERHASIL' ? 'badge-success' : 'badge-warning'}">${escapeHtml(row.status)}</span></td><td>${escapeHtml(row.namaFile || '-')}</td><td>${escapeHtml(row.lokasi || '-')}</td><td>${escapeHtml(row.pesan || '-')}</td></tr>`).join('')}</tbody></table>`;
+      container.innerHTML = `<table class="erp-table"><thead><tr><th>Periode</th><th>Waktu</th><th>Status</th><th>File</th><th>Ukuran</th><th>Lokasi</th><th>Catatan / rincian</th></tr></thead><tbody>${rows.map((row, index) => {
+        const manifest = Array.isArray(row.rincianData) ? row.rincianData : [];
+        const sizeBytes = Number(row.ukuranFileByte || 0);
+        const sizeLabel = sizeBytes >= 1024 * 1024 ? `${(sizeBytes / (1024 * 1024)).toLocaleString('id-ID', {maximumFractionDigits: 2})} MB` : sizeBytes >= 1024 ? `${(sizeBytes / 1024).toLocaleString('id-ID', {maximumFractionDigits: 1})} KB` : sizeBytes ? `${formatNumber(sizeBytes)} byte` : '-';
+        const fileLink = row.idFile ? `<a href="https://drive.google.com/open?id=${encodeURIComponent(row.idFile)}" target="_blank" rel="noopener noreferrer">${escapeHtml(row.namaFile || 'Buka backup')} <i class="fa-solid fa-arrow-up-right-from-square"></i></a>` : escapeHtml(row.namaFile || '-');
+        const details = manifest.length ? `<details><summary style="cursor:pointer;color:var(--erp-primary);font-weight:700;">Lihat isi (${formatNumber(manifest.length)} sheet)</summary><div style="margin-top:8px;max-height:260px;overflow:auto;"><table class="erp-table"><thead><tr><th>Sheet</th><th>Baris</th><th>Kolom</th><th>Sel terisi (perkiraan)</th></tr></thead><tbody>${manifest.map(sheet => `<tr><td>${escapeHtml(sheet.namaSheet || '-')}</td><td>${formatNumber(sheet.jumlahBaris || 0)}</td><td>${formatNumber(sheet.jumlahKolom || 0)}</td><td>${formatNumber(sheet.jumlahSelTerisiPerkiraan || 0)}</td></tr>`).join('')}</tbody></table></div></details>` : '<span style="color:var(--erp-text-muted);">Rincian tidak tersedia untuk backup lama.</span>';
+        return `<tr><td>${escapeHtml(row.periode || '-')}</td><td>${escapeHtml(row.waktu || '-')}</td><td><span class="badge ${row.status === 'BERHASIL' ? 'badge-success' : 'badge-warning'}">${escapeHtml(row.status)}</span></td><td>${fileLink}</td><td>${escapeHtml(sizeLabel)}</td><td>${escapeHtml(row.lokasi || '-')}</td><td>${escapeHtml(row.pesan || '-')}<div style="margin-top:5px;">${details}</div></td></tr>`;
+      }).join('')}</tbody></table>`;
       return true;
     } catch (error) { container.innerHTML = `<p style="padding:12px;color:var(--erp-danger);">${escapeHtml(error.message || 'Gagal memuat riwayat backup.')}</p>`; return false; }
   }
