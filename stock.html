@@ -403,7 +403,7 @@
         <div class="erp-card">
           <div class="erp-card-header">
             <div><div class="erp-card-title"><i class="fa-solid fa-boxes-stacked"></i> Master Barang</div><small class="form-hint">Perubahan berlaku pada data master. Riwayat transaksi lama tetap menyimpan nama dan satuan saat transaksi dibuat.</small></div>
-            <button type="button" class="btn btn-outline" onclick="muatTabelMasterBarang()"><i class="fa-solid fa-rotate"></i> Muat Ulang</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" id="masterBarangAddButton" class="btn btn-primary" onclick="bukaTambahMasterBarang()"><i class="fa-solid fa-plus"></i> Tambah Barang Baru</button><button type="button" class="btn btn-outline" onclick="muatTabelMasterBarang()"><i class="fa-solid fa-rotate"></i> Muat Ulang</button></div>
           </div>
           <div class="erp-card-body">
             <div class="erp-filter-bar">
@@ -1165,7 +1165,7 @@
       <div class="form-group"><label for="masterBarangCategory">Kategori</label><select id="masterBarangCategory" required></select></div>
       <div class="form-group"><label for="masterBarangUnit">Satuan</label><input id="masterBarangUnit" type="text" maxlength="32" required></div>
       <div class="form-group"><label for="masterBarangSupplier">Supplier</label><input id="masterBarangSupplier" type="text" maxlength="200"></div>
-      <p class="form-hint">Kode barang tidak dapat diubah. Satuan hanya dapat diubah sebelum barang memiliki riwayat transaksi.</p>
+      <p id="masterBarangFormHint" class="form-hint">Kode barang tidak dapat diubah. Satuan hanya dapat diubah sebelum barang memiliki riwayat transaksi.</p>
       <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:16px;"><div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" id="masterBarangToggleButton" class="btn btn-outline" onclick="toggleStatusMasterBarangEdit()"><i class="fa-solid fa-power-off"></i> Nonaktifkan</button><button type="button" class="btn btn-danger" onclick="hapusMasterBarangEdit()"><i class="fa-solid fa-trash"></i> Hapus</button></div><div style="display:flex;gap:8px;"><button type="button" class="btn btn-outline" onclick="tutupModal('modalMasterBarang')">Batal</button><button type="submit" id="masterBarangSaveButton" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan</button></div></div>
     </form>
   </div>
@@ -1182,7 +1182,7 @@
   let deletableTransactionRows = []; let deleteCandidatesLoaded = false; let deletedHistoryLoaded = false; let pendingDeletionTransaction = null;
   let openingStockRowCounter = 0;
   let pemakaianPakanRowCounter = 0; let pemakaianBulkItemCounter = 0;
-  let masterBarangData = []; let masterBarangCategories = ['PAKAN', 'OBAT', 'VAKSIN', 'VITAMIN', 'KIMIA', 'PERALATAN', 'LAINNYA']; let masterBarangSimilarityIndex = null;
+  let masterBarangData = []; let masterBarangCategories = ['PAKAN', 'OBAT', 'VAKSIN', 'VITAMIN', 'KIMIA', 'PERALATAN', 'LAINNYA']; let masterBarangSimilarityIndex = null; let masterBarangModalMode = 'edit';
   let masterCategoriesLoaded = false; let masterCategoriesLoading = false;
 
   function escapeHtml(value) {
@@ -1529,6 +1529,7 @@
     document.getElementById('koreksiHistoryMenuItem').hidden = !sesiUser.isAdmin;
     document.getElementById('reconciliationMenuItem').hidden = !sesiUser.isAdmin;
     document.getElementById('masterBarangMenuItem').hidden = !sesiUser.isAdmin;
+    document.getElementById('masterBarangAddButton').hidden = !sesiUser.isAdmin;
     document.getElementById('duplicateNamesMenuItem').hidden = !sesiUser.isAdmin;
     document.getElementById('stocktakeMenuItem').hidden = roleName !== 'ADMIN';
     document.getElementById('deleteStockTransactionsMenuItem').hidden = !sesiUser.isAdmin;
@@ -2812,6 +2813,8 @@
     if (!sesiUser.isAdmin) return showToast('Menu ini hanya tersedia untuk ADMIN.', 'error');
     const item = masterBarangData[Number(index)];
     if (!item) return showToast('Data master barang tidak ditemukan.', 'error');
+    masterBarangModalMode = 'edit';
+    document.getElementById('masterBarangModalTitle').innerHTML = '<i class="fa-solid fa-pen-to-square"></i> Edit Master Barang';
     document.getElementById('masterBarangCode').value = item.kodeBarang || '';
     document.getElementById('masterBarangName').value = item.namaBarang || '';
     document.getElementById('masterBarangUnit').value = item.satuan || 'pcs';
@@ -2821,6 +2824,28 @@
     document.getElementById('masterBarangCategory').innerHTML = categories.map(value => `<option value="${escapeHtml(value)}"${value === category ? ' selected' : ''}>${escapeHtml(value)}</option>`).join('');
     document.getElementById('masterBarangToggleButton').innerHTML = String(item.statusBarang || 'AKTIF').toUpperCase() === 'AKTIF' ? '<i class="fa-solid fa-power-off"></i> Nonaktifkan' : '<i class="fa-solid fa-power-off"></i> Aktifkan';
     document.getElementById('masterBarangToggleButton').dataset.status = String(item.statusBarang || 'AKTIF').toUpperCase() === 'AKTIF' ? 'NONAKTIF' : 'AKTIF';
+    document.getElementById('masterBarangToggleButton').hidden = false;
+    document.querySelector('#formMasterBarang button.btn-danger').hidden = false;
+    document.getElementById('masterBarangSaveButton').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan';
+    document.getElementById('masterBarangFormHint').textContent = 'Kode barang tidak dapat diubah. Satuan hanya dapat diubah sebelum barang memiliki riwayat transaksi.';
+    document.getElementById('modalMasterBarang').style.display = 'flex';
+    document.getElementById('masterBarangName').focus();
+  }
+
+  function bukaTambahMasterBarang() {
+    if (!sesiUser.isAdmin) return showToast('Hanya ADMIN yang dapat menambahkan Master Barang.', 'error');
+    masterBarangModalMode = 'add';
+    document.getElementById('masterBarangModalTitle').innerHTML = '<i class="fa-solid fa-box-open"></i> Tambah Barang Baru';
+    document.getElementById('masterBarangCode').value = '';
+    document.getElementById('masterBarangName').value = '';
+    document.getElementById('masterBarangUnit').value = '';
+    document.getElementById('masterBarangSupplier').value = '';
+    const categories = gabungkanKategoriStok(masterBarangCategories, ['LAINNYA']);
+    document.getElementById('masterBarangCategory').innerHTML = '<option value="">Pilih kategori</option>' + categories.map(value => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join('');
+    document.getElementById('masterBarangToggleButton').hidden = true;
+    document.querySelector('#formMasterBarang button.btn-danger').hidden = true;
+    document.getElementById('masterBarangSaveButton').innerHTML = '<i class="fa-solid fa-plus"></i> Tambahkan Barang';
+    document.getElementById('masterBarangFormHint').textContent = 'Nama barang dan satuan akan disimpan dalam huruf kapital. Kode barang dibuat otomatis.';
     document.getElementById('modalMasterBarang').style.display = 'flex';
     document.getElementById('masterBarangName').focus();
   }
@@ -2832,20 +2857,21 @@
     event.preventDefault();
     if (!sesiUser.isAdmin) return showToast('Hanya ADMIN yang dapat mengubah master barang.', 'error');
     const button = document.getElementById('masterBarangSaveButton');
-    const payload = {action: 'updateMasterBarang', token: sesiUser.token, kodeBarang: document.getElementById('masterBarangCode').value, namaBarang: document.getElementById('masterBarangName').value.trim(), kategori: document.getElementById('masterBarangCategory').value, satuan: document.getElementById('masterBarangUnit').value.trim(), supplier: document.getElementById('masterBarangSupplier').value.trim()};
+    const isNew = masterBarangModalMode === 'add';
+    const payload = {action: isNew ? 'addMasterBarang' : 'updateMasterBarang', token: sesiUser.token, kodeBarang: document.getElementById('masterBarangCode').value, namaBarang: document.getElementById('masterBarangName').value.trim(), kategori: document.getElementById('masterBarangCategory').value, satuan: document.getElementById('masterBarangUnit').value.trim(), supplier: document.getElementById('masterBarangSupplier').value.trim()};
     button.disabled = true;
     try {
       const response = await postPayload(payload);
       const result = await response.json();
       if (cekSesiBerakhir(result)) return;
-      if (result.status !== 'success') throw new Error(result.message || 'Perubahan master barang gagal disimpan.');
+      if (result.status !== 'success') throw new Error(result.message || (isNew ? 'Barang baru gagal ditambahkan.' : 'Perubahan master barang gagal disimpan.'));
       tutupModal('modalMasterBarang');
       masterCategoriesLoaded = false;
       const refreshTasks = [muatTabelMasterBarang(), muatMasterStokBarang()];
       if (appliedStockSnapshotFilters) refreshTasks.push(muatStockSnapshot());
       await Promise.all(refreshTasks);
-      showToast(result.message || 'Master barang berhasil diperbarui.');
-    } catch (error) { showToast(error.message || 'Perubahan master barang gagal disimpan.', 'error'); }
+      showToast(result.message || (isNew ? 'Barang baru berhasil ditambahkan.' : 'Master barang berhasil diperbarui.'));
+    } catch (error) { showToast(error.message || (isNew ? 'Barang baru gagal ditambahkan.' : 'Perubahan master barang gagal disimpan.'), 'error'); }
     finally { button.disabled = false; }
   }
 
