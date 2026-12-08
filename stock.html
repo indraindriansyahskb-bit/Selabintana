@@ -1182,7 +1182,7 @@
   let deletableTransactionRows = []; let deleteCandidatesLoaded = false; let deletedHistoryLoaded = false; let pendingDeletionTransaction = null;
   let openingStockRowCounter = 0;
   let pemakaianPakanRowCounter = 0; let pemakaianBulkItemCounter = 0;
-  let masterBarangData = []; let masterBarangCategories = ['PAKAN', 'OBAT', 'VAKSIN', 'VITAMIN', 'KIMIA', 'PERALATAN', 'LAINNYA']; let masterBarangSimilarityIndex = null; let masterBarangModalMode = 'edit';
+  let masterBarangData = []; let masterBarangCategories = ['PAKAN', 'OBAT', 'VAKSIN', 'VITAMIN', 'KIMIA', 'PERALATAN', 'LAINNYA']; let masterBarangSimilarityIndex = null; let masterBarangModalMode = 'edit'; let duplicateStockGroupsForRepair = [];
   let masterCategoriesLoaded = false; let masterCategoriesLoading = false;
 
   function escapeHtml(value) {
@@ -2678,8 +2678,26 @@
 
   function renderNamaGandaStok(groups) {
     const target = document.getElementById('duplicateStockNamesTable');
+    duplicateStockGroupsForRepair = Array.isArray(groups) ? groups : [];
     if (!groups.length) { target.innerHTML = '<p style="padding:18px;color:var(--erp-text-muted);">Tidak ditemukan nama barang ganda pada stok di semua gudang.</p>'; return; }
-    target.innerHTML = `<table class="erp-table"><thead><tr><th>Nama barang di stok</th><th>Master Barang / standar</th><th>Unit / gudang</th><th>Kode stok dan saldo</th><th>Status</th></tr></thead><tbody>${groups.map(group => { const canMerge=group.masterFound!==false&&group.unitKompatibel&&group.masterUnitSesuai; const codes=group.rows.map(row=>`${escapeHtml(row.kodeBarang||'-')} · ${formatNumber(row.saldo)} ${escapeHtml(row.satuan||group.satuanStok||'')}`).join('<br>'); const names=[...new Set(group.rows.map(row=>String(row.namaBarang||'').trim()).filter(Boolean))].join(', '); const masterCell=group.masterFound===false?`Tidak ditemukan di Master Barang${group.suggestedMasterNames&&group.suggestedMasterNames.length?`<br><small>Saran: ${group.suggestedMasterNames.map(escapeHtml).join(', ')}</small>`:''}`:`${escapeHtml(group.namaBarang)}<br><small class="mono">${escapeHtml(group.kodeMaster||'-')} · satuan standar ${escapeHtml(group.satuanMaster||'-')}</small>`; const status=canMerge?'<span class="badge badge-warning">Bisa digabung</span>':group.masterFound===false?'<span class="badge badge-danger">Perlu cocokkan master</span>':!group.unitKompatibel?'<span class="badge badge-danger">Satuan stok bercampur · perlu konversi</span>':!group.masterUnitSesuai?'<span class="badge badge-danger">Satuan stok berbeda dari standar</span>':'<span class="badge badge-danger">Perlu ditinjau</span>'; return `<tr><td><b>${escapeHtml(names||group.namaBarang)}</b></td><td>${masterCell}</td><td>${escapeHtml(group.lokasi)}</td><td>${codes}</td><td>${status}</td></tr>`; }).join('')}</tbody></table>`;
+    target.innerHTML = `<table class="erp-table"><thead><tr><th>Nama barang di stok</th><th>Master Barang / standar</th><th>Unit / gudang</th><th>Kode stok dan saldo</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${groups.map((group,index) => { const canMerge=group.masterFound!==false&&group.unitKompatibel&&group.masterUnitSesuai; const codes=group.rows.map(row=>`${escapeHtml(row.kodeBarang||'-')} · ${formatNumber(row.saldo)} ${escapeHtml(row.satuan||group.satuanStok||'')}`).join('<br>'); const names=[...new Set(group.rows.map(row=>String(row.namaBarang||'').trim()).filter(Boolean))].join(', '); const masterCell=group.masterFound===false?`Tidak ditemukan di Master Barang${group.suggestedMasterNames&&group.suggestedMasterNames.length?`<br><small>Saran: ${group.suggestedMasterNames.map(escapeHtml).join(', ')}</small>`:''}`:`${escapeHtml(group.namaBarang)}<br><small class="mono">${escapeHtml(group.kodeMaster||'-')} · satuan standar ${escapeHtml(group.satuanMaster||'-')}</small>`; const status=canMerge?'<span class="badge badge-warning">Bisa digabung</span>':group.masterFound===false?'<span class="badge badge-danger">Perlu cocokkan master</span>':!group.unitKompatibel?'<span class="badge badge-danger">Satuan stok bercampur · perlu konversi</span>':!group.masterUnitSesuai?'<span class="badge badge-danger">Satuan stok berbeda dari standar</span>':'<span class="badge badge-danger">Perlu ditinjau</span>'; const action=canMerge?`<button type="button" class="btn btn-outline btn-sm" onclick="perbaikiKonsistensiBarang(${index})">Gabungkan item ini</button>`:'<span class="form-hint">Perlu ditinjau manual</span>'; return `<tr><td><b>${escapeHtml(names||group.namaBarang)}</b></td><td>${masterCell}</td><td>${escapeHtml(group.lokasi)}</td><td>${codes}</td><td>${status}</td><td>${action}</td></tr>`; }).join('')}</tbody></table>`;
+  }
+
+  async function perbaikiKonsistensiBarang(index) {
+    if (!sesiUser.isAdmin) return showToast('Penggabungan stok hanya tersedia untuk ADMIN.', 'error');
+    const selected = duplicateStockGroupsForRepair[Number(index)];
+    if (!selected || selected.masterFound === false || !selected.unitKompatibel || !selected.masterUnitSesuai) return showToast('Kelompok ini belum memenuhi syarat penggabungan aman.', 'error');
+    const sameItemGroups = duplicateStockGroupsForRepair.filter(group => String(group.namaBarang || '').trim().replace(/\s+/g, ' ').toLowerCase() === String(selected.namaBarang || '').trim().replace(/\s+/g, ' ').toLowerCase());
+    const preview = sameItemGroups.map(group => `• ${group.lokasi}: ${group.rows.map(row => `${row.kodeBarang} (${formatNumber(row.saldo)} ${row.satuan||group.satuanStok})`).join(', ')}`).join('\n');
+    if (!confirm(`Perbaiki konsistensi SKU untuk ${selected.namaBarang}?\n\n${preview}\n\nSaldo akan digabung hanya di lokasi yang sama dan satuan standar yang sama. Data asal diarsipkan; baris jurnal diarahkan ke SKU utama. Lokasi dengan satuan berbeda akan dilewati. Lanjutkan?`)) return;
+    try {
+      const response = await postPayload({action: 'mergeDuplicateStockByMaster', token: sesiUser.token, namaBarang: selected.namaBarang});
+      const result = await response.json();
+      if (cekSesiBerakhir(result)) return;
+      if (result.status !== 'success') throw new Error(result.message || 'Perbaikan konsistensi barang gagal.');
+      showToast(result.message || `Konsistensi ${selected.namaBarang} berhasil diperbaiki.`);
+      await Promise.allSettled([muatDaftarNamaGanda(), muatTabelMasterBarang(), muatMasterStokBarang()]);
+    } catch (error) { showToast(error.message || 'Perbaikan konsistensi barang gagal.', 'error'); }
   }
 
   const duplicateMergeDraftStorageKey = 'erp_duplicate_item_merge_drafts_v1';
