@@ -1189,6 +1189,16 @@
     return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   }
 
+  document.addEventListener('input', event => {
+    const field = event.target;
+    if (!(field instanceof HTMLInputElement)) return;
+    const fieldKey = `${field.id || ''} ${field.name || ''}`;
+    if (!/(namaBarang|satuan|unitLabel)/i.test(fieldKey)) return;
+    const start = field.selectionStart, end = field.selectionEnd;
+    const upperValue = field.value.toLocaleUpperCase('id-ID');
+    if (upperValue !== field.value) { field.value = upperValue; if (start !== null && end !== null) field.setSelectionRange(start, end); }
+  });
+
   let searchableSelectCounter = 0;
 
   function sinkronkanKontrolPencarian(select, requiredValue) {
