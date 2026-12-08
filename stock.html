@@ -1518,7 +1518,7 @@
     document.getElementById('reconciliationMenuItem').hidden = !sesiUser.isAdmin;
     document.getElementById('masterBarangMenuItem').hidden = !sesiUser.isAdmin;
     document.getElementById('duplicateNamesMenuItem').hidden = !sesiUser.isAdmin;
-    document.getElementById('stocktakeMenuItem').hidden = !sesiUser.isAdmin;
+    document.getElementById('stocktakeMenuItem').hidden = roleName !== 'ADMIN';
     document.getElementById('deleteStockTransactionsMenuItem').hidden = !sesiUser.isAdmin;
     if (openingOnlyStockRole) {
       document.querySelector('#koreksiStokMenuItem span').textContent = technicianOpening ? 'Masukan Saldo Awal' : 'Saldo Awal (Sementara)';
@@ -1594,6 +1594,7 @@
     const temporaryOpeningDivision = roleName === 'ADMIN_DIVISI' && todayJakarta() <= '2026-11-30';
     const technicianOpening = roleName === 'ADMIN_TEKNISI';
     const openingOnlyStockRole = technicianOpening || temporaryOpeningStaff || temporaryOpeningDivision;
+    if (tab === 'stocktake' && roleName !== 'ADMIN') return showToast('Menu stok opname hanya tersedia untuk role ADMIN.', 'error');
     if (!sesiUser.isAdmin && ['stok','audit','reconciliation','stocktake','koreksi','koreksiHistory','masterBarang','duplicateNames','kandang','deleteTransactions'].indexOf(tab) >= 0) return showToast('Menu ini hanya tersedia untuk ADMIN.', 'error');
     if (tab === 'masterBarang' && !sesiUser.isAdmin) return showToast('Menu ini hanya tersedia untuk ADMIN.', 'error');
     const tabs = {stok: ['tabStokBtn','tabStokView','Jurnal Stok & Mutasi'], transaksi: ['tabTransaksiBtn','tabTransaksiView','Pusat Transaksi Gudang'], history: ['tabHistoryBtn','tabHistoryView','Riwayat Mutasi'], audit: ['tabAuditBtn','tabAuditView','Jejak Audit Stok'], lihatStok: ['tabLihatStokBtn','tabLihatStokView','Lihat Saldo Stok'], reconciliation: ['tabReconciliationBtn','tabReconciliationView','Rekonsiliasi Stok'], stocktake: ['tabStocktakeBtn','tabStocktakeView','Stok Opname'], historyBarang: ['tabHistoryBarangBtn','tabHistoryBarangView','History Stok per Barang'], kandang: ['tabPemakaianKandangBtn','tabPemakaianKandangView','Pemakaian per Lokasi'], koreksi: ['tabKoreksiBtn','tabKoreksiView','Koreksi Stok'], koreksiHistory: ['tabKoreksiHistoryBtn','tabKoreksiHistoryView','Riwayat Koreksi Stok'], masterBarang: ['tabMasterBarangBtn','tabMasterBarangView','Master Barang'], duplicateNames: ['tabDuplicateNamesBtn','tabDuplicateNamesView','Nama Barang Ganda'], deleteTransactions: ['tabDeleteTransactionsBtn','tabDeleteTransactionsView','Pembatalan Transaksi']};
