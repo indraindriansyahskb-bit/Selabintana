@@ -432,6 +432,14 @@
           </div>
         </div>
       </div>
+
+      <div id="modalManualStockReview" class="modal" role="dialog" aria-modal="true" aria-labelledby="manualStockReviewTitle" style="display:none;">
+        <div class="modal-content" style="max-width:980px;max-height:90vh;overflow:auto;">
+          <div class="modal-header"><h3 id="manualStockReviewTitle" style="font-size:14px;font-weight:700;color:var(--erp-primary);"><i class="fa-solid fa-magnifying-glass-chart"></i> Tinjau Konflik Stok</h3><button type="button" aria-label="Tutup tinjauan stok" onclick="tutupModal('modalManualStockReview')" style="background:none;border:0;cursor:pointer;font-size:16px;"><i class="fa-solid fa-xmark"></i></button></div>
+          <div id="manualStockReviewContent" class="modal-body" aria-live="polite"></div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding:0 24px 20px;"><button type="button" class="btn btn-outline" onclick="tutupModal('modalManualStockReview')">Tutup</button><button type="button" id="manualStockReviewPlanButton" class="btn btn-primary" onclick="bukaRencanaManualDariTinjauan()"><i class="fa-solid fa-arrow-down"></i> Buka Rencana Konversi</button></div>
+        </div>
+      </div>
       
       <!-- TAB 1: JURNAL RINCIAN TRANSAKSI STOK -->
       <div id="tabStokView" role="tabpanel" aria-labelledby="tabStokBtn">
@@ -1183,6 +1191,7 @@
   let openingStockRowCounter = 0;
   let pemakaianPakanRowCounter = 0; let pemakaianBulkItemCounter = 0;
   let masterBarangData = []; let masterBarangCategories = ['PAKAN', 'OBAT', 'VAKSIN', 'VITAMIN', 'KIMIA', 'PERALATAN', 'LAINNYA']; let masterBarangSimilarityIndex = null; let masterBarangModalMode = 'edit'; let duplicateStockGroupsForRepair = [];
+  let manualStockReviewSelection = null;
   let masterCategoriesLoaded = false; let masterCategoriesLoading = false;
 
   function escapeHtml(value) {
@@ -2680,7 +2689,37 @@
     const target = document.getElementById('duplicateStockNamesTable');
     duplicateStockGroupsForRepair = Array.isArray(groups) ? groups : [];
     if (!groups.length) { target.innerHTML = '<p style="padding:18px;color:var(--erp-text-muted);">Tidak ditemukan nama barang ganda pada stok di semua gudang.</p>'; return; }
-    target.innerHTML = `<table class="erp-table"><thead><tr><th>Nama barang di stok</th><th>Master Barang / standar</th><th>Unit / gudang</th><th>Kode stok dan saldo</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${groups.map((group,index) => { const canMerge=group.masterFound!==false&&group.unitKompatibel&&group.masterUnitSesuai; const codes=group.rows.map(row=>`${escapeHtml(row.kodeBarang||'-')} · ${formatNumber(row.saldo)} ${escapeHtml(row.satuan||group.satuanStok||'')}`).join('<br>'); const names=[...new Set(group.rows.map(row=>String(row.namaBarang||'').trim()).filter(Boolean))].join(', '); const masterCell=group.masterFound===false?`Tidak ditemukan di Master Barang${group.suggestedMasterNames&&group.suggestedMasterNames.length?`<br><small>Saran: ${group.suggestedMasterNames.map(escapeHtml).join(', ')}</small>`:''}`:`${escapeHtml(group.namaBarang)}<br><small class="mono">${escapeHtml(group.kodeMaster||'-')} · satuan standar ${escapeHtml(group.satuanMaster||'-')}</small>`; const status=canMerge?'<span class="badge badge-warning">Bisa digabung</span>':group.masterFound===false?'<span class="badge badge-danger">Perlu cocokkan master</span>':!group.unitKompatibel?'<span class="badge badge-danger">Satuan stok bercampur · perlu konversi</span>':!group.masterUnitSesuai?'<span class="badge badge-danger">Satuan stok berbeda dari standar</span>':'<span class="badge badge-danger">Perlu ditinjau</span>'; const action=canMerge?`<button type="button" class="btn btn-outline btn-sm" onclick="perbaikiKonsistensiBarang(${index})">Gabungkan item ini</button>`:'<span class="form-hint">Perlu ditinjau manual</span>'; return `<tr><td><b>${escapeHtml(names||group.namaBarang)}</b></td><td>${masterCell}</td><td>${escapeHtml(group.lokasi)}</td><td>${codes}</td><td>${status}</td><td>${action}</td></tr>`; }).join('')}</tbody></table>`;
+    target.innerHTML = `<table class="erp-table"><thead><tr><th>Nama barang di stok</th><th>Master Barang / standar</th><th>Unit / gudang</th><th>Kode stok dan saldo</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${groups.map((group,index) => { const canMerge=group.masterFound!==false&&group.unitKompatibel&&group.masterUnitSesuai; const codes=group.rows.map(row=>`${escapeHtml(row.kodeBarang||'-')} · ${formatNumber(row.saldo)} ${escapeHtml(row.satuan||group.satuanStok||'')}`).join('<br>'); const names=[...new Set(group.rows.map(row=>String(row.namaBarang||'').trim()).filter(Boolean))].join(', '); const masterCell=group.masterFound===false?`Tidak ditemukan di Master Barang${group.suggestedMasterNames&&group.suggestedMasterNames.length?`<br><small>Saran: ${group.suggestedMasterNames.map(escapeHtml).join(', ')}</small>`:''}`:`${escapeHtml(group.namaBarang)}<br><small class="mono">${escapeHtml(group.kodeMaster||'-')} · satuan standar ${escapeHtml(group.satuanMaster||'-')}</small>`; const status=canMerge?'<span class="badge badge-warning">Bisa digabung</span>':group.masterFound===false?'<span class="badge badge-danger">Perlu cocokkan master</span>':!group.unitKompatibel?'<span class="badge badge-danger">Satuan stok bercampur · perlu konversi</span>':!group.masterUnitSesuai?'<span class="badge badge-danger">Satuan stok berbeda dari standar</span>':'<span class="badge badge-danger">Perlu ditinjau</span>'; const action=canMerge?`<button type="button" class="btn btn-outline btn-sm" onclick="perbaikiKonsistensiBarang(${index})">Gabungkan item ini</button>`:`<button type="button" class="btn btn-outline btn-sm" onclick="bukaTinjauManualStok(${index})"><i class="fa-solid fa-magnifying-glass"></i> Tinjau manual</button>`; return `<tr><td><b>${escapeHtml(names||group.namaBarang)}</b></td><td>${masterCell}</td><td>${escapeHtml(group.lokasi)}</td><td>${codes}</td><td>${status}</td><td>${action}</td></tr>`; }).join('')}</tbody></table>`;
+  }
+
+  function bukaTinjauManualStok(index) {
+    if (!sesiUser.isAdmin) return showToast('Menu ini hanya tersedia untuk ADMIN.', 'error');
+    const group = duplicateStockGroupsForRepair[Number(index)];
+    if (!group) return showToast('Rincian konflik stok tidak ditemukan. Tekan Periksa ulang.', 'error');
+    manualStockReviewSelection = group;
+    const reason = group.masterFound === false
+      ? `Nama stok belum cocok persis dengan Master Barang.${group.suggestedMasterNames?.length ? ` Saran kecocokan: ${group.suggestedMasterNames.join(', ')}.` : ''}`
+      : !group.unitKompatibel
+        ? 'SKU pada lokasi ini memakai lebih dari satu satuan. Tetapkan rasio konversi berdasarkan dokumen barang sebelum menggabungkan.'
+        : !group.masterUnitSesuai
+          ? `Satuan stok berbeda dari satuan standar Master Barang (${group.satuanMaster || '-'}). Tentukan konversi yang benar sebelum menggabungkan.`
+          : 'Kelompok memerlukan pemeriksaan manual.';
+    const rows = (group.rows || []).map(row => `<tr><td class="mono">${escapeHtml(row.kodeBarang || '-')}</td><td>${escapeHtml(row.namaBarang || group.namaBarang || '-')}</td><td>${escapeHtml(row.satuan || group.satuanStok || '-')}</td><td>${formatNumber(row.saldoAwal)}</td><td>${formatNumber(row.masuk)}</td><td>${formatNumber(row.keluar)}</td><td><b>${formatNumber(row.saldo)} ${escapeHtml(row.satuan || group.satuanStok || '')}</b></td></tr>`).join('');
+    document.getElementById('manualStockReviewTitle').innerHTML = `<i class="fa-solid fa-magnifying-glass-chart"></i> Tinjau Manual · ${escapeHtml(group.namaBarang || 'Barang')}`;
+    document.getElementById('manualStockReviewContent').innerHTML = `<div style="margin-bottom:14px;padding:12px 14px;border:1px solid #f3d27a;border-left:4px solid #c88900;border-radius:6px;background:#fff9e8;color:#684600;"><b>${escapeHtml(reason)}</b><br><span>Lokasi: ${escapeHtml(group.lokasi || '-')} · Satuan master: ${escapeHtml(group.satuanMaster || '-')}</span></div><p class="form-hint">Pemeriksaan ini hanya menampilkan data. Saldo tidak diubah sampai rasio konversi dan nama/satuan standar ditinjau.</p><div class="erp-table-responsive"><table class="erp-table"><thead><tr><th>SKU</th><th>Nama barang</th><th>Satuan</th><th>Saldo awal</th><th>Masuk</th><th>Keluar</th><th>Saldo sekarang</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    const planButton = document.getElementById('manualStockReviewPlanButton');
+    planButton.style.display = group.masterFound === false ? 'none' : 'inline-flex';
+    document.getElementById('modalManualStockReview').style.display = 'flex';
+  }
+
+  function bukaRencanaManualDariTinjauan() {
+    const selected = manualStockReviewSelection;
+    tutupModal('modalManualStockReview');
+    if (!selected) return;
+    const key = normalizeMasterItemName(selected.namaBarang);
+    const plan = [...document.querySelectorAll('#duplicateMergePlanTable [data-plan-key]')].find(element => element.dataset.planKey === key);
+    if (plan) { plan.scrollIntoView({behavior: 'smooth', block: 'center'}); plan.style.outline = '2px solid var(--erp-accent)'; setTimeout(() => { plan.style.outline = ''; }, 2200); }
+    else showToast('Rencana manual untuk nama ini belum tersedia. Tekan Periksa ulang untuk memuat data terbaru.', 'error');
   }
 
   async function perbaikiKonsistensiBarang(index) {
