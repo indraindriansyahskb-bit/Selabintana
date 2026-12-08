@@ -1166,7 +1166,7 @@
       <div class="form-group"><label for="masterBarangUnit">Satuan</label><input id="masterBarangUnit" type="text" maxlength="32" required></div>
       <div class="form-group"><label for="masterBarangSupplier">Supplier</label><input id="masterBarangSupplier" type="text" maxlength="200"></div>
       <p id="masterBarangFormHint" class="form-hint">Kode barang tidak dapat diubah. Satuan hanya dapat diubah sebelum barang memiliki riwayat transaksi.</p>
-      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:16px;"><div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" id="masterBarangToggleButton" class="btn btn-outline" onclick="toggleStatusMasterBarangEdit()"><i class="fa-solid fa-power-off"></i> Nonaktifkan</button><button type="button" class="btn btn-danger" onclick="hapusMasterBarangEdit()"><i class="fa-solid fa-trash"></i> Hapus</button></div><div style="display:flex;gap:8px;"><button type="button" class="btn btn-outline" onclick="tutupModal('modalMasterBarang')">Batal</button><button type="submit" id="masterBarangSaveButton" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan</button></div></div>
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:16px;"><div id="masterBarangEditActions" style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" id="masterBarangToggleButton" class="btn btn-outline" onclick="toggleStatusMasterBarangEdit()"><i class="fa-solid fa-power-off"></i> Nonaktifkan</button><button type="button" class="btn btn-danger" onclick="hapusMasterBarangEdit()"><i class="fa-solid fa-trash"></i> Hapus</button></div><div style="display:flex;gap:8px;"><button type="button" class="btn btn-outline" onclick="tutupModal('modalMasterBarang')">Batal</button><button type="submit" id="masterBarangSaveButton" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan</button></div></div>
     </form>
   </div>
 </div>
@@ -2825,7 +2825,7 @@
     document.getElementById('masterBarangToggleButton').innerHTML = String(item.statusBarang || 'AKTIF').toUpperCase() === 'AKTIF' ? '<i class="fa-solid fa-power-off"></i> Nonaktifkan' : '<i class="fa-solid fa-power-off"></i> Aktifkan';
     document.getElementById('masterBarangToggleButton').dataset.status = String(item.statusBarang || 'AKTIF').toUpperCase() === 'AKTIF' ? 'NONAKTIF' : 'AKTIF';
     document.getElementById('masterBarangToggleButton').hidden = false;
-    document.querySelector('#formMasterBarang button.btn-danger').hidden = false;
+    document.getElementById('masterBarangEditActions').style.display = 'flex';
     document.getElementById('masterBarangSaveButton').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan';
     document.getElementById('masterBarangFormHint').textContent = 'Kode barang tidak dapat diubah. Satuan hanya dapat diubah sebelum barang memiliki riwayat transaksi.';
     document.getElementById('modalMasterBarang').style.display = 'flex';
@@ -2843,9 +2843,9 @@
     const categories = gabungkanKategoriStok(masterBarangCategories, ['LAINNYA']);
     document.getElementById('masterBarangCategory').innerHTML = '<option value="">Pilih kategori</option>' + categories.map(value => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join('');
     document.getElementById('masterBarangToggleButton').hidden = true;
-    document.querySelector('#formMasterBarang button.btn-danger').hidden = true;
+    document.getElementById('masterBarangEditActions').style.display = 'none';
     document.getElementById('masterBarangSaveButton').innerHTML = '<i class="fa-solid fa-plus"></i> Tambahkan Barang';
-    document.getElementById('masterBarangFormHint').textContent = 'Nama barang dan satuan akan disimpan dalam huruf kapital. Kode barang dibuat otomatis.';
+    document.getElementById('masterBarangFormHint').textContent = 'Nama yang mirip tetap dapat ditambahkan. Nama yang sama persis setelah dinormalisasi akan ditolak. Nama dan satuan disimpan dalam huruf kapital; kode dibuat otomatis.';
     document.getElementById('modalMasterBarang').style.display = 'flex';
     document.getElementById('masterBarangName').focus();
   }
