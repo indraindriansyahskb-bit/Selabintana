@@ -2568,6 +2568,7 @@
       autofillCorrectionItemFromName();
       document.querySelectorAll('#saldoAwalRows [data-field="name"]').forEach(autofillOpeningItemFromName);
       autofillReceiptCategoryFromName();
+      document.querySelectorAll('.pen-extra-row').forEach(row => autofillExtraReceiptItem(row.id));
       if (document.getElementById('penSumber').value === 'PERMINTAAN_ACC' && document.getElementById('penTicketItem').value) pilihTiketPenerimaan();
     } catch (error) { showToast(error.message || 'Daftar kategori barang gagal dimuat.', 'error'); }
     finally { masterCategoriesLoading = false; }
@@ -2998,14 +2999,40 @@
   }
 
   function autofillReceiptCategoryFromName() {
-    const name = String(document.getElementById('penNamaBarang').value || '').trim().toLowerCase();
-    if (!name || !masterBarangData.length || document.getElementById('penSumber').value === 'PERMINTAAN_ACC') return;
+    const nameInput = document.getElementById('penNamaBarang');
+    const unitInput = document.getElementById('penSatuan');
+    const hint = document.getElementById('penItemHint');
+    const name = String(nameInput.value || '').trim().toLowerCase();
+    if (document.getElementById('penSumber').value === 'PERMINTAAN_ACC') return;
     const item = masterBarangData.find(row => String(row.statusBarang || 'AKTIF').toUpperCase() === 'AKTIF' && String(row.namaBarang || '').trim().toLowerCase() === name);
-    if (!item || !item.kategori) return;
-    const category = String(item.kategori).trim().toUpperCase();
+    if (!item) {
+      unitInput.readOnly = false;
+      if (name) { unitInput.value = ''; document.getElementById('penKategori').value = ''; hint.textContent = 'Barang belum dipilih dari Master Barang. Hubungi admin untuk menambahkannya sebelum penerimaan.'; }
+      else { unitInput.value = ''; document.getElementById('penKategori').value = ''; hint.textContent = 'Pilih barang aktif dari Master Barang; kategori dan satuan akan terisi otomatis.'; }
+      return;
+    }
+    nameInput.value = item.namaBarang;
+    unitInput.value = item.satuan || '';
+    unitInput.readOnly = Boolean(item.satuan);
+    const category = String(item.kategori || '').trim().toUpperCase();
     if (!masterBarangCategories.some(value => value.toLowerCase() === category.toLowerCase())) masterBarangCategories = gabungkanKategoriStok(masterBarangCategories, [category]);
     perbaruiDropdownKategoriStok();
     document.getElementById('penKategori').value = category;
+    hint.textContent = 'Nama, kategori, dan satuan mengikuti Master Barang.';
+  }
+
+  function autofillExtraReceiptItem(rowId) {
+    const row = document.getElementById(rowId);
+    if (!row) return;
+    const name = row.querySelector('.pen-extra-name');
+    const unit = row.querySelector('.pen-extra-unit');
+    const category = row.querySelector('.pen-extra-category');
+    const item = masterBarangData.find(entry => String(entry.statusBarang || 'AKTIF').toUpperCase() === 'AKTIF' && String(entry.namaBarang || '').trim().toLowerCase() === String(name.value || '').trim().toLowerCase());
+    if (!item) { unit.value = ''; unit.readOnly = false; category.value = ''; return; }
+    name.value = item.namaBarang;
+    unit.value = item.satuan || '';
+    unit.readOnly = Boolean(item.satuan);
+    category.value = String(item.kategori || '').trim().toUpperCase();
   }
 
   async function tambahKategoriStok(targetSelect = document.getElementById('penKategori'), triggerButton = null) {
@@ -4611,7 +4638,7 @@
     const wrap = document.getElementById('penExtraItemsWrap');
     const rowId = `penExtra_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
     wrap.style.display = 'block';
-    wrap.insertAdjacentHTML('beforeend', `<div id="${rowId}" class="pen-extra-row" style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:8px;align-items:end;margin:8px 0;padding:10px;background:#f8fafc;border:1px solid var(--erp-border-light);border-radius:7px;"><div class="form-group"><label>Nama barang</label><input class="pen-extra-name" maxlength="200" placeholder="Nama barang"></div><div class="form-group"><label>Jumlah</label><input class="pen-extra-qty" type="number" min="0.001" step="any" placeholder="0"></div><div class="form-group"><label>Satuan</label><input class="pen-extra-unit" maxlength="32" placeholder="pcs"></div><div class="form-group"><label>Kategori</label><select class="pen-extra-category">${opsiKategoriStok('LAINNYA')}</select></div><button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('${rowId}').remove()" aria-label="Hapus barang tambahan"><i class="fa-solid fa-trash"></i></button></div>`);
+    wrap.insertAdjacentHTML('beforeend', `<div id="${rowId}" class="pen-extra-row" style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:8px;align-items:end;margin:8px 0;padding:10px;background:#f8fafc;border:1px solid var(--erp-border-light);border-radius:7px;"><div class="form-group"><label>Nama barang</label><input class="pen-extra-name" list="stockMasterBarangList" maxlength="200" placeholder="Pilih dari Master Barang" oninput="autofillExtraReceiptItem('${rowId}')"></div><div class="form-group"><label>Jumlah</label><input class="pen-extra-qty" type="number" min="0.001" step="any" placeholder="0"></div><div class="form-group"><label>Satuan</label><input class="pen-extra-unit" maxlength="32" placeholder="Otomatis dari master"></div><div class="form-group"><label>Kategori</label><select class="pen-extra-category">${opsiKategoriStok('LAINNYA')}</select></div><button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('${rowId}').remove()" aria-label="Hapus barang tambahan"><i class="fa-solid fa-trash"></i></button></div>`);
   }
 
   async function bukaModalPenerimaan() {
