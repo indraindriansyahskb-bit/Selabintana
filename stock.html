@@ -898,12 +898,14 @@
           <option value="VITAMIN">VITAMIN</option><option value="KIMIA">KIMIA</option><option value="PERALATAN">PERALATAN</option><option value="LAINNYA">LAINNYA</option>
         </select><button id="btnTambahKategoriPenerimaan" type="button" class="btn btn-outline btn-sm" onclick="tambahKategoriStok()" title="Tambah kategori baru">+ Kategori</button>
       </div></div>
+      <div class="form-row" id="penPrimaryBatchExpiryRow">
+        <div class="form-group"><label for="penBatchPrimary">Nomor batch barang ini (opsional)</label><input type="text" id="penBatchPrimary" data-receipt-batch maxlength="120" placeholder="Nomor batch"></div>
+        <div class="form-group"><label for="penExpiryPrimary">Tanggal kedaluwarsa barang ini</label><input type="date" id="penExpiryPrimary" data-receipt-expiry><small class="ovk-receipt-hint" style="display:block;margin-top:5px;color:var(--erp-text-muted);">Opsional; wajib untuk gudang OVK.</small></div>
+      </div>
       <div id="penExtraItemsWrap" style="display:none;margin:10px 0;"></div>
       <button id="btnTambahItemPenerimaan" type="button" class="btn btn-outline btn-sm" onclick="tambahBarisPenerimaan()" style="margin-bottom:8px;"><i class="fa-solid fa-plus"></i> Tambah barang</button>
       <div id="penTicketItemsWrap" style="display:none;margin:10px 0;"></div>
       <div class="form-group" id="penSupplierWrap"><label for="penSupplier">Supplier (opsional)</label><input type="text" id="penSupplier" maxlength="200" placeholder="Nama supplier"></div>
-      <div class="form-group"><label for="penBatch">Nomor batch (opsional)</label><input type="text" id="penBatch" maxlength="120" placeholder="Nomor batch"></div>
-      <div class="form-group" id="penExpiryRow" style="display:none;"><label for="penKadaluarsa">Tanggal kedaluwarsa</label><input type="date" id="penKadaluarsa"><small id="ovkReceiptHint" style="display:block;margin-top:5px;color:var(--erp-text-muted);">Wajib di gudang OVK.</small></div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:15px;">
         <button type="button" onclick="tutupModal('modalPenerimaan')" class="btn btn-outline">Batal</button>
         <button type="submit" class="btn btn-success" style="background:#047857; color:#fff;">Simpan Penerimaan</button>
@@ -2572,12 +2574,13 @@
 
   function updateReceiptOvkFields() {
     const isOvk = isOvkWarehouseClient(document.getElementById('penGudang').value, document.getElementById('penUnit').value);
-    const row = document.getElementById('penExpiryRow');
-    const expiry = document.getElementById('penKadaluarsa');
-    row.style.display = isOvk ? 'flex' : 'none';
-    expiry.required = isOvk;
-    expiry.min = todayJakarta();
-    document.getElementById('ovkReceiptHint').textContent = isOvk ? 'Tanggal kedaluwarsa wajib dan tidak boleh lewat. Nomor batch opsional.' : 'Diisi jika tersedia; wajib untuk gudang OVK.';
+    document.querySelectorAll('[data-receipt-expiry]').forEach(expiry => {
+      expiry.required = false;
+      expiry.removeAttribute('min');
+    });
+    document.querySelectorAll('.ovk-receipt-hint').forEach(hint => {
+      hint.textContent = isOvk ? 'Wajib diisi untuk barang ini dan tidak boleh lewat.' : 'Opsional untuk barang ini.';
+    });
   }
 
   function gabungkanKategoriStok(...groups) {
@@ -4641,6 +4644,7 @@
     const categoryRow = document.getElementById('penKategori').closest('.form-group');
     const ticketItemsWrap = document.getElementById('penTicketItemsWrap');
     const extraItemsWrap = document.getElementById('penExtraItemsWrap');
+    document.getElementById('penPrimaryBatchExpiryRow').style.display = linked ? 'none' : 'grid';
     document.getElementById('penSupplierWrap').style.display = linked ? 'none' : 'block';
     document.getElementById('penItemFields').style.display = linked ? 'none' : 'block';
     quantityRow.style.display = linked ? 'none' : 'grid';
@@ -4704,10 +4708,11 @@
     warehouseSelect.disabled = receiverIsTechnician || (Boolean(item.kodeGudangTujuan) && warehouseMatched);
     updateReceiptOvkFields();
     const receivedField = String(sesiUser.roleAccess || '').toUpperCase() === 'ADMIN_TEKNISI' ? 'jumlahDiterimaTeknisi' : 'jumlahTerpenuhi';
-    document.getElementById('penTicketItemsWrap').innerHTML = `<div class="erp-table-responsive"><table class="erp-table"><thead><tr><th>Barang permintaan</th><th>Disetujui</th><th>Sudah diterima</th><th>Sisa</th><th>Jumlah diterima sekarang</th></tr></thead><tbody>${rows.map(row => {
+    document.getElementById('penTicketItemsWrap').innerHTML = `<div class="erp-table-responsive"><table class="erp-table" style="min-width:1000px"><thead><tr><th>Barang permintaan</th><th>Disetujui</th><th>Sudah diterima</th><th>Sisa</th><th>Jumlah diterima sekarang</th><th>Batch barang ini</th><th>Kedaluwarsa barang ini</th></tr></thead><tbody>${rows.map(row => {
       const remaining = Math.max(0, Number(row.sisaDisetujui || 0));
-      return `<tr><td><b>${escapeHtml(row.namaBarang)}</b><br><small>Item ${Number(row.noItem)} · ${escapeHtml(row.kategori || 'LAINNYA')}</small></td><td>${formatNumber(row.jumlahDisetujui)} ${escapeHtml(row.satuan)}</td><td>${formatNumber(row[receivedField] || 0)} ${escapeHtml(row.satuan)}</td><td>${formatNumber(remaining)} ${escapeHtml(row.satuan)}</td><td><input type="number" class="pen-ticket-qty" data-no-item="${Number(row.noItem)}" min="0" max="${remaining}" step="any" placeholder="0" ${remaining <= 0 ? 'disabled' : ''} style="max-width:150px;"></td></tr>`;
+      return `<tr><td><b>${escapeHtml(row.namaBarang)}</b><br><small>Item ${Number(row.noItem)} · ${escapeHtml(row.kategori || 'LAINNYA')}</small></td><td>${formatNumber(row.jumlahDisetujui)} ${escapeHtml(row.satuan)}</td><td>${formatNumber(row[receivedField] || 0)} ${escapeHtml(row.satuan)}</td><td>${formatNumber(remaining)} ${escapeHtml(row.satuan)}</td><td><input type="number" class="pen-ticket-qty" data-no-item="${Number(row.noItem)}" min="0" max="${remaining}" step="any" placeholder="0" ${remaining <= 0 ? 'disabled' : ''} style="max-width:120px;"></td><td><input type="text" data-receipt-batch maxlength="120" placeholder="Batch" aria-label="Batch ${escapeHtml(row.namaBarang)}" style="max-width:130px;"></td><td><input type="date" data-receipt-expiry aria-label="Tanggal kedaluwarsa ${escapeHtml(row.namaBarang)}" style="max-width:155px;"><small class="ovk-receipt-hint" style="display:block;margin-top:3px;color:var(--erp-text-muted);">Opsional</small></td></tr>`;
     }).join('')}</tbody></table></div>`;
+    updateReceiptOvkFields();
     const warehouseHint = !receiverIsTechnician && !item.kodeGudangTujuan && !warehouseMatched ? ' Pilih gudang penerimaan pada daftar Gudang.' : '';
     const unitHint = !unitMatched ? ' Unit pemohon tidak cocok dengan daftar lokasi akun; periksa akses unit/gudang.' : '';
     hint.textContent = `Permintaan ${item.kodeTiket} · ${rows.length} barang ditampilkan. Isi jumlah pada barang yang benar-benar diterima; barang lain biarkan 0.${unitHint}${warehouseHint}`;
@@ -4717,7 +4722,7 @@
     const wrap = document.getElementById('penExtraItemsWrap');
     const rowId = `penExtra_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
     wrap.style.display = 'block';
-    wrap.insertAdjacentHTML('beforeend', `<div id="${rowId}" class="pen-extra-row" style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:8px;align-items:end;margin:8px 0;padding:10px;background:#f8fafc;border:1px solid var(--erp-border-light);border-radius:7px;"><div class="form-group"><label>Nama barang · cari Master Barang</label><input class="pen-extra-name" list="stockMasterBarangList" maxlength="200" placeholder="Pilih dari Master Barang" oninput="autofillExtraReceiptItem('${rowId}')"><small class="pen-extra-hint" aria-live="polite" style="display:block;margin-top:4px;color:var(--erp-text-muted);">Pilih barang master; jika belum terdaftar, hubungi admin.</small></div><div class="form-group"><label>Jumlah</label><input class="pen-extra-qty" type="number" min="0.001" step="any" placeholder="0"></div><div class="form-group"><label>Satuan</label><input class="pen-extra-unit" maxlength="32" placeholder="Otomatis dari master"></div><div class="form-group"><label>Kategori</label><select class="pen-extra-category">${opsiKategoriStok('LAINNYA')}</select></div><button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('${rowId}').remove()" aria-label="Hapus barang tambahan"><i class="fa-solid fa-trash"></i></button></div>`);
+    wrap.insertAdjacentHTML('beforeend', `<div id="${rowId}" class="pen-extra-row" style="display:grid;grid-template-columns:2fr .7fr .8fr .8fr 1fr 1fr auto;gap:8px;align-items:end;margin:8px 0;padding:10px;background:#f8fafc;border:1px solid var(--erp-border-light);border-radius:7px;"><div class="form-group"><label>Nama barang · cari Master Barang</label><input class="pen-extra-name" list="stockMasterBarangList" maxlength="200" placeholder="Pilih dari Master Barang" oninput="autofillExtraReceiptItem('${rowId}')"><small class="pen-extra-hint" aria-live="polite" style="display:block;margin-top:4px;color:var(--erp-text-muted);">Pilih barang master; jika belum terdaftar, hubungi admin.</small></div><div class="form-group"><label>Jumlah</label><input class="pen-extra-qty" type="number" min="0.001" step="any" placeholder="0"></div><div class="form-group"><label>Satuan</label><input class="pen-extra-unit" maxlength="32" placeholder="Otomatis dari master"></div><div class="form-group"><label>Kategori</label><select class="pen-extra-category">${opsiKategoriStok('LAINNYA')}</select></div><div class="form-group"><label>Batch barang ini</label><input type="text" data-receipt-batch maxlength="120" placeholder="Opsional"></div><div class="form-group"><label>Kedaluwarsa barang ini</label><input type="date" data-receipt-expiry><small class="ovk-receipt-hint" style="display:block;margin-top:4px;color:var(--erp-text-muted);">Opsional</small></div><button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('${rowId}').remove()" aria-label="Hapus barang tambahan"><i class="fa-solid fa-trash"></i></button></div>`);
   }
 
   async function bukaModalPenerimaan() {
@@ -4741,20 +4746,22 @@
       kodeUnit: document.getElementById('penUnit').value,
       kodeGudang: document.getElementById('penGudang').value,
       supplier: document.getElementById('penSupplier').value.trim(),
-      batch: document.getElementById('penBatch').value.trim(),
-      tanggalKadaluarsa: document.getElementById('penKadaluarsa').value,
       tanggalTransaksi: document.getElementById('penTanggalTransaksi').value
     };
     if (payload.sumberPenerimaan === 'PERMINTAAN_ACC') {
       payload.kodeTiket = document.getElementById('penTicketItem').value;
       if (!payload.kodeTiket) return showToast('Pilih permintaan portal yang akan diterima.', 'error');
-      payload.items = Array.from(document.querySelectorAll('.pen-ticket-qty')).map(input => ({noItem: Number(input.dataset.noItem), jumlah: Number(input.value || 0)})).filter(item => item.jumlah > 0);
+      payload.items = Array.from(document.querySelectorAll('.pen-ticket-qty')).map(input => { const row = input.closest('tr'), ticketItem = ticketReceiptOptions.find(item => String(item.kodeTiket) === String(payload.kodeTiket) && Number(item.noItem) === Number(input.dataset.noItem)); return {noItem: Number(input.dataset.noItem), namaBarang: ticketItem && ticketItem.namaBarang || `Item ${input.dataset.noItem}`, jumlah: Number(input.value || 0), batch: row.querySelector('[data-receipt-batch]').value.trim(), tanggalKadaluarsa: row.querySelector('[data-receipt-expiry]').value}; }).filter(item => item.jumlah > 0);
       if (!payload.items.length) return showToast('Isi jumlah untuk minimal satu barang yang benar-benar diterima.', 'error');
     } else {
-      payload.items = [{namaBarang: document.getElementById('penNamaBarang').value.trim(), jumlah: Number(document.getElementById('penJumlah').value), satuan: document.getElementById('penSatuan').value.trim(), kategori: document.getElementById('penKategori').value}];
-      document.querySelectorAll('.pen-extra-row').forEach(row => payload.items.push({namaBarang: row.querySelector('.pen-extra-name').value.trim(), jumlah: Number(row.querySelector('.pen-extra-qty').value || 0), satuan: row.querySelector('.pen-extra-unit').value.trim(), kategori: row.querySelector('.pen-extra-category').value}));
+      payload.items = [{namaBarang: document.getElementById('penNamaBarang').value.trim(), jumlah: Number(document.getElementById('penJumlah').value), satuan: document.getElementById('penSatuan').value.trim(), kategori: document.getElementById('penKategori').value, batch: document.getElementById('penBatchPrimary').value.trim(), tanggalKadaluarsa: document.getElementById('penExpiryPrimary').value}];
+      document.querySelectorAll('.pen-extra-row').forEach(row => payload.items.push({namaBarang: row.querySelector('.pen-extra-name').value.trim(), jumlah: Number(row.querySelector('.pen-extra-qty').value || 0), satuan: row.querySelector('.pen-extra-unit').value.trim(), kategori: row.querySelector('.pen-extra-category').value, batch: row.querySelector('[data-receipt-batch]').value.trim(), tanggalKadaluarsa: row.querySelector('[data-receipt-expiry]').value}));
       payload.items = payload.items.filter(item => item.jumlah > 0);
       if (!payload.items.length) return showToast('Isi jumlah untuk minimal satu barang yang diterima.', 'error');
+    }
+    for (const item of payload.items) {
+      if (item.batch && item.batch.length > 120) return showToast(`Nomor batch barang ${item.namaBarang || `item ${item.noItem}`} maksimal 120 karakter.`, 'error');
+      if (isOvkWarehouseClient(payload.kodeGudang, payload.kodeUnit) && (!item.tanggalKadaluarsa || item.tanggalKadaluarsa < todayJakarta())) return showToast(`Isi tanggal kedaluwarsa yang belum lewat untuk ${item.namaBarang || `item ${item.noItem}`} di gudang OVK.`, 'error');
     }
     await kirimAksiStok(payload, async function(result, submittedPayload) {
       document.getElementById('formPenerimaan').reset();
@@ -4762,6 +4769,7 @@
       applyStockDateEntryMode();
       toggleReceiptSource();
       updateSubGudangPilih('penUnit', 'penGudang');
+      updateReceiptOvkFields();
       tutupModal('modalPenerimaan');
       ticketReceiptOptionsLoaded = false;
       ticketReceiptOptionsLoadedAt = 0;
