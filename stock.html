@@ -1907,7 +1907,7 @@
         })),
         ...(tickets.data || []).filter(row => Number(row.sisaDisetujui) > 0).map(row => ({
           id: row.kodeTiket, status: 'RECEIPT', date: followDate(row.tglDibutuhkan), detail: row.namaBarang + ' · sisa ' + formatNumber(row.sisaDisetujui) + ' ' + row.satuan,
-          locations: [[row.kodeUnit, row.kodeGudang]], tab: 'transaksi'
+          locations: [[row.kodeUnit, row.kodeGudang]], tab: 'transaksi', receiptRows: (tickets.data || []).filter(item => item.kodeTiket === row.kodeTiket)
         })),
         ...(opname.data || []).filter(row => ['DRAFT', 'DIAJUKAN'].includes(row.status)).map(row => ({
           id: row.idOpname, status: row.status, date: followDate(row.dibuatPada), detail: formatNumber(row.jumlahBelumDihitung || 0) + ' belum dihitung',
@@ -1946,11 +1946,18 @@
         return;
       }
       source.value = 'PERMINTAAN_ACC';
-      await ubahSumberPenerimaan();
+      await ticketReceiptOptionsLoading;
+      if (!ticketReceiptOptions.some(item => String(item.kodeTiket) === String(row.id))) {
+        ticketReceiptOptions.push(...row.receiptRows);
+      }
+      if (![...ticket.options].some(option => option.value === String(row.id))) {
+        ticket.add(new Option(row.id, row.id));
+      }
       ticket.value = row.id;
+      toggleReceiptSource();
       pilihTiketPenerimaan();
       sinkronkanKontrolPencarian(ticket);
-      if (!ticket.value) showToast('Tiket sudah tidak tersedia untuk diterima. Muat ulang antrean.', 'error');
+      ticket._searchableControl?.input.blur();
       return;
     }
     if (row.tab === 'history') {
