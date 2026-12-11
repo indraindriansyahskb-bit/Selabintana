@@ -265,6 +265,9 @@
     .item-suggest-name { display:block; font-weight:700; line-height:1.35; overflow-wrap:anywhere; }
     .item-suggest-meta { display:block; margin-top:3px; color:var(--erp-text-muted); font-size:11px; }
     .item-suggest-empty { padding:13px 12px; color:var(--erp-text-muted); font-size:12px; }
+    .stock-follow-up { padding:16px; margin-bottom:16px; border:1px solid #d5e8d8; border-radius:12px; background:#f5faf6; }
+    .stock-follow-up h2 { margin:0 0 10px; font-size:14px; color:var(--erp-primary); }
+    .stock-follow-up div { display:flex; gap:8px; flex-wrap:wrap; }
     /* TOAST NOTIFICATION STYLING */
     #toast-container { position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
     .toast { min-width: 250px; background: #ffffff; border-left: 4px solid var(--erp-primary); box-shadow: 0 4px 15px rgba(0,0,0,0.15); padding: 14px 18px; border-radius: 4px; display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 600; opacity: 0; transform: translateX(100%); transition: all 0.3s; pointer-events: auto; }
@@ -551,6 +554,25 @@
 
       <!-- TAB 2: MENU TRANSAKSI STOK -->
       <div id="tabTransaksiView" role="tabpanel" aria-labelledby="tabTransaksiBtn" style="display: none;">
+        <section id="stockFollowUp" class="stock-follow-up" hidden aria-label="Tindak lanjut stok">
+          <h2>Tindak lanjut stok</h2>
+          <div class="erp-filter-bar">
+            <div class="erp-filter-group"><label for="followUnit">Unit / Farm</label><select id="followUnit"></select></div>
+            <div class="erp-filter-group"><label for="followWarehouse">Gudang</label><select id="followWarehouse"></select></div>
+            <div class="erp-filter-group"><label for="followFrom">Dari tanggal</label><input id="followFrom" type="date"></div>
+            <div class="erp-filter-group"><label for="followTo">Sampai tanggal</label><input id="followTo" type="date"></div>
+            <div class="erp-filter-group"><label for="followStatus">Status</label><select id="followStatus"></select></div>
+            <button type="button" class="btn btn-primary" id="followLoad">Muat antrean</button>
+          </div>
+          <p id="followMessage" role="status">Muat antrean untuk melihat pekerjaan yang masih terbuka. Tanggal tiket memakai tanggal dibutuhkan; tanggal selisih memakai waktu pemeriksaan.</p>
+          <div id="followResults" class="erp-table-responsive" style="display:block;margin:10px 0"></div>
+          <div>
+            <button type="button" class="btn btn-outline" onclick="switchTab('history')">Riwayat mutasi</button>
+            <button type="button" class="btn btn-outline" onclick="switchTab('stocktake')">Sesi stok opname</button>
+            <button type="button" class="btn btn-outline" onclick="switchTab('reconciliation')">Periksa selisih stok</button>
+            <button type="button" class="btn btn-outline" onclick="switchTab('koreksiHistory')">Riwayat koreksi</button>
+          </div>
+        </section>
         <div class="erp-card">
           <div class="erp-card-header">
             <div class="erp-card-title"><i class="fa-solid fa-right-left"></i> Pusat Eksekusi Transaksi Gudang</div>
@@ -1537,7 +1559,15 @@
     }
   }
 
-  async function muatModeTanggalTransaksi() {
+  let stockDateModeRequest;
+  function muatModeTanggalTransaksi() {
+    if (!stockDateModeRequest) {
+      stockDateModeRequest = fetchModeTanggalTransaksi().finally(() => { stockDateModeRequest = null; });
+    }
+    return stockDateModeRequest;
+  }
+
+  async function fetchModeTanggalTransaksi() {
     if (!sesiUser.token) return;
     try {
       const response = await postPayload({action: 'getStockDateEntryMode', token: sesiUser.token});
@@ -1672,6 +1702,7 @@
   }
 
   async function periksaSesiAktif() {
+    const startedAt = performance.now();
     const message = document.getElementById('sessionGateMessage');
     const retry = document.getElementById('sessionRetryButton');
     retry.style.display = 'none';
@@ -1694,12 +1725,13 @@
       if (sesiUser.customAccessConfigured && (!Array.isArray(sesiUser.modulesAccess) || sesiUser.modulesAccess.indexOf('stock') < 0)) { location.replace('index.html'); return; }
       document.getElementById('sessionGate').style.display = 'none';
       tampilkanDashboard(locationsRequest);
+      performance.measure("Manajemen Stok: validasi hingga dashboard", {start: startedAt, end: performance.now()});
     } catch (error) {
       message.textContent = 'Sesi belum dapat diperiksa karena koneksi bermasalah. Coba lagi atau kembali ke halaman masuk.';
       retry.style.display = 'block';
     }
   }
-  window.addEventListener('load', periksaSesiAktif);
+  document.addEventListener('DOMContentLoaded', periksaSesiAktif, {once: true});
 
   function tampilkanDashboard(initialLocations) {
     document.getElementById('mainPanel').style.display = 'flex';
@@ -1793,6 +1825,151 @@
     finally { button.disabled = false; }
   }
 
+  const followStatuses = {
+    PENDING_ADMIN: 'Mutasi menunggu persetujuan', ACC_ADMIN: 'Mutasi dalam perjalanan',
+    RECEIPT: 'Penerimaan belum lengkap', DRAFT: 'Opname belum selesai dihitung',
+    DIAJUKAN: 'Opname menunggu persetujuan', DIFFERENCE: 'Selisih perlu diperiksa'
+  };
+  let followRows = [], followLoaded = false, followUnavailable = [];
+  const followField = id => document.getElementById(id);
+  function followKey(value) { return String(value || '').trim().toLowerCase(); }
+  function followDate(value) {
+    const raw = String(value || '');
+    const iso = raw.match(/^\d{4}-\d{2}-\d{2}/);
+    if (iso) return iso[0];
+    const local = raw.match(/^(\d{2})[/-](\d{2})[/-](\d{4})/);
+    return local ? [local[3], local[2], local[1]].join('-') : '';
+  }
+
+  function followOptions(id, label, entries) {
+    const select = followField(id);
+    const previous = select.value;
+    select.replaceChildren(new Option(label, ''), ...entries.map(([key, name]) => new Option(name, key)));
+    if ([...select.options].some(option => option.value === previous)) select.value = previous;
+  }
+
+  function renderFollowRows() {
+    if (!followLoaded) return;
+    const unit = followField('followUnit').value;
+    const warehouse = followField('followWarehouse').value;
+    const status = followField('followStatus').value;
+    const from = followField('followFrom').value;
+    const to = followField('followTo').value;
+    const result = followField('followResults');
+    if (from && to && from > to) {
+      result.replaceChildren();
+      followField('followMessage').textContent = 'Tanggal awal harus sebelum atau sama dengan tanggal akhir.';
+      return;
+    }
+    const filtered = followRows.map((row, index) => ({...row, index})).filter(row =>
+      row.locations.some(([u, w]) => (!unit || followKey(u) === unit) && (!warehouse || followKey(w) === warehouse)) &&
+      (!status || row.status === status) && (!(from || to) || (row.date && (!from || row.date >= from) && (!to || row.date <= to)))
+    );
+    const missing = followUnavailable.length ? ' Sumber gagal dimuat: ' + followUnavailable.join(', ') + '.' : '';
+    followField('followMessage').textContent = filtered.length + ' dari ' + followRows.length + ' pekerjaan.' + missing;
+    result.innerHTML = filtered.length ? `<table class="erp-table"><thead><tr><th>Referensi</th><th>Lokasi</th><th>Tanggal</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${filtered.map(row =>
+      `<tr><td><b>${escapeHtml(row.id)}</b><br><small>${escapeHtml(row.detail)}</small></td><td>${row.locations.map(location => escapeHtml(location.filter(Boolean).join(' / ') || '—')).join('<br>')}</td><td>${escapeHtml(row.date || '—')}</td><td><span class="badge badge-info">${escapeHtml(followStatuses[row.status])}</span></td><td><button type="button" class="btn btn-outline btn-sm" data-follow-row="${row.index}">Tinjau</button></td></tr>`
+    ).join('')}</tbody></table>` : '<p style="padding:12px">Tidak ada pekerjaan yang cocok.</p>';
+  }
+
+  function updateFollowWarehouses() {
+    const unit = followField('followUnit').value;
+    const locations = followRows.flatMap(row => row.locations).filter(([u]) => !unit || followKey(u) === unit);
+    followOptions('followWarehouse', 'Semua gudang', [...new Map(locations.filter(([, w]) => w && w !== '-').map(([, w]) => [followKey(w), w])).entries()].sort());
+    renderFollowRows();
+  }
+
+  async function loadFollowQueue() {
+    if (!sesiUser.isAdmin) return;
+    const button = followField('followLoad');
+    if (button.disabled) return;
+    button.disabled = true;
+    followField('followMessage').textContent = 'Memuat sumber antrean…';
+    const sources = [
+      ['Mutasi', 'getPendingTransfers'],
+      ['Penerimaan', 'getApprovedTicketReceipts', {useCase: 'BATCH_RECEIPT'}],
+      ['Stok opname', 'loadStocktake'],
+      ['Rekonsiliasi', 'getStockReconciliation']
+    ];
+    try {
+      const results = await Promise.allSettled(sources.map(async ([label, action, extra]) => {
+        const response = await postPayload({action, ...extra, token: sesiUser.token});
+        const data = await response.json();
+        if (cekSesiBerakhir(data) || data.status !== 'success') throw new Error(label);
+        return data;
+      }));
+      followUnavailable = sources.filter((_, i) => results[i].status === 'rejected').map(([label]) => label);
+      const [transfers, tickets, opname, reconciliation] = results.map(result => result.value || {});
+      followRows = [
+        ...(transfers.data || []).filter(row => ['PENDING_ADMIN', 'ACC_ADMIN'].includes(row.status)).map(row => ({
+          id: row.idTransfer, status: row.status, date: followDate(row.tgl), detail: row.namaBarang,
+          locations: [[row.unitAsal, row.gudangAsal], [row.unitTujuan, row.gudangTujuan]], tab: 'history'
+        })),
+        ...(tickets.data || []).filter(row => Number(row.sisaDisetujui) > 0).map(row => ({
+          id: row.kodeTiket, status: 'RECEIPT', date: followDate(row.tglDibutuhkan), detail: row.namaBarang + ' · sisa ' + formatNumber(row.sisaDisetujui) + ' ' + row.satuan,
+          locations: [[row.kodeUnit, row.kodeGudang]], tab: 'transaksi'
+        })),
+        ...(opname.data || []).filter(row => ['DRAFT', 'DIAJUKAN'].includes(row.status)).map(row => ({
+          id: row.idOpname, status: row.status, date: followDate(row.dibuatPada), detail: formatNumber(row.jumlahBelumDihitung || 0) + ' belum dihitung',
+          locations: [[row.kodeUnit, row.kodeGudang]], tab: 'stocktake'
+        })),
+        ...(reconciliation.data || []).map(row => ({
+          id: row.kodeBarang, status: 'DIFFERENCE', date: followDate(reconciliation.waktuPemeriksaan), detail: row.namaBarang,
+          locations: [[row.kodeUnit, row.kodeGudang]], tab: 'reconciliation'
+        }))
+      ].sort((a, b) => b.date.localeCompare(a.date));
+      followLoaded = true;
+      followOptions('followUnit', 'Semua unit', [...new Map(followRows.flatMap(row => row.locations).filter(([u]) => u && u !== '-').map(([u]) => [followKey(u), u])).entries()].sort());
+      updateFollowWarehouses();
+      button.textContent = 'Muat ulang';
+    } finally { button.disabled = false; }
+  }
+
+  followOptions('followUnit', 'Semua unit', []);
+  followOptions('followWarehouse', 'Semua gudang', []);
+  followOptions('followStatus', 'Semua status', Object.entries(followStatuses));
+  followField('followUnit').addEventListener('change', updateFollowWarehouses);
+  ['followWarehouse', 'followStatus', 'followFrom', 'followTo'].forEach(id => followField(id).addEventListener('change', renderFollowRows));
+  followField('followLoad').addEventListener('click', loadFollowQueue);
+  followField('followResults').addEventListener('click', async event => {
+    const button = event.target.closest('[data-follow-row]');
+    const row = button && followRows[Number(button.dataset.followRow)];
+    if (!row) return;
+    if (row.tab === 'transaksi') {
+      await bukaModalPenerimaan();
+      const source = followField('penSumber');
+      const ticket = followField('penTicketItem');
+      if (source.value === 'PERMINTAAN_ACC' && ticket.value === row.id) return;
+      if (source.value === 'PERMINTAAN_ACC' && ticket.value || followField('penNamaBarang').value ||
+          followField('penJumlah').value || followField('penSupplier').value || document.querySelector('.pen-extra-row')) {
+        showToast('Selesaikan isian penerimaan yang terbuka sebelum memilih tiket lain.', 'error');
+        return;
+      }
+      source.value = 'PERMINTAAN_ACC';
+      await ubahSumberPenerimaan();
+      ticket.value = row.id;
+      pilihTiketPenerimaan();
+      sinkronkanKontrolPencarian(ticket);
+      if (!ticket.value) showToast('Tiket sudah tidak tersedia untuk diterima. Muat ulang antrean.', 'error');
+      return;
+    }
+    if (row.tab === 'history') {
+      followField('filterTransferSearch').value = row.id;
+      followField('filterTransferStatus').value = row.status;
+    }
+    if (row.tab === 'stocktake') {
+      followField('stocktakeSearch').value = row.id;
+      followField('stocktakeStatusFilter').value = row.status;
+    }
+    switchTab(row.tab);
+    if (row.tab === 'reconciliation') await muatRekonsiliasiStok(true);
+  });
+
+  function renderTindakLanjutStok() {
+    const panel = document.getElementById('stockFollowUp');
+    panel.hidden = !sesiUser.isAdmin;
+  }
+
   function switchTab(tab) {
     const roleName = String(sesiUser.roleAccess || '').toUpperCase();
     const temporaryOpeningStaff = roleName === 'STAFF_OPERASIONAL' && todayJakarta() <= '2026-11-30';
@@ -1817,7 +1994,7 @@
     document.getElementById('currentPageTitle').textContent = tab === 'koreksi' && openingOnlyStockRole ? 'Masukan Saldo Awal' : tabs[tab][2];
     if (tab === 'history') muatPendingTransfers();
     if (tab === 'koreksi') muatMasterBarangKategori();
-    if (tab === 'transaksi') muatModeTanggalTransaksi();
+    if (tab === 'transaksi') { renderTindakLanjutStok(); muatModeTanggalTransaksi(); }
     if (tab === 'historyBarang') { populateStockItemHistoryUnits(); populateStockItemHistoryItems(); }
     if (tab === 'masterBarang') muatTabelMasterBarang();
     if (tab === 'duplicateNames') muatDaftarNamaGanda();
@@ -3571,6 +3748,7 @@
   }
 
   async function muatMasterStokBarang() {
+    const startedAt = performance.now();
     try {
       const res = await postPayload({action: 'getStokBarang', token: sesiUser.token});
       const json = await res.json();
@@ -3582,6 +3760,7 @@
         populateBarangKoreksi();
         populateFilterBarangDatalist();
         populateStockItemHistoryItems();
+        performance.measure("Manajemen Stok: muat dan tampilkan data stok", {start: startedAt, end: performance.now()});
       }
     } catch(e) { showToast('Gagal memuat stok terkini.', 'error'); }
   }
