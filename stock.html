@@ -3867,7 +3867,7 @@
     displayedJournalRows = data.slice();
 
     let html = `<table class="erp-table"><thead><tr>
-      <th>No</th><th>Waktu Transaksi</th><th>Kode</th><th>Nama Barang</th><th>Jenis</th><th>Masuk</th><th>Keluar</th><th>Running Stok</th><th>Satuan</th><th>Unit / Gudang</th><th>Batch</th><th>Kedaluwarsa</th><th>Lokasi / Peruntukan</th><th>Keterangan Detail</th><th>Formulir</th>
+      <th>No</th><th>Waktu / ID Transaksi</th><th>Kode</th><th>Nama Barang</th><th>Jenis</th><th>Masuk (+)</th><th>Keluar (−)</th><th>Saldo sebelum → sesudah</th><th>Satuan</th><th>Unit / Gudang</th><th>Batch</th><th>Kedaluwarsa</th><th>Lokasi / Peruntukan</th><th>Keterangan Detail</th><th>Formulir</th>
     </tr></thead><tbody>`;
 
     data.forEach((item, idx) => {
@@ -3884,7 +3884,7 @@
         <td><span class="badge ${tipe === 'MASUK' ? 'badge-success' : 'badge-danger'}">${escapeHtml(item.tipeMutasi)}</span></td>
         <td class="mono" style="color:#047857; font-weight:600;">${mas > 0 ? formatNumber(mas) : '-'}</td>
         <td class="mono" style="color:#b91c1c; font-weight:600;">${kel > 0 ? formatNumber(kel) : '-'}</td>
-        <td class="mono" style="font-weight:700; color:var(--erp-primary);">${formatNumber(item.saldoSetelah)}</td>
+        <td class="mono" style="white-space:nowrap;color:var(--erp-primary);">${formatNumber(Number(item.saldoSetelah) - mas + kel)} → <b>${formatNumber(item.saldoSetelah)}</b></td>
         <td>${escapeHtml(item.satuan)}</td>
         <td>${escapeHtml(item.kodeUnit)} <small style="color:var(--erp-text-muted);">(${escapeHtml(item.kodeGudang)})</small></td>
         <td>${escapeHtml(item.batch || '-')}</td>
@@ -5072,7 +5072,11 @@
       tutupModal('modalPenerimaan');
       ticketReceiptOptionsLoaded = false;
       ticketReceiptOptionsLoadedAt = 0;
-      void Promise.allSettled([muatJurnalTransaksiBarang(), muatMasterStokBarang(), muatTiketPenerimaan(true)]);
+      const refreshTasks = [muatJurnalTransaksiBarang(), muatMasterStokBarang()];
+      if (submittedPayload.sumberPenerimaan === 'PERMINTAAN_ACC') refreshTasks.push(muatTiketPenerimaan(true));
+      if (appliedStockSnapshotFilters) refreshTasks.push(muatStockSnapshot());
+      if (loadedStockItemHistoryFilters) refreshTasks.push(muatRiwayatBarangStock());
+      void Promise.allSettled(refreshTasks);
       if (!result.duplicate) tampilkanBuktiTransaksi({
         judul: 'Bukti Penerimaan Barang', idTransaksi: result.idTransaksi || submittedPayload.idTransaksi,
         waktu: new Date(`${submittedPayload.tanggalTransaksi}T12:00:00+07:00`).toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), status: 'Tercatat',
