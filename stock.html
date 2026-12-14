@@ -721,9 +721,9 @@
 
       <div id="tabReconciliationView" role="tabpanel" aria-labelledby="tabReconciliationBtn" style="display:none;">
         <div class="erp-card">
-          <div class="erp-card-header"><div class="erp-card-title"><i class="fa-solid fa-scale-balanced"></i> Rekonsiliasi Saldo Sistem dan Jurnal</div><button type="button" class="btn btn-primary" onclick="muatRekonsiliasiStok(true)"><i class="fa-solid fa-arrows-rotate"></i> Periksa Sekarang</button></div>
+          <div class="erp-card-header"><div class="erp-card-title"><i class="fa-solid fa-scale-balanced"></i> Rekonsiliasi Stok</div><button type="button" class="btn btn-primary" onclick="muatRekonsiliasiStok(true)"><i class="fa-solid fa-arrows-rotate"></i> Periksa Sekarang</button></div>
           <div class="erp-card-body">
-            <p style="margin:0 0 14px;color:var(--erp-text-muted);font-size:12px;line-height:1.6;">Pemeriksaan baca-saja ini membandingkan saldo pada data stok dengan saldo hasil jurnal: saldo awal + barang masuk − barang keluar. Baris transaksi pembalik tetap diperhitungkan bersama transaksi asal. Laporan tidak mengubah saldo maupun riwayat.</p>
+            <p style="margin:0 0 14px;color:var(--erp-text-muted);font-size:12px;line-height:1.6;">Saldo Sistem menjadi acuan tampilan. Pemeriksaan jurnal tetap menandai transaksi atau lokasi stok yang perlu ditinjau.</p>
             <div id="reconciliationSummary" aria-live="polite"><p style="padding:16px;color:var(--erp-text-muted);">Pilih Periksa Sekarang untuk membandingkan seluruh saldo.</p></div>
             <div id="reconciliationResults" class="erp-table-responsive" aria-live="polite"></div>
           </div>
@@ -778,6 +778,7 @@
               <div style="padding:12px;border:1px solid var(--erp-border-light);border-radius:8px;background:#f0fdf4;"><small>Total masuk</small><div id="stockItemHistoryIn" class="mono" style="margin-top:4px;font-weight:700;color:#047857;"></div></div>
               <div style="padding:12px;border:1px solid var(--erp-border-light);border-radius:8px;background:#fff7ed;"><small>Total keluar</small><div id="stockItemHistoryOut" class="mono" style="margin-top:4px;font-weight:700;color:#b45309;"></div></div>
               <div style="padding:12px;border:1px solid #b7d9c2;border-radius:8px;background:#eaf4ec;"><small>Saldo akhir periode</small><div id="stockItemHistoryClosing" class="mono" style="margin-top:4px;font-weight:800;color:var(--erp-primary);"></div></div>
+              <div id="stockItemHistoryCurrentCard" hidden style="padding:12px;border:1px solid #b7d9c2;border-radius:8px;background:#eaf4ec;"><small>Saldo sistem saat ini</small><div id="stockItemHistoryCurrent" class="mono" style="margin-top:4px;font-weight:800;color:var(--erp-primary);"></div></div>
             </div>
             <div id="containerStockItemHistory" class="erp-table-responsive" aria-live="polite"><p style="padding:18px;color:var(--erp-text-muted);">Isi filter lalu pilih Tampilkan History.</p></div>
           </div>
@@ -1173,6 +1174,7 @@
         <div class="form-group"><label for="trUnitTujuan">Unit Farm Tujuan</label><select id="trUnitTujuan" onchange="updateSubGudangPilih('trUnitTujuan', 'trGudangTujuan')" required></select></div>
         <div class="form-group"><label for="trGudangTujuan">Gudang Tujuan</label><select id="trGudangTujuan" required></select></div>
       </div>
+      <p id="trDestinationHint" class="form-hint" aria-live="polite"></p>
       <div class="form-group"><label for="trJumlah">Jumlah Transfer</label><input type="number" id="trJumlah" min="0.001" max="1000000000" step="any" aria-describedby="trSaldoTersedia" required></div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:15px;">
         <button type="button" onclick="tutupModal('modalTransfer')" class="btn btn-outline">Batal</button>
@@ -1299,6 +1301,7 @@
   const LEGACY_SESSION_KEYS = ['portal_user_session', 'stok_app_user_session'];
 
   let sesiUser = {}; let masterUnits = []; let allUnits = []; let masterGudang = []; let rawJurnalData = []; let displayedJournalRows = []; let rawStokList = []; let stockDateEntryUnlocked = false; let bulkOpeningAccessEnabled = false;
+  let transferDestinations = null;
   let masterKandangRows = [];
   let rawStockSnapshot = []; let appliedStockSnapshotFilters = null; let stockItemHistoryLoading = false; let loadedStockItemHistory = null; let loadedStockItemHistoryFilters = null; let transferRows = []; let ticketReceiptOptions = []; let ticketReceiptOptionsLoaded = false; let ticketReceiptOptionsLoadedAt = 0; let ticketReceiptOptionsLoading = null; let technicianTransferOptions = []; let stockTransactionIds = Object.create(null); let allowedGudang = [];
   let jurnalLoaded = false; let stockAuditLoaded = false; let correctionHistoryLoaded = false; let stockReconciliationLoaded = false; let stocktakeSessions = []; let stocktakeReportHistory = []; let stockSnapshotPage = 1; const stockSnapshotPageSize = 50;
@@ -1790,7 +1793,7 @@
       return;
     }
     try {
-      const locationsRequest = String(saved.roleAccess || '').toUpperCase() === 'ADMIN_TEKNISI' ? null : postPayload({action: 'getUnitsAndGudang', token: saved.token}).then(response => response.json()).catch(error => ({status: 'error', message: error.message || 'Koneksi gagal'}));
+      const locationsRequest = String(saved.roleAccess || '').toUpperCase() === 'ADMIN_TEKNISI' ? null : postPayload({action: 'getUnitsAndGudang', token: saved.token, includeTransferDestinations: true}).then(response => response.json()).catch(error => ({status: 'error', message: error.message || 'Koneksi gagal'}));
       const response = await postPayload({action: 'validateSession', token: saved.token});
       const result = await response.json();
       if (result.status !== 'success' || !result.userData) {
@@ -2104,10 +2107,11 @@
   async function muatMetaUnitsGudang(initialData) {
     setConnectionStatus('loading', 'Menghubungkan…');
     try {
-      const json = initialData ? await initialData : await (async () => { const res = await postPayload({action: 'getUnitsAndGudang', token: sesiUser.token}); return res.json(); })();
+      const json = initialData ? await initialData : await (async () => { const res = await postPayload({action: 'getUnitsAndGudang', token: sesiUser.token, includeTransferDestinations: true}); return res.json(); })();
       if (cekSesiBerakhir(json)) return;
       if (json.status === "success") { 
         masterUnits = json.units; allUnits = json.allUnits || json.units; masterGudang = json.gudang || []; allowedGudang = json.gudangDiizinkan || masterGudang;
+        transferDestinations = Array.isArray(json.transferDestinations) ? json.transferDestinations : null;
         populateUnitDropdowns(); 
         aktifkanPencarianSelectBarang();
         populateStockViewFilters();
@@ -2860,11 +2864,14 @@
       document.getElementById('stockItemHistoryIn').textContent = `${formatNumber(summary.jumlahMasuk)} ${unit}`;
       document.getElementById('stockItemHistoryOut').textContent = `${formatNumber(summary.jumlahKeluar)} ${unit}`;
       document.getElementById('stockItemHistoryClosing').textContent = `${formatNumber(summary.saldoAkhirPeriode)} ${unit}`;
+      const hasSystemBalance = summary.saldoSistemSaatIni != null;
+      document.getElementById('stockItemHistoryCurrent').textContent = hasSystemBalance ? `${formatNumber(summary.saldoSistemSaatIni)} ${unit}` : '';
+      document.getElementById('stockItemHistoryCurrentCard').hidden = !hasSystemBalance;
       document.getElementById('stockItemHistorySummary').style.display = 'grid';
       const unitLabel = getStockItemHistorySelectLabel('stockItemHistoryUnit', filters.kodeUnit);
       const warehouseLabel = getStockItemHistorySelectLabel('stockItemHistoryWarehouse', filters.kodeGudang);
       const itemLabel = getStockItemHistorySelectLabel('stockItemHistoryItem', filters.kodeBarang);
-      document.getElementById('stockItemHistoryHint').textContent = `${unitLabel} · ${warehouseLabel} · ${itemLabel} · Periode ${result.tglAwal} s.d. ${result.tglAkhir} · ${(result.data || []).length} transaksi`;
+      document.getElementById('stockItemHistoryHint').textContent = `${unitLabel} · ${warehouseLabel} · ${itemLabel} · Periode ${result.tglAwal} s.d. ${result.tglAkhir} · ${(result.data || []).length} transaksi${hasSystemBalance ? ' · Saldo periode ditelusuri mundur dari saldo sistem saat ini.' : ''}`;
       loadedStockItemHistory = result;
       loadedStockItemHistoryFilters = filters;
       renderRiwayatBarangStock(result.data || [], unit, result.summary || {});
@@ -2942,6 +2949,7 @@
         blank(),
         ['RINGKASAN SALDO PERIODE', ...Array(colCount - 1).fill('')],
         ['Saldo awal periode', Number(summary.saldoAwalPeriode || 0), '', 'Total masuk', Number(summary.jumlahMasuk || 0), '', 'Total keluar', Number(summary.jumlahKeluar || 0), '', 'Saldo akhir periode', Number(summary.saldoAkhirPeriode || 0), '', 'Satuan', safeExportText(unit)],
+        ...(summary.saldoSistemSaatIni != null ? [['Saldo sistem saat ini', Number(summary.saldoSistemSaatIni), '', 'Saldo periode ditelusuri mundur dari saldo sistem saat ini.', ...Array(colCount - 4).fill('')]] : []),
         blank(),
         ['RINCIAN TRANSAKSI', ...Array(colCount - 1).fill('')],
         ['No', 'Waktu', 'Jenis', 'Asal / Tujuan / Rincian', 'Masuk', 'Keluar', 'Saldo Sebelum', 'Saldo Sesudah', 'Keterangan', 'ID Transaksi', 'Pelaku', 'Batch', 'Kedaluwarsa', 'Status']
@@ -3002,8 +3010,13 @@
   function updateSubGudangPilih(unitSelectId, gudangSelectId) {
     const unitKode = document.getElementById(unitSelectId).value;
     const gudangSelect = document.getElementById(gudangSelectId);
-    let listG = masterGudang.filter(g => String(g.kodeUnit).toLowerCase() === unitKode.toLowerCase() && (gudangSelectId === 'trGudangTujuan' || clientCanAccessWarehouse(g.kodeUnit, g.kodeGudang)));
-    gudangSelect.innerHTML = listG.length > 0 ? '<option value="">-- Pilih Gudang --</option>' + listG.map(g => `<option value="${escapeHtml(g.kodeGudang)}">${escapeHtml(g.namaGudang)}</option>`).join('') : '<option value="">-- Tidak ada gudang --</option>';
+    const isTransferDestination = gudangSelectId === 'trGudangTujuan';
+    const source = isTransferDestination && transferDestinations ? transferDestinations : masterGudang;
+    const locationKey = value => String(value || '').trim().toLowerCase();
+    const previous = gudangSelect.value;
+    const listG = source.filter(g => unitKode && locationKey(g.kodeUnit) === locationKey(unitKode) && (isTransferDestination || clientCanAccessWarehouse(g.kodeUnit, g.kodeGudang)));
+    gudangSelect.innerHTML = listG.length > 0 ? '<option value="">-- Pilih Gudang --</option>' + listG.map(g => `<option value="${escapeHtml(g.kodeGudang)}">${escapeHtml(g.namaGudang || g.kodeGudang)}</option>`).join('') : `<option value="">${isTransferDestination && !unitKode ? '-- Pilih farm tujuan dahulu --' : '-- Tidak ada gudang --'}</option>`;
+    if (isTransferDestination && listG.some(g => String(g.kodeGudang) === previous)) gudangSelect.value = previous;
     if (gudangSelectId === 'penGudang') updateReceiptOvkFields();
   }
 
@@ -3931,7 +3944,18 @@
     if (!unitSelect) return;
     let originUnit = sesiUser.unitLokasi || '';
     try { const source = JSON.parse(document.getElementById('trBarangAsal').value); if (source && source.kodeUnit) originUnit = source.kodeUnit; } catch (error) {}
-    const targetList = allUnits.filter(unit => String(unit.kodeUnit).toLowerCase() !== String(originUnit).toLowerCase());
+    const locationKey = value => String(value || '').trim().toLowerCase();
+    const targetMap = new Map();
+    (transferDestinations || masterGudang).forEach(warehouse => {
+      const key = locationKey(warehouse.kodeUnit);
+      if (!key || key === locationKey(originUnit) || targetMap.has(key) || !warehouse.kodeGudang) return;
+      const unit = allUnits.find(entry => locationKey(entry.kodeUnit) === key);
+      targetMap.set(key, {kodeUnit: warehouse.kodeUnit, namaUnit: warehouse.namaUnit || unit?.namaUnit || warehouse.kodeUnit});
+    });
+    const targetList = [...targetMap.values()].sort((a, b) => a.namaUnit.localeCompare(b.namaUnit, 'id'));
+    const hint = document.getElementById('trDestinationHint');
+    if (hint) hint.textContent = !targetList.length && String(sesiUser.roleAccess || '').toUpperCase() !== 'ADMIN_TEKNISI'
+      ? 'Belum ada farm tujuan yang dapat dimuat. Tutup dan buka kembali form untuk memuat ulang.' : '';
     const current = unitSelect.value;
     unitSelect.innerHTML = '<option value="">-- Pilih Unit Farm Tujuan --</option>' + targetList.map(unit => `<option value="${escapeHtml(unit.kodeUnit)}">${escapeHtml(unit.namaUnit)}</option>`).join('');
     if (targetList.some(unit => String(unit.kodeUnit) === current)) unitSelect.value = current;
@@ -4376,17 +4400,15 @@
       ['Jurnal tidak valid', summary.jurnalTidakValid], ['Tanggal masa depan', summary.jurnalTanggalMasaDepan],
       ['Baris stok tidak valid', summary.saldoStokTidakValid], ['Jurnal tanpa ID', summary.jurnalTanpaIdTransaksi], ['ID transaksi ganda', summary.idTransaksiGanda]
     ];
-    summaryElement.innerHTML = `<div style="padding:14px;border:1px solid ${border};border-radius:8px;background:${background};color:${tone};margin-bottom:12px;"><b>${needsReview ? 'Perlu pemeriksaan' : 'Saldo sistem dan jurnal sesuai'}</b><div style="font-size:11px;margin-top:4px;">Diperiksa ${escapeHtml(result.waktuPemeriksaan || '-')} · ${Number(summary.barisStokDiperiksa || 0)} baris stok diperiksa · selisih dihitung dari saldo jurnal dikurangi saldo sistem.</div></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-bottom:14px;">${cards.map(card => `<div style="padding:10px;border:1px solid var(--erp-border-light);border-radius:7px;background:#fff;"><small style="display:block;color:var(--erp-text-muted);">${escapeHtml(card[0])}</small><b class="mono" style="display:block;margin-top:4px;">${Number(card[1] || 0)}</b></div>`).join('')}</div>`;
+    summaryElement.innerHTML = `<div style="padding:14px;border:1px solid ${border};border-radius:8px;background:${background};color:${tone};margin-bottom:12px;"><b>${needsReview ? 'Perlu pemeriksaan' : 'Saldo sistem dan jurnal sesuai'}</b><div style="font-size:11px;margin-top:4px;">Diperiksa ${escapeHtml(result.waktuPemeriksaan || '-')} · ${Number(summary.barisStokDiperiksa || 0)} baris stok diperiksa.</div></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-bottom:14px;">${cards.map(card => `<div style="padding:10px;border:1px solid var(--erp-border-light);border-radius:7px;background:#fff;"><small style="display:block;color:var(--erp-text-muted);">${escapeHtml(card[0])}</small><b class="mono" style="display:block;margin-top:4px;">${Number(card[1] || 0)}</b></div>`).join('')}</div>`;
     const rows = result.data || [];
     if (!rows.length) {
       resultsElement.innerHTML = `<p style="padding:14px;text-align:center;color:${needsReview ? 'var(--erp-warning)' : 'var(--erp-success)'};">${needsReview ? 'Tidak ada selisih saldo per lokasi, tetapi periksa indikator jurnal di atas.' : 'Tidak ditemukan selisih atau masalah struktur jurnal.'}</p>`;
       return;
     }
-    resultsElement.innerHTML = `<table class="erp-table"><thead><tr><th>Barang</th><th>Unit / Gudang</th><th>Saldo Sistem</th><th>Saldo Jurnal</th><th>Selisih</th><th>Masalah</th><th>Tindak lanjut</th></tr></thead><tbody>${rows.map((row, index) => {
-      const delta = row.selisihJurnalDenganSistem;
-      const deltaText = delta == null ? '—' : `${delta > 0 ? '+' : ''}${formatNumber(delta)} ${row.satuan || ''}`;
+    resultsElement.innerHTML = `<table class="erp-table"><thead><tr><th>Barang</th><th>Unit / Gudang</th><th>Saldo Sistem</th><th>Masalah</th><th>Tindak lanjut</th></tr></thead><tbody>${rows.map((row, index) => {
       const systemText = row.saldoSistem == null ? 'Tidak ada baris stok' : `${formatNumber(row.saldoSistem)} ${row.satuan || ''}`;
-      return `<tr><td><b>${escapeHtml(row.namaBarang || '-')}</b><br><small class="mono">${escapeHtml(row.kodeBarang || '-')}</small></td><td>${escapeHtml(row.kodeUnit || '-')}<br><small>${escapeHtml(row.kodeGudang || '-')}</small></td><td class="mono">${escapeHtml(systemText)}</td><td class="mono">${formatNumber(row.saldoJurnal)} ${escapeHtml(row.satuan || '')}</td><td class="mono" style="font-weight:700;color:${delta != null && Math.abs(Number(delta)) > 0.000001 ? 'var(--erp-danger)' : 'var(--erp-warning)'};">${escapeHtml(deltaText)}</td><td>${(row.masalah || []).map(issue => `<span class="badge badge-warning" style="display:inline-block;margin:2px;">${escapeHtml(issue)}</span>`).join('')}</td><td><button type="button" class="btn btn-outline btn-sm" data-reconciliation-history="${index}">Riwayat barang</button></td></tr>`;
+      return `<tr><td><b>${escapeHtml(row.namaBarang || '-')}</b><br><small class="mono">${escapeHtml(row.kodeBarang || '-')}</small></td><td>${escapeHtml(row.kodeUnit || '-')}<br><small>${escapeHtml(row.kodeGudang || '-')}</small></td><td class="mono">${escapeHtml(systemText)}</td><td>${(row.masalah || []).map(issue => `<span class="badge badge-warning" style="display:inline-block;margin:2px;">${escapeHtml(issue)}</span>`).join('')}</td><td><button type="button" class="btn btn-outline btn-sm" data-reconciliation-history="${index}">Riwayat barang</button></td></tr>`;
     }).join('')}</tbody></table>`;
     resultsElement.onclick = async event => {
       const button = event.target.closest('[data-reconciliation-history]');
@@ -5525,6 +5547,7 @@
     document.getElementById('trGudangTujuan').disabled = false;
     updateTransferTargetUnitOptions();
     if (isTechnician) muatTiketMutasiTeknisi();
+    else if (transferDestinations === null) void muatMetaUnitsGudang();
     document.getElementById('modalTransfer').style.display = 'flex'; 
   }
 
