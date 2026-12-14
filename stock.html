@@ -265,15 +265,40 @@
     .item-suggest-name { display:block; font-weight:700; line-height:1.35; overflow-wrap:anywhere; }
     .item-suggest-meta { display:block; margin-top:3px; color:var(--erp-text-muted); font-size:11px; }
     .item-suggest-empty { padding:13px 12px; color:var(--erp-text-muted); font-size:12px; }
-    .stock-follow-up { padding:16px; margin-bottom:16px; border:1px solid #d5e8d8; border-radius:12px; background:#f5faf6; }
-    .stock-follow-up h2 { margin:0 0 10px; font-size:14px; color:var(--erp-primary); }
-    .stock-follow-up div { display:flex; gap:8px; flex-wrap:wrap; }
     /* TOAST NOTIFICATION STYLING */
     #toast-container { position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
     .toast { min-width: 250px; background: #ffffff; border-left: 4px solid var(--erp-primary); box-shadow: 0 4px 15px rgba(0,0,0,0.15); padding: 14px 18px; border-radius: 4px; display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 600; opacity: 0; transform: translateX(100%); transition: all 0.3s; pointer-events: auto; }
     .toast.show { opacity: 1; transform: translateX(0); }
     .toast-success { border-color: var(--erp-success); color: var(--erp-success); }
     .toast-error { border-color: var(--erp-danger); color: var(--erp-danger); }
+    .erp-card,.erp-stat-card,.modal-content { transition: box-shadow .18s ease,border-color .18s ease; }
+    .erp-card:hover { box-shadow:0 8px 24px rgba(27,58,38,.07); }
+    button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible { outline:3px solid rgba(45,106,67,.24); outline-offset:2px; }
+    .stock-follow-up { padding:16px; margin-bottom:16px; border:1px solid #d5e8d8; border-radius:12px; background:#f5faf6; }
+    .stock-follow-up h2 { margin:0 0 10px; font-size:14px; color:var(--erp-primary); }
+    .stock-follow-up div { display:flex; gap:8px; flex-wrap:wrap; }
+    @media(max-width:700px) {
+      .pen-extra-row { grid-template-columns:repeat(2,minmax(0,1fr)) !important; align-items:start !important; }
+      .pen-extra-row > :first-child { grid-column:1/-1; }
+      .bulk-feed-item-grid { grid-template-columns:minmax(0,1fr) !important; }
+    }
+    .stock-form-draft-status { display:flex;align-items:center;gap:8px;margin:0 0 14px;padding:9px 11px;border:1px solid #d5e8d8;border-radius:8px;background:#f3faf4;color:#286443;font-size:11px; }
+    .stock-form-draft-status[hidden] { display:none!important; }
+    @media (max-width:760px) {
+      .erp-content { padding:12px; }
+      .erp-card-header { padding:13px 14px; }
+      .erp-card-body { padding:14px; }
+      .erp-filter-bar { padding:11px; gap:9px; }
+      .erp-filter-group { min-width:min(100%,220px); }
+      .form-row { flex-direction:column; gap:0; }
+      .form-row .form-group { width:100%; margin-bottom:12px; }
+      .modal-content { width:100%;max-width:none;max-height:94dvh;overflow-y:auto;border-radius:14px 14px 8px 8px; }
+      .modal-header { position:sticky;top:0;z-index:3;background:#fff; }
+      #penExtraItemsWrap .pen-extra-row { grid-template-columns:repeat(2,minmax(0,1fr))!important; }
+      #penExtraItemsWrap .pen-extra-row > div:first-child { grid-column:1/-1; }
+      #penExtraItemsWrap .pen-extra-row > button { min-height:40px; }
+      .tx-confirm-dialog { max-height:84dvh;overflow:auto; }
+    }
   </style>
 </head>
 <body>
@@ -366,6 +391,11 @@
           <i class="fa-solid fa-boxes-stacked"></i><span>Master Barang</span>
         </button>
       </li>
+      <li id="masterKandangMenuItem" hidden>
+        <button type="button" role="tab" aria-selected="false" aria-controls="tabMasterKandangView" class="erp-menu-item" id="tabMasterKandangBtn" onclick="switchTab('masterKandang')">
+          <i class="fa-solid fa-house" aria-hidden="true"></i> Master Kandang
+        </button>
+      </li>
       <li id="duplicateNamesMenuItem" hidden>
         <button type="button" role="tab" aria-selected="false" aria-controls="tabDuplicateNamesView" class="erp-menu-item" id="tabDuplicateNamesBtn" onclick="switchTab('duplicateNames')">
           <i class="fa-solid fa-copy"></i><span>Nama Barang Ganda</span>
@@ -415,6 +445,28 @@
     <!-- CONTENT BODY -->
     <div class="erp-content">
 
+      <div id="tabMasterKandangView" role="tabpanel" aria-labelledby="tabMasterKandangBtn" style="display:none;">
+        <section class="erp-card">
+          <div class="erp-card-header">
+            <h3>Master Kandang</h3>
+            <button type="button" id="masterKandangReload" class="btn btn-outline" onclick="muatMasterKandang()"><i class="fa-solid fa-rotate"></i> Muat Ulang</button>
+          </div>
+          <div class="erp-card-body">
+            <form id="masterKandangForm" class="erp-filter-bar" onsubmit="simpanMasterKandang(event)">
+              <div class="erp-filter-group" style="flex:1;min-width:180px;">
+                <label for="masterKandangFarm">Farm</label>
+                <select id="masterKandangFarm" required onchange="renderMasterKandang()"><option value="">Pilih Farm</option></select>
+              </div>
+              <div class="erp-filter-group" style="flex:1;min-width:180px;">
+                <label for="masterKandangName">Nama kandang</label>
+                <input id="masterKandangName" type="text" maxlength="120" placeholder="Contoh: Kandang A1" required>
+              </div>
+              <button type="submit" id="masterKandangSave" class="btn btn-primary" disabled><i class="fa-solid fa-plus"></i> Tambah Kandang</button>
+            </form>
+            <div id="masterKandangList" class="erp-table-responsive" aria-live="polite"></div>
+          </div>
+        </section>
+      </div>
       <div id="tabMasterBarangView" role="tabpanel" aria-labelledby="tabMasterBarangBtn" style="display:none;">
         <div class="erp-card">
           <div class="erp-card-header">
@@ -887,6 +939,14 @@
             </div>
             <div id="deletedHistorySummary" style="margin-bottom:12px;"></div>
             <div id="deletedHistoryResults" class="erp-table-responsive" aria-live="polite"><p style="padding:16px;color:var(--erp-text-muted);">Isi filter lalu cari riwayat pembatalan.</p></div>
+            <h3 style="margin:20px 0 8px;">Rekap Bulanan per Akun</h3>
+            <p class="form-hint">Dihitung dari tanggal pembatalan. Beberapa baris dalam satu pembatalan dihitung sebagai satu tindakan.</p>
+            <div class="erp-filter-bar" style="margin-top:10px;">
+              <div class="erp-filter-group"><label for="deletedRecapMonth">Bulan pembatalan</label><input type="month" id="deletedRecapMonth" onchange="muatRekapPembatalanBulanan()"></div>
+              <div class="erp-filter-group"><label for="deletedRecapAccount">Kelompok akun</label><select id="deletedRecapAccount" onchange="renderRekapPembatalanBulanan()"><option value="pelakuAsal">Akun transaksi asal</option><option value="pembatal">Akun yang membatalkan</option></select></div>
+              <button id="deletedRecapLoad" type="button" class="btn btn-outline" onclick="muatRekapPembatalanBulanan()">Tampilkan rekap</button>
+            </div>
+            <div id="deletedRecapResults" class="erp-table-responsive" aria-live="polite"><p style="padding:12px;">Pilih bulan atau tampilkan rekap bulan ini.</p></div>
           </div>
         </div>
       </div>
@@ -903,6 +963,7 @@
       <button type="button" aria-label="Tutup form penerimaan" onclick="tutupModal('modalPenerimaan')" style="background:none; border:none; cursor:pointer; font-size:16px;"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
     </div>
     <form id="formPenerimaan" class="modal-body">
+      <div id="receiptDraftStatus" class="stock-form-draft-status" role="status" aria-live="polite" hidden><i class="fa-solid fa-cloud-arrow-down"></i><span id="receiptDraftMessage">Draft penerimaan dipulihkan.</span><button type="button" class="btn btn-outline btn-sm" style="margin-left:auto" onclick="hapusDraftPenerimaan()">Hapus draft</button></div>
       <div class="form-group"><label for="penSumber">Sumber Penerimaan</label>
         <select id="penSumber" onchange="ubahSumberPenerimaan()" required>
           <option value="PEMBELIAN_SUPPLIER">Penerimaan Langsung (Supplier / Pembelian)</option>
@@ -958,6 +1019,10 @@
     <div class="modal-body">
       <div id="bulkFeedPanel">
         <form id="formPemakaianPakanBulk">
+          <div id="usageDraftStatus" class="stock-form-draft-status" role="status" hidden>
+            <span id="usageDraftMessage">Draft pemakaian tersimpan di browser ini.</span>
+            <button type="button" class="btn btn-outline btn-sm" data-tx-confirm-control="1" onclick="hapusDraftPemakaian()">Hapus draft tersimpan</button>
+          </div>
           <div class="form-row">
             <div class="form-group"><label for="pemakaianPakanTanggal">Tanggal transaksi pemakaian</label><input type="date" id="pemakaianPakanTanggal" required><small id="pemakaianPakanTanggalHint" style="display:block;margin-top:5px;color:var(--erp-text-muted);">Tanggal hari ini digunakan. Pilihan tanggal lama hanya tersedia saat admin membuka kunci.</small></div>
             <div class="form-group"><label for="pemakaianBulkGudang">Gudang sumber</label><select id="pemakaianBulkGudang" onchange="ubahGudangPemakaianBulk()" required><option value="">-- Pilih gudang sumber --</option></select></div>
@@ -1226,6 +1291,7 @@
   const LEGACY_SESSION_KEYS = ['portal_user_session', 'stok_app_user_session'];
 
   let sesiUser = {}; let masterUnits = []; let allUnits = []; let masterGudang = []; let rawJurnalData = []; let displayedJournalRows = []; let rawStokList = []; let stockDateEntryUnlocked = false; let bulkOpeningAccessEnabled = false;
+  let masterKandangRows = [];
   let rawStockSnapshot = []; let appliedStockSnapshotFilters = null; let stockItemHistoryLoading = false; let loadedStockItemHistory = null; let loadedStockItemHistoryFilters = null; let transferRows = []; let ticketReceiptOptions = []; let ticketReceiptOptionsLoaded = false; let ticketReceiptOptionsLoadedAt = 0; let ticketReceiptOptionsLoading = null; let technicianTransferOptions = []; let stockTransactionIds = Object.create(null); let allowedGudang = [];
   let jurnalLoaded = false; let stockAuditLoaded = false; let correctionHistoryLoaded = false; let stockReconciliationLoaded = false; let stocktakeSessions = []; let stocktakeReportHistory = []; let stockSnapshotPage = 1; const stockSnapshotPageSize = 50;
   let deletableTransactionRows = []; let deleteCandidatesLoaded = false; let deletedHistoryLoaded = false; let pendingDeletionTransaction = null;
@@ -1480,20 +1546,23 @@
   }
   let activeTransactionRequests = 0, transactionRequestFailed = false, transactionProgressTimer = 0;
   function isTransactionAction(action) { return Boolean(action) && !/^(get|validate|login|logout|check|list|load|search|refresh|verify|export|download)/i.test(String(action)); }
+  let transactionProgressAction = '';
+  const transactionActionLabels = {prosesPenerimaanBarang:'Menyimpan penerimaan barang…', prosesPemakaianBarang:'Menyimpan pemakaian barang…', prosesPemakaianBarangBulk:'Menyimpan pemakaian barang dan alokasi lokasi…', koreksiStok:'Menyimpan koreksi stok…', koreksiStokMulti:'Menyimpan koreksi beberapa barang…', koreksiStokBulk:'Menyimpan saldo awal beberapa barang…', approveStocktake:'Menerapkan koreksi stok opname…', saveStocktakeCounts:'Menyimpan hasil hitung stok opname…', mergeDuplicateStockByMaster:'Menggabungkan stok sesuai gudang…', convertDuplicateStockUnits:'Mengonversi satuan dan memperbarui stok…', mutasiAntarGudangSatuUnit:'Memproses mutasi antar gudang…', ajukanTransferAntarUnit:'Mengirim pengajuan transfer stok…', konfirmasiTerimaTransfer:'Mencatat penerimaan transfer…'};
   function renderTransactionProgress(state = 'busy') {
     let node = document.getElementById('transactionProgress');
     if (!node) { node = document.createElement('div'); node.id = 'transactionProgress'; node.setAttribute('role', 'status'); node.setAttribute('aria-live', 'polite'); node.style.cssText = 'position:fixed;z-index:10000;left:50%;bottom:22px;transform:translateX(-50%);display:none;align-items:center;gap:10px;padding:12px 16px;border-radius:10px;background:#173d28;color:white;box-shadow:0 8px 24px rgba(0,0,0,.22);font:600 13px system-ui,sans-serif;max-width:calc(100vw - 24px);'; document.body.appendChild(node); }
     clearTimeout(transactionProgressTimer);
     node.style.display = 'flex';
     node.style.background = state === 'error' ? '#9f2525' : state === 'done' ? '#087a55' : '#173d28';
-    node.innerHTML = state === 'busy' ? '<i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i><span>Transaksi sedang diproses… Mohon tunggu.</span>' : state === 'done' ? '<i class="fa-solid fa-circle-check" aria-hidden="true"></i><span>Transaksi selesai diproses.</span>' : '<i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span>Transaksi gagal diproses. Periksa pesan error.</span>';
+    const busyText = transactionActionLabels[transactionProgressAction] || 'Memproses transaksi…';
+    node.innerHTML = state === 'busy' ? `<i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i><span>${escapeHtml(busyText)} Mohon tunggu.</span>` : state === 'done' ? '<i class="fa-solid fa-circle-check" aria-hidden="true"></i><span>Transaksi tersimpan. Memperbarui data…</span>' : '<i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span>Transaksi belum berhasil. Periksa pesan dan coba lagi.</span>';
     if (state !== 'busy') transactionProgressTimer = setTimeout(() => { node.style.display = 'none'; }, state === 'error' ? 1800 : 1100);
   }
-  function startTransactionProgress() { if (!activeTransactionRequests) transactionRequestFailed = false; activeTransactionRequests++; renderTransactionProgress(); }
+  function startTransactionProgress(action) { if (!activeTransactionRequests) transactionRequestFailed = false; activeTransactionRequests++; transactionProgressAction = String(action || ''); renderTransactionProgress(); }
   function finishTransactionProgress(success) { transactionRequestFailed = transactionRequestFailed || !success; activeTransactionRequests = Math.max(0, activeTransactionRequests - 1); if (!activeTransactionRequests) renderTransactionProgress(transactionRequestFailed ? 'error' : 'done'); }
   async function postPayload(payload) {
     const tracked = isTransactionAction(payload && payload.action);
-    if (tracked) startTransactionProgress();
+    if (tracked) startTransactionProgress(payload && payload.action);
     try {
       const response = await fetch(GAS_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(payload)});
       if (!tracked) return response;
@@ -1725,7 +1794,7 @@
       if (sesiUser.customAccessConfigured && (!Array.isArray(sesiUser.modulesAccess) || sesiUser.modulesAccess.indexOf('stock') < 0)) { location.replace('index.html'); return; }
       document.getElementById('sessionGate').style.display = 'none';
       tampilkanDashboard(locationsRequest);
-      performance.measure("Manajemen Stok: validasi hingga dashboard", {start: startedAt, end: performance.now()});
+      performance.measure('Manajemen Stok: validasi hingga dashboard', {start: startedAt, end: performance.now()});
     } catch (error) {
       message.textContent = 'Sesi belum dapat diperiksa karena koneksi bermasalah. Coba lagi atau kembali ke halaman masuk.';
       retry.style.display = 'block';
@@ -1752,6 +1821,7 @@
     document.getElementById('koreksiHistoryMenuItem').hidden = !sesiUser.isAdmin;
     document.getElementById('reconciliationMenuItem').hidden = !sesiUser.isAdmin;
     document.getElementById('masterBarangMenuItem').hidden = !sesiUser.isAdmin;
+    document.getElementById('masterKandangMenuItem').hidden = String(sesiUser.roleAccess || '').toUpperCase() !== 'ADMIN';
     document.getElementById('masterBarangAddButton').hidden = !sesiUser.isAdmin;
     document.getElementById('duplicateNamesMenuItem').hidden = !sesiUser.isAdmin;
     document.getElementById('stocktakeMenuItem').hidden = roleName !== 'ADMIN';
@@ -1987,7 +2057,9 @@
     if (!sesiUser.isAdmin && ['stok','audit','reconciliation','stocktake','koreksiHistory','masterBarang','duplicateNames','kandang','deleteTransactions'].indexOf(tab) >= 0) return showToast('Menu ini hanya tersedia untuk ADMIN.', 'error');
     if (tab === 'koreksi' && !sesiUser.isAdmin && !bulkOpeningAccessEnabled) return showToast('Menu Saldo Awal Banyak Barang sedang dinonaktifkan oleh ADMIN.', 'error');
     if (tab === 'masterBarang' && !sesiUser.isAdmin) return showToast('Menu ini hanya tersedia untuk ADMIN.', 'error');
+    if (tab === 'masterKandang' && roleName !== 'ADMIN') return showToast('Menu ini hanya tersedia untuk ADMIN.', 'error');
     const tabs = {stok: ['tabStokBtn','tabStokView','Jurnal Stok & Mutasi'], transaksi: ['tabTransaksiBtn','tabTransaksiView','Pusat Transaksi Gudang'], history: ['tabHistoryBtn','tabHistoryView','Riwayat Mutasi'], audit: ['tabAuditBtn','tabAuditView','Jejak Audit Stok'], lihatStok: ['tabLihatStokBtn','tabLihatStokView','Lihat Saldo Stok'], reconciliation: ['tabReconciliationBtn','tabReconciliationView','Rekonsiliasi Stok'], stocktake: ['tabStocktakeBtn','tabStocktakeView','Stok Opname'], historyBarang: ['tabHistoryBarangBtn','tabHistoryBarangView','History Stok per Barang'], kandang: ['tabPemakaianKandangBtn','tabPemakaianKandangView','Pemakaian per Lokasi'], koreksi: ['tabKoreksiBtn','tabKoreksiView','Koreksi Stok'], koreksiHistory: ['tabKoreksiHistoryBtn','tabKoreksiHistoryView','Riwayat Koreksi Stok'], masterBarang: ['tabMasterBarangBtn','tabMasterBarangView','Master Barang'], duplicateNames: ['tabDuplicateNamesBtn','tabDuplicateNamesView','Nama Barang Ganda'], deleteTransactions: ['tabDeleteTransactionsBtn','tabDeleteTransactionsView','Pembatalan Transaksi']};
+    tabs.masterKandang = ['tabMasterKandangBtn', 'tabMasterKandangView', 'Master Kandang'];
     if (!tabs[tab]) return;
     Object.keys(tabs).forEach(key => {
       const [buttonId, panelId] = tabs[key];
@@ -2004,6 +2076,7 @@
     if (tab === 'transaksi') { renderTindakLanjutStok(); muatModeTanggalTransaksi(); }
     if (tab === 'historyBarang') { populateStockItemHistoryUnits(); populateStockItemHistoryItems(); }
     if (tab === 'masterBarang') muatTabelMasterBarang();
+    if (tab === 'masterKandang') muatMasterKandang();
     if (tab === 'duplicateNames') muatDaftarNamaGanda();
     if (tab === 'reconciliation') muatRekonsiliasiStok(true);
     if (tab === 'stocktake') { populateStocktakeUnits(); muatDaftarOpname(true); muatRiwayatLaporanOpname(); muatMonitoringStok(); muatRiwayatBackupStok(); }
@@ -2202,6 +2275,75 @@
     }
   }
 
+  function renderMasterKandang() {
+    const farm = document.getElementById('masterKandangFarm').value;
+    const list = document.getElementById('masterKandangList');
+    const rows = masterKandangRows.filter(row => row.kodeUnit === farm)
+      .sort((a, b) => a.namaKandang.localeCompare(b.namaKandang, 'id', {numeric: true}));
+    if (!rows.length) {
+      list.textContent = farm ? 'Belum ada kandang untuk farm ini.' : 'Pilih farm untuk melihat daftar kandang.';
+      return;
+    }
+    list.innerHTML = '<table class="erp-table"><thead><tr><th scope="col">Nama Kandang</th></tr></thead><tbody>' +
+      rows.map(row => `<tr><td>${escapeHtml(row.namaKandang)}</td></tr>`).join('') + '</tbody></table>';
+  }
+
+  async function muatMasterKandang() {
+    const farm = document.getElementById('masterKandangFarm');
+    const save = document.getElementById('masterKandangSave');
+    const reload = document.getElementById('masterKandangReload');
+    const list = document.getElementById('masterKandangList');
+    if (reload.disabled) return;
+    farm.disabled = save.disabled = reload.disabled = true;
+    list.textContent = 'Memuat daftar kandang…';
+    try {
+      const res = await postPayload({action: 'getMasterKandang', token: sesiUser.token});
+      const json = await res.json();
+      if (cekSesiBerakhir(json)) return;
+      if (json.status !== 'success') throw new Error(json.message || 'Gagal memuat daftar kandang.');
+      const selected = farm.value;
+      farm.replaceChildren(new Option('Pilih Farm', ''));
+      json.units.sort((a, b) => a.namaUnit.localeCompare(b.namaUnit, 'id', {numeric: true})).forEach(unit => {
+        farm.add(new Option(unit.namaUnit, unit.kodeUnit));
+      });
+      farm.value = json.units.some(unit => unit.kodeUnit === selected) ? selected : '';
+      masterKandangRows = json.data;
+      renderMasterKandang();
+      farm.disabled = save.disabled = !json.units.length;
+      if (!json.units.length) list.textContent = 'Belum ada farm yang terdaftar.';
+    } catch (error) {
+      list.textContent = error.message || 'Gagal memuat daftar kandang.';
+    } finally {
+      reload.disabled = false;
+    }
+  }
+
+  async function simpanMasterKandang(event) {
+    event.preventDefault();
+    const farm = document.getElementById('masterKandangFarm');
+    const name = document.getElementById('masterKandangName');
+    const save = document.getElementById('masterKandangSave');
+    const reload = document.getElementById('masterKandangReload');
+    if (save.disabled) return;
+    const namaKandang = name.value.trim();
+    if (!namaKandang) return showToast('Isi nama kandang.', 'error');
+    farm.disabled = name.disabled = save.disabled = reload.disabled = true;
+    try {
+      const res = await postPayload({action: 'addMasterKandang', token: sesiUser.token, kodeUnit: farm.value, namaKandang});
+      const json = await res.json();
+      if (cekSesiBerakhir(json)) return;
+      if (json.status !== 'success') throw new Error(json.message || 'Gagal menyimpan kandang.');
+      masterKandangRows = json.data;
+      name.value = '';
+      renderMasterKandang();
+      showToast('Kandang ditambahkan.', 'success');
+    } catch (error) {
+      showToast(error.message || 'Gagal menyimpan kandang.', 'error');
+    } finally {
+      farm.disabled = name.disabled = save.disabled = reload.disabled = false;
+    }
+  }
+
   async function muatKandangOptions() {
     if (!sesiUser.token) return;
     try {
@@ -2366,6 +2508,9 @@
       const exceeds = total > Number(stock.sisaStok || 0);
       summary.textContent = `Dialokasikan ${formatNumber(total)} ${stock.satuan} dari ${formatNumber(stock.sisaStok)} ${stock.satuan} tersedia · ${rows.length} lokasi`;
       summary.classList.toggle('over', exceeds);
+      summary.textContent += exceeds
+        ? ` · Melebihi stok ${formatNumber(total - Number(stock.sisaStok || 0))} ${stock.satuan}`
+        : ` · Perkiraan sisa ${formatNumber(Number(stock.sisaStok || 0) - total)} ${stock.satuan}`;
     });
     const overview = document.getElementById('pemakaianBulkStokHint');
     if (overview) overview.textContent = `${cards.length} barang · ${document.querySelectorAll('#pemakaianPakanRows .bulk-feed-row').length} baris lokasi. Periksa alokasi setiap barang sebelum disimpan.`;
@@ -3754,7 +3899,15 @@
     }
   }
 
-  async function muatMasterStokBarang() {
+  let masterStockLoadingPromise = null;
+  async function muatMasterStokBarang(refreshAfterWrite = false) {
+    if (refreshAfterWrite && masterStockLoadingPromise) await masterStockLoadingPromise;
+    if (masterStockLoadingPromise) return masterStockLoadingPromise;
+    masterStockLoadingPromise = muatMasterStokBarangRequest().finally(() => { masterStockLoadingPromise = null; });
+    return masterStockLoadingPromise;
+  }
+
+  async function muatMasterStokBarangRequest() {
     const startedAt = performance.now();
     try {
       const res = await postPayload({action: 'getStokBarang', token: sesiUser.token});
@@ -3767,7 +3920,7 @@
         populateBarangKoreksi();
         populateFilterBarangDatalist();
         populateStockItemHistoryItems();
-        performance.measure("Manajemen Stok: muat dan tampilkan data stok", {start: startedAt, end: performance.now()});
+        performance.measure('Manajemen Stok: muat dan tampilkan data stok', {start: startedAt, end: performance.now()});
       }
     } catch(e) { showToast('Gagal memuat stok terkini.', 'error'); }
   }
@@ -4184,12 +4337,30 @@
       resultsElement.innerHTML = `<p style="padding:14px;text-align:center;color:${needsReview ? 'var(--erp-warning)' : 'var(--erp-success)'};">${needsReview ? 'Tidak ada selisih saldo per lokasi, tetapi periksa indikator jurnal di atas.' : 'Tidak ditemukan selisih atau masalah struktur jurnal.'}</p>`;
       return;
     }
-    resultsElement.innerHTML = `<table class="erp-table"><thead><tr><th>Barang</th><th>Unit / Gudang</th><th>Saldo Sistem</th><th>Saldo Jurnal</th><th>Selisih</th><th>Masalah</th></tr></thead><tbody>${rows.map(row => {
+    resultsElement.innerHTML = `<table class="erp-table"><thead><tr><th>Barang</th><th>Unit / Gudang</th><th>Saldo Sistem</th><th>Saldo Jurnal</th><th>Selisih</th><th>Masalah</th><th>Tindak lanjut</th></tr></thead><tbody>${rows.map((row, index) => {
       const delta = row.selisihJurnalDenganSistem;
       const deltaText = delta == null ? '—' : `${delta > 0 ? '+' : ''}${formatNumber(delta)} ${row.satuan || ''}`;
       const systemText = row.saldoSistem == null ? 'Tidak ada baris stok' : `${formatNumber(row.saldoSistem)} ${row.satuan || ''}`;
-      return `<tr><td><b>${escapeHtml(row.namaBarang || '-')}</b><br><small class="mono">${escapeHtml(row.kodeBarang || '-')}</small></td><td>${escapeHtml(row.kodeUnit || '-')}<br><small>${escapeHtml(row.kodeGudang || '-')}</small></td><td class="mono">${systemText}</td><td class="mono">${formatNumber(row.saldoJurnal)} ${escapeHtml(row.satuan || '')}</td><td class="mono" style="font-weight:700;color:${delta != null && Math.abs(Number(delta)) > 0.000001 ? 'var(--erp-danger)' : 'var(--erp-warning)'};">${deltaText}</td><td>${(row.masalah || []).map(issue => `<span class="badge badge-warning" style="display:inline-block;margin:2px;">${escapeHtml(issue)}</span>`).join('')}</td></tr>`;
+      return `<tr><td><b>${escapeHtml(row.namaBarang || '-')}</b><br><small class="mono">${escapeHtml(row.kodeBarang || '-')}</small></td><td>${escapeHtml(row.kodeUnit || '-')}<br><small>${escapeHtml(row.kodeGudang || '-')}</small></td><td class="mono">${escapeHtml(systemText)}</td><td class="mono">${formatNumber(row.saldoJurnal)} ${escapeHtml(row.satuan || '')}</td><td class="mono" style="font-weight:700;color:${delta != null && Math.abs(Number(delta)) > 0.000001 ? 'var(--erp-danger)' : 'var(--erp-warning)'};">${escapeHtml(deltaText)}</td><td>${(row.masalah || []).map(issue => `<span class="badge badge-warning" style="display:inline-block;margin:2px;">${escapeHtml(issue)}</span>`).join('')}</td><td><button type="button" class="btn btn-outline btn-sm" data-reconciliation-history="${index}">Riwayat barang</button></td></tr>`;
     }).join('')}</tbody></table>`;
+    resultsElement.onclick = async event => {
+      const button = event.target.closest('[data-reconciliation-history]');
+      if (!button) return;
+      const row = rows[Number(button.dataset.reconciliationHistory)];
+      if (!row) return;
+      if (!rawStokList.length) await muatMasterStokBarang();
+      switchTab('historyBarang');
+      document.getElementById('stockItemHistoryUnit').value = row.kodeUnit || '';
+      updateStockItemHistoryWarehouses();
+      document.getElementById('stockItemHistoryWarehouse').value = row.kodeGudang || '';
+      populateStockItemHistoryItems();
+      const item = document.getElementById('stockItemHistoryItem');
+      item.value = row.kodeBarang || '';
+      sinkronkanKontrolPencarian(item);
+      invalidateStockItemHistory();
+      if (item.value) await muatRiwayatBarangStock();
+      else showToast('Barang tidak tersedia pada pilihan riwayat lokasi ini. Periksa Jurnal Stok menggunakan nama barang.', 'error');
+    };
   }
 
   async function muatRekonsiliasiStok(force = false) {
@@ -4727,6 +4898,42 @@
     }, 'formHapusTransaksi');
   });
 
+  let deletedMonthlyRecap = null;
+  let deletedRecapRequest = 0;
+
+  function renderRekapPembatalanBulanan() {
+    if (!deletedMonthlyRecap) return;
+    const recap = deletedMonthlyRecap;
+    const role = document.getElementById('deletedRecapAccount').value;
+    const rows = recap[role] || [];
+    const month = new Intl.DateTimeFormat('id-ID', {month:'long', year:'numeric', timeZone:'Asia/Jakarta'}).format(new Date(recap.bulan + '-01T12:00:00+07:00'));
+    const totals = `<p style="padding:12px;"><b>${escapeHtml(month)}</b> · ${formatNumber(recap.transaksi)} tindakan pembatalan · ${formatNumber(recap.baris)} baris transaksi</p>`;
+    const table = rows.length ? `<table class="erp-table"><thead><tr><th>Nama</th><th>Username</th><th>Tindakan pembatalan</th><th>Baris transaksi</th></tr></thead><tbody>${rows.map(row =>
+      `<tr><td>${escapeHtml(row.nama)}</td><td class="mono">${escapeHtml(row.username || 'Tidak tercatat')}</td><td>${formatNumber(row.transaksi)}</td><td>${formatNumber(row.baris)}</td></tr>`
+    ).join('')}</tbody></table>` : '<p style="padding:12px;">Tidak ada pembatalan selesai pada bulan ini.</p>';
+    document.getElementById('deletedRecapResults').innerHTML = totals + table;
+  }
+
+  async function muatRekapPembatalanBulanan() {
+    if (!sesiUser.isAdmin) return;
+    const input = document.getElementById('deletedRecapMonth');
+    if (!input.value) input.value = todayJakarta().slice(0,7);
+    const request = ++deletedRecapRequest;
+    const target = document.getElementById('deletedRecapResults');
+    deletedMonthlyRecap = null;
+    target.textContent = 'Memuat rekap pembatalan…';
+    try {
+      const res = await postPayload({action:'getDeletedTransactions', token:sesiUser.token, bulanRekap:input.value});
+      const result = await res.json();
+      if (request !== deletedRecapRequest || cekSesiBerakhir(result)) return;
+      if (result.status !== 'success' || !result.rekap) throw new Error(result.message || 'Rekap tidak dapat dimuat.');
+      deletedMonthlyRecap = result.rekap;
+      renderRekapPembatalanBulanan();
+    } catch (error) {
+      if (request === deletedRecapRequest) target.textContent = error.message || 'Rekap tidak dapat dimuat.';
+    }
+  }
+
   async function muatDeletedTransactions(force = false) {
     if (!sesiUser.isAdmin) return false;
     if (!force && !deletedHistoryLoaded) return false;
@@ -4883,13 +5090,16 @@
       const json = await res.json();
       if (cekSesiBerakhir(json)) return;
       if (json.status !== "success") { setConnectionStatus('error', 'Transaksi gagal'); return showToast(json.message || "Transaksi gagal diproses.", "error"); }
-      showToast(json.message || "Transaksi berhasil disimpan.");
+      showToast(`${json.message || 'Transaksi berhasil disimpan.'} ID: ${json.idTransaksi || payload.idTransaksi}`);
       setConnectionStatus('ok', 'Transaksi tersimpan');
       if (transactionKey) delete stockTransactionIds[transactionKey];
-      if (onSuccess) await onSuccess(json, payload);
+      if (onSuccess) {
+        try { await onSuccess(json, payload); }
+        catch (_) { showToast('Transaksi tersimpan. Muat ulang untuk melihat data terbaru.', 'error'); }
+      }
     } catch (e) {
       setConnectionStatus('error', 'Koneksi gagal');
-      showToast(e && e.message ? `Tidak dapat menyimpan transaksi: ${e.message}` : "Koneksi bermasalah. Periksa koneksi lalu coba lagi.", "error");
+      showToast(`Status penyimpanan belum diketahui. Periksa riwayat untuk ID ${payload.idTransaksi}. Jika perlu, kirim ulang dengan isian yang sama.`, "error");
     } finally {
       if (form) delete form.dataset.saving;
       if (submitButton) { submitButton.disabled = false; submitButton.removeAttribute('aria-busy'); }
@@ -5024,6 +5234,40 @@
     wrap.insertAdjacentHTML('beforeend', `<div id="${rowId}" class="pen-extra-row" style="display:grid;grid-template-columns:2fr .7fr .8fr .8fr 1fr 1fr auto;gap:8px;align-items:end;margin:8px 0;padding:10px;background:#f8fafc;border:1px solid var(--erp-border-light);border-radius:7px;"><div class="form-group"><label>Nama barang · cari Master Barang</label><input class="pen-extra-name" list="stockMasterBarangList" maxlength="200" placeholder="Pilih dari Master Barang" oninput="autofillExtraReceiptItem('${rowId}')"><small class="pen-extra-hint" aria-live="polite" style="display:block;margin-top:4px;color:var(--erp-text-muted);">Pilih barang master; jika belum terdaftar, hubungi admin.</small></div><div class="form-group"><label>Jumlah</label><input class="pen-extra-qty" type="number" min="0.001" step="any" placeholder="0"></div><div class="form-group"><label>Satuan</label><input class="pen-extra-unit" maxlength="32" placeholder="Otomatis dari master"></div><div class="form-group"><label>Kategori</label><select class="pen-extra-category">${opsiKategoriStok('LAINNYA')}</select></div><div class="form-group"><label>Batch barang ini</label><input type="text" data-receipt-batch maxlength="120" placeholder="Opsional"></div><div class="form-group"><label>Kedaluwarsa barang ini</label><input type="date" data-receipt-expiry><small class="ovk-receipt-hint" style="display:block;margin-top:4px;color:var(--erp-text-muted);">Opsional</small></div><button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('${rowId}').remove()" aria-label="Hapus barang tambahan"><i class="fa-solid fa-trash"></i></button></div>`);
   }
 
+  let receiptDraftSaveTimer = 0, restoringReceiptDraft = false;
+  function receiptDraftKey() { return `selabintana_receipt_draft_${String(sesiUser.username || sesiUser.nama || 'user').toLowerCase().replace(/[^a-z0-9_-]/g,'_')}`; }
+  function simpanDraftPenerimaan() {
+    if (restoringReceiptDraft || !sesiUser.token) return;
+    clearTimeout(receiptDraftSaveTimer);
+    receiptDraftSaveTimer = setTimeout(() => {
+      const value = id => { const node = document.getElementById(id); return node ? node.value : ''; };
+      const draft = {savedAt:Date.now(),source:value('penSumber'),tanggal:value('penTanggalTransaksi'),unit:value('penUnit'),gudang:value('penGudang'),ticket:value('penTicketItem'),nama:value('penNamaBarang'),jumlah:value('penJumlah'),satuan:value('penSatuan'),kategori:value('penKategori'),batch:value('penBatchPrimary'),expiry:value('penExpiryPrimary'),supplier:value('penSupplier'),extra:Array.from(document.querySelectorAll('.pen-extra-row')).map(row=>({nama:row.querySelector('.pen-extra-name').value,jumlah:row.querySelector('.pen-extra-qty').value,satuan:row.querySelector('.pen-extra-unit').value,kategori:row.querySelector('.pen-extra-category').value,batch:row.querySelector('[data-receipt-batch]').value,expiry:row.querySelector('[data-receipt-expiry]').value})),ticketItems:Array.from(document.querySelectorAll('#penTicketItemsWrap tbody tr')).map(row=>({noItem:row.querySelector('.pen-ticket-qty')?.dataset.noItem,jumlah:row.querySelector('.pen-ticket-qty')?.value,batch:row.querySelector('[data-receipt-batch]')?.value,expiry:row.querySelector('[data-receipt-expiry]')?.value}))};
+      try { if (draft.nama || draft.jumlah || draft.ticket || draft.supplier || draft.extra.some(item=>item.nama||item.jumlah) || draft.ticketItems.some(item=>item.jumlah||item.batch||item.expiry)) { localStorage.setItem(receiptDraftKey(),JSON.stringify(draft)); document.getElementById('receiptDraftMessage').textContent=`Draft tersimpan otomatis pukul ${new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}.`; document.getElementById('receiptDraftStatus').hidden=false; } else localStorage.removeItem(receiptDraftKey()); } catch (_) {}
+    },350);
+  }
+  function hapusDraftPenerimaan(showMessage=true) { try { localStorage.removeItem(receiptDraftKey()); } catch (_) {} document.getElementById('receiptDraftStatus').hidden=true; if(showMessage) showToast('Draft penerimaan dihapus.'); }
+  async function pulihkanDraftPenerimaan() {
+    let draft; try { draft=JSON.parse(localStorage.getItem(receiptDraftKey())||'null'); } catch (_) { return; }
+    if (!draft || Date.now()-Number(draft.savedAt||0)>7*24*60*60*1000) { if(draft)hapusDraftPenerimaan(false); return; }
+    restoringReceiptDraft=true;
+    try {
+      const set=(id,val)=>{const node=document.getElementById(id);if(node&&val!==undefined&&val!==null)node.value=val;};
+      set('penSumber',draft.source||'PEMBELIAN_SUPPLIER'); set('penTanggalTransaksi',draft.tanggal); set('penUnit',draft.unit);
+      updateSubGudangPilih('penUnit','penGudang'); set('penGudang',draft.gudang); toggleReceiptSource();
+      if(draft.source==='PERMINTAAN_ACC'){
+        await muatTiketPenerimaan(); set('penTicketItem',draft.ticket); if(draft.ticket) pilihTiketPenerimaan();
+        (draft.ticketItems||[]).forEach(saved=>{const row=Array.from(document.querySelectorAll('#penTicketItemsWrap tbody tr')).find(item=>Number(item.querySelector('.pen-ticket-qty')?.dataset.noItem)===Number(saved.noItem));if(row){row.querySelector('.pen-ticket-qty').value=saved.jumlah||'';row.querySelector('[data-receipt-batch]').value=saved.batch||'';row.querySelector('[data-receipt-expiry]').value=saved.expiry||'';}});
+      } else {
+        set('penNamaBarang',draft.nama);set('penJumlah',draft.jumlah);set('penSatuan',draft.satuan);set('penKategori',draft.kategori);set('penBatchPrimary',draft.batch);set('penExpiryPrimary',draft.expiry);set('penSupplier',draft.supplier);
+        document.querySelectorAll('.pen-extra-row').forEach(row=>row.remove());
+        (draft.extra||[]).forEach(saved=>{tambahBarisPenerimaan();const row=document.querySelector('.pen-extra-row:last-child');row.querySelector('.pen-extra-name').value=saved.nama||'';row.querySelector('.pen-extra-qty').value=saved.jumlah||'';row.querySelector('.pen-extra-unit').value=saved.satuan||'';row.querySelector('.pen-extra-category').value=saved.kategori||'LAINNYA';row.querySelector('[data-receipt-batch]').value=saved.batch||'';row.querySelector('[data-receipt-expiry]').value=saved.expiry||'';autofillExtraReceiptItem(row.id);});
+      }
+      updateReceiptOvkFields(); document.getElementById('receiptDraftMessage').textContent=`Draft dipulihkan dari ${new Date(Number(draft.savedAt)).toLocaleString('id-ID')}. Perubahan berikutnya tersimpan otomatis.`; document.getElementById('receiptDraftStatus').hidden=false;
+    } finally { restoringReceiptDraft=false; }
+  }
+  document.getElementById('formPenerimaan').addEventListener('input',simpanDraftPenerimaan);
+  document.getElementById('formPenerimaan').addEventListener('change',simpanDraftPenerimaan);
+
   async function bukaModalPenerimaan() {
     document.getElementById('modalPenerimaan').style.display = 'flex';
     updateSubGudangPilih('penUnit', 'penGudang');
@@ -5032,6 +5276,7 @@
     const backgroundLoads = [muatModeTanggalTransaksi()];
     if (document.getElementById('penSumber').value === 'PERMINTAAN_ACC') backgroundLoads.push(muatTiketPenerimaan());
     await Promise.allSettled(backgroundLoads);
+    await pulihkanDraftPenerimaan();
   }
   document.getElementById('penNamaBarang').addEventListener('input', function() {
     if (!masterCategoriesLoaded) muatMasterBarangKategori();
@@ -5063,6 +5308,7 @@
       if (isOvkWarehouseClient(payload.kodeGudang, payload.kodeUnit) && (!item.tanggalKadaluarsa || item.tanggalKadaluarsa < todayJakarta())) return showToast(`Isi tanggal kedaluwarsa yang belum lewat untuk ${item.namaBarang || `item ${item.noItem}`} di gudang OVK.`, 'error');
     }
     await kirimAksiStok(payload, async function(result, submittedPayload) {
+      hapusDraftPenerimaan(false);
       document.getElementById('formPenerimaan').reset();
       document.getElementById('penTanggalTransaksi').value = todayJakarta();
       applyStockDateEntryMode();
@@ -5072,7 +5318,7 @@
       tutupModal('modalPenerimaan');
       ticketReceiptOptionsLoaded = false;
       ticketReceiptOptionsLoadedAt = 0;
-      const refreshTasks = [muatJurnalTransaksiBarang(), muatMasterStokBarang()];
+      const refreshTasks = [muatJurnalTransaksiBarang(), muatMasterStokBarang(true)];
       if (submittedPayload.sumberPenerimaan === 'PERMINTAAN_ACC') refreshTasks.push(muatTiketPenerimaan(true));
       if (appliedStockSnapshotFilters) refreshTasks.push(muatStockSnapshot());
       if (loadedStockItemHistoryFilters) refreshTasks.push(muatRiwayatBarangStock());
@@ -5088,15 +5334,86 @@
     }, 'formPenerimaan');
   });
 
+  const usageDraftKey = () => receiptDraftKey() + '_usage';
+  function hapusDraftPemakaian() {
+    try { localStorage.removeItem(usageDraftKey()); } catch (_) {}
+    document.getElementById('usageDraftStatus').hidden = true;
+  }
+
+  function simpanDraftPemakaian() {
+    const value = id => document.getElementById(id).value;
+    const cards = [...document.querySelectorAll('#pemakaianPakanRows .bulk-feed-item-card')];
+    const items = cards.map(card => ({
+      item: card.querySelector('.bulk-feed-item-select').value,
+      locations: [...card.querySelectorAll('.bulk-feed-row')].map(row => ({
+        cage: row.querySelector('.bulk-feed-cage').value,
+        quantity: row.querySelector('.bulk-feed-quantity').value
+      }))
+    }));
+    const draft = {warehouse: value('pemakaianBulkGudang'), date: value('pemakaianPakanTanggal'), note: value('pemakaianPakanCatatan'), items};
+    try {
+      localStorage.setItem(usageDraftKey(), JSON.stringify(draft));
+      document.getElementById('usageDraftMessage').textContent = 'Draft pemakaian tersimpan di browser ini.';
+      document.getElementById('usageDraftStatus').hidden = false;
+    } catch (_) {}
+  }
+
+  function pulihkanDraftPemakaian() {
+    let draft;
+    try { draft = JSON.parse(localStorage.getItem(usageDraftKey()) || 'null'); } catch (_) { return; }
+    if (!draft) return;
+    const warehouse = document.getElementById('pemakaianBulkGudang');
+    if (draft.warehouse && ![...warehouse.options].some(option => option.value === draft.warehouse)) {
+      return showToast('Gudang dari draft pemakaian tidak tersedia. Draft masih tersimpan.', 'error');
+    }
+    warehouse.value = draft.warehouse;
+    ubahGudangPemakaianBulk();
+    document.getElementById('pemakaianPakanCatatan').value = draft.note || '';
+    const date = document.getElementById('pemakaianPakanTanggal');
+    if (!date.readOnly && draft.date && draft.date <= todayJakarta()) date.value = draft.date;
+    let skipped = 0;
+    for (const saved of draft.items || []) {
+      if (!saved.item) continue;
+      if (!getOpsiBarangPemakaianBulk().some(item => JSON.stringify({kodeBarang:item.kodeBarang,kodeUnit:item.kodeUnit,kodeGudang:item.kodeGudang}) === saved.item)) {
+        skipped++;
+        continue;
+      }
+      tambahItemPemakaianBulk();
+      const card = document.querySelector('#pemakaianPakanRows .bulk-feed-item-card:last-child');
+      const select = card.querySelector('.bulk-feed-item-select');
+      select.value = saved.item;
+      ubahBarangPemakaianBulk(select);
+      saved.locations.forEach((location, index) => {
+        if (index > 0) tambahBarisPemakaianPakan(card.dataset.itemId);
+        const row = card.querySelectorAll('.bulk-feed-row')[index];
+        if (!row) return;
+        row.querySelector('.bulk-feed-cage').value = location.cage;
+        row.querySelector('.bulk-feed-quantity').value = location.quantity;
+      });
+    }
+    perbaruiRingkasanPemakaianBulk();
+    document.getElementById('usageDraftMessage').textContent = skipped
+      ? `Draft dipulihkan sebagian. ${skipped} barang sudah tidak tersedia. Periksa sebelum menyimpan.`
+      : 'Draft pemakaian dipulihkan. Periksa kembali jumlah sebelum menyimpan.';
+    document.getElementById('usageDraftStatus').hidden = false;
+  }
+
+  const usageForm = document.getElementById('formPemakaianPakanBulk');
+  usageForm.addEventListener('input', simpanDraftPemakaian);
+  usageForm.addEventListener('change', simpanDraftPemakaian);
+  usageForm.addEventListener('click', event => {
+    if (event.target.closest('#pemakaianPakanRows button')) simpanDraftPemakaian();
+  });
+
   async function bukaModalPemakaian() {
     document.getElementById('modalPemakaian').style.display = 'flex';
     document.getElementById('pemakaianBulkStokHint').textContent = rawStokList.length ? 'Pilih gudang sumber untuk mulai menambahkan barang.' : 'Memuat data stok yang bisa dipakai…';
-    const backgroundLoads = [muatModeTanggalTransaksi()];
+    const backgroundLoads = [muatModeTanggalTransaksi(), muatKandangOptions()];
     if (!rawStokList.length) backgroundLoads.push(muatMasterStokBarang());
     await Promise.allSettled(backgroundLoads);
     switchPemakaianMode('all');
     document.getElementById('pemakaianPakanTanggal').max = todayJakarta();
-    await muatKandangOptions();
+    pulihkanDraftPemakaian();
   }
   document.getElementById('formPemakaianPakanBulk').addEventListener('submit', async function(event) {
     event.preventDefault();
@@ -5126,6 +5443,7 @@
       items: lines
     };
     await kirimAksiStok(payload, async function(result, submittedPayload) {
+      hapusDraftPemakaian();
       tutupModal('modalPemakaian');
       document.getElementById('formPemakaianPakanBulk').reset();
       document.getElementById('pemakaianPakanRows').innerHTML = '<p class="bulk-feed-empty">Pilih gudang untuk melihat barang yang memiliki stok.</p>';
@@ -5136,7 +5454,7 @@
       document.getElementById('tambahItemPemakaianBulkBtn').disabled = true;
       document.getElementById('pemakaianBulkStokHint').textContent = 'Pilih gudang sumber untuk mulai menambahkan barang.';
       document.getElementById('pemakaianBulkStokHint').style.color = 'var(--erp-text-muted)';
-      const refreshTasks = [muatJurnalTransaksiBarang(), muatMasterStokBarang()];
+      const refreshTasks = [muatJurnalTransaksiBarang(), muatMasterStokBarang(true)];
       if (appliedStockSnapshotFilters) refreshTasks.push(muatStockSnapshot());
       if (loadedStockItemHistoryFilters) refreshTasks.push(muatRiwayatBarangStock());
       void Promise.allSettled(refreshTasks);
@@ -5285,7 +5603,7 @@
   document.getElementById('koreksiSatuan').addEventListener('change', updatePreviewKoreksi);
   document.getElementById('formSaldoAwalBulk').addEventListener('submit', async function(event) {
     event.preventDefault();
-    if (!sesiUser.isAdmin && !bulkOpeningAccessEnabled) return showToast('Akses input saldo awal sedang dinonaktifkan oleh ADMIN.', 'error');
+    if (!sesiUser.isAdmin && !bulkOpeningAccessEnabled) return showToast('Akses input saldo awal tidak tersedia untuk akun ini.', 'error');
     if (!this.reportValidity()) return;
     const items = Array.from(document.querySelectorAll('#saldoAwalRows .opening-stock-row')).map(row => ({
       namaBarang: row.querySelector('[data-field="name"]').value.trim(),
