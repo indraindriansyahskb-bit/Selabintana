@@ -251,6 +251,11 @@
             <span class="module-text"><h3>Pembatalan Transaksi</h3><p>Kelola pembatalan tiket barang, perbaikan, dan transaksi stok.</p></span>
             <span class="module-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
           </a>
+          <a class="module" id="adminProductionCard" href="produksi.html" hidden>
+            <span class="module-icon stock" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 5h16v15H4zM4 9h16M8 3v4m8-4v4M8 16l3-3 2 2 3-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="module-text"><h3>Laporan Produksi</h3><p>Kelola periode Growing dan Laying serta riwayat per kandang.</p></span>
+            <span class="module-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          </a>
           <a class="module" id="adminEmployeeLettersCard" href="surat-karyawan.html" hidden>
             <span class="module-icon stock" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M6 3.5h8l4 4V20H6zM14 4v4h4M9 12h6m-6 3.5h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="m15.5 17 1.5 1.5 3-3.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
             <span class="module-text"><h3>Surat Mutasi dan Promosi</h3><p>Buat, cetak, dan buka riwayat surat karyawan.</p></span>
@@ -811,6 +816,7 @@
       document.getElementById('adminTransactionsCard').hidden = !isAdmin;
       document.getElementById('adminEmployeeLettersCard').hidden = !isAdmin;
       const role = String(user.roleAccess || '').toUpperCase();
+      document.getElementById('adminProductionCard').hidden = role !== 'ADMIN';
       const hasInboxModule = modules.indexOf('portal') >= 0 || modules.indexOf('repair') >= 0 || modules.indexOf('proposal') >= 0;
       const showInbox = (role === 'ADMIN' || role === 'ADMIN_TEKNISI' || role === 'SIPIL' || role === 'EKSPEDISI') && (isAdmin || hasInboxModule);
       document.getElementById('approvalInbox').hidden = !showInbox;

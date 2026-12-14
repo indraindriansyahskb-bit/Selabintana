@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laporan Produksi · CV. Selabintana</title>
+<link rel="icon" href="logofav.png">
+<style>
+  :root { color-scheme: light; --erp-border-light: #dce7df; --green: #226140; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: #f1f5f2; color: #20352a; font: 15px/1.5 system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px max(20px, calc((100% - 1200px)/2)); background: #133c2a; color: white; }
+  header div { display: flex; align-items: center; gap: 12px; }
+  header img { width: 36px; height: 36px; object-fit: contain; background: white; border-radius: 6px; }
+  header a { color: white; text-underline-offset: 4px; }
+  main, #productionAccess { max-width: 1240px; margin: 24px auto; padding: 0 20px; }
+  .erp-card { background: white; border: 1px solid var(--erp-border-light); border-radius: 12px; }
+  .erp-card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px; border-bottom: 1px solid var(--erp-border-light); }
+  h1, h4 { margin: 0; }
+  h1 { font-size: clamp(19px, 3vw, 26px); }
+  .erp-card-body { padding: 20px; }
+  #productionStatus:empty { display: none; }
+  details { margin-bottom: 16px; }
+  .erp-filter-bar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 12px; background: #f4f8f5; border-radius: 8px; margin: 10px 0; }
+  .erp-filter-group { flex: 1 1 150px; min-width: 0; }
+  label { display: block; font-weight: 600; }
+  label + input, label + select, label input:not([type=checkbox]) { margin-top: 4px; }
+  input:not([type=checkbox]), select { display: block; width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid #aebeb4; border-radius: 6px; font: inherit; color: inherit; background: white; }
+  button, summary { font: inherit; cursor: pointer; }
+  .btn { display: inline-block; padding: 8px 12px; border: 1px solid #aebeb4; border-radius: 7px; background: white; color: #193e2a; font-weight: 600; }
+  .btn-primary { color: white; background: var(--green); border-color: var(--green); }
+  button:disabled { opacity: .6; cursor: wait; }
+  :focus-visible { outline: 3px solid #ae780a; outline-offset: 3px; }
+  .erp-table-responsive { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 720px; }
+  th, td { text-align: left; padding: 12px; border-bottom: 1px solid var(--erp-border-light); }
+  th { background: #eaf3ed; white-space: nowrap; }
+  tbody tr:hover { background: #f4f8f5; }
+  small { color: #4b6356; }
+  #productionAlert { color: #a02222; }
+  @media(max-width: 600px) { main { padding: 0 10px; } header, .erp-card-header, .erp-card-body { padding: 12px; } }
+</style>
+</head>
+<body>
+<header><div><img src="logo.png" alt=""><strong>CV. Selabintana · Laporan Produksi</strong></div><nav><a href="index.html">Beranda</a></nav></header>
+<p id="productionAccess" role="status">Memeriksa sesi Admin…</p>
+      <main id="productionView" hidden>
+        <section class="erp-card">
+          <div class="erp-card-header">
+            <h1>Periode Pemeliharaan</h1>
+            <button type="button" class="btn btn-outline" id="productionReload">Muat Ulang</button>
+          </div>
+          <div class="erp-card-body">
+            <p id="productionStatus" role="status"></p>
+            <p id="productionAlert" role="alert" hidden></p>
+            <details id="productionCreate" hidden>
+              <summary class="btn btn-primary">Tambah Periode</summary>
+              <form id="productionCreateForm" style="margin-top:12px">
+                <div class="erp-filter-bar">
+                  <div class="erp-filter-group"><label for="productionStart">Tanggal chick-in</label><input type="date" id="productionStart" required></div>
+                  <div class="erp-filter-group"><label for="productionCreateFarm">Tampilkan pilihan kandang</label><select id="productionCreateFarm"></select></div>
+                </div>
+                <div id="productionCages"></div>
+                <button type="submit" class="btn btn-primary" style="margin:12px 0">Simpan Periode</button>
+              </form>
+            </details>
+            <div class="erp-filter-bar">
+              <div class="erp-filter-group"><label for="productionFarm">Farm</label><select id="productionFarm"></select></div>
+              <div class="erp-filter-group"><label for="productionPhase">Fase</label><select id="productionPhase"><option value="">Semua fase</option><option value="GROWING">Growing</option><option value="LAYING">Laying</option><option value="SELESAI">Selesai</option></select></div>
+              <div class="erp-filter-group"><label for="productionSearch">Cari periode atau kandang</label><input type="search" id="productionSearch"></div>
+            </div>
+            <div id="productionHistory" class="erp-table-responsive"></div>
+            <form id="productionPhaseForm" hidden style="margin-top:16px;">
+              <h4 id="productionPhaseTitle"></h4>
+              <div class="erp-filter-bar">
+                <div class="erp-filter-group"><label for="productionPhaseDate">Tanggal efektif</label><input type="date" id="productionPhaseDate" required></div>
+                <div class="erp-filter-group" id="productionLayingFemale"><label for="productionFemale">Betina awal Laying</label><input type="number" id="productionFemale" min="0" step="1"></div>
+                <div class="erp-filter-group" id="productionLayingMale"><label for="productionMale">Jantan awal Laying</label><input type="number" id="productionMale" min="0" step="1"></div>
+                <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+                <button type="button" class="btn btn-outline" id="productionPhaseCancel">Batal</button>
+              </div>
+            </form>
+          </div>
+        </section>
+      </main>
+<script>
+  const GAS_URL = "https://script.google.com/macros/s/AKfycbx_tuIlCd-_n3PMtmv-_hPP4QrbGfPVYzk4tN33WinGtA8fyhe19uwXg6oS7v9jnm9yZw/exec";
+  const SESSION_KEY = 'selabintana_app_session';
+  let sesiUser = {};
+  function todayJakarta() { return new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10); }
+  function escapeHtml(value) {
+    const entities = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};
+    return String(value ?? '').replace(/[&<>"']/g, char => entities[char]);
+  }
+  function postPayload(payload) {
+    return fetch(GAS_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=UTF-8'}, body: JSON.stringify(payload)});
+  }
+  function cekSesiBerakhir(response) {
+    if (!/sesi (tidak valid|telah berakhir)/i.test(response.message || '')) return false;
+    sessionStorage.removeItem(SESSION_KEY);
+    location.replace('index.html');
+    return true;
+  }
+  function showToast(message) {
+    const alert = document.getElementById('productionAlert');
+    alert.textContent = message;
+    alert.hidden = false;
+  }
+  const productionModule = (() => {
+    const field = name => document.getElementById('production' + name);
+    let records = [];
+    let cages = [];
+    let farms = [];
+    let busy = false;
+    let selectedPhase = null;
+    const phase = row => row.closed ? 'SELESAI' : row.laying ? 'LAYING' : 'GROWING';
+    const phaseLabel = {SELESAI: 'Selesai', LAYING: 'Laying', GROWING: 'Growing'};
+    const title = (rows, code, key) => rows.find(row => row[key] === code);
+    const localDate = value => value ? value.split('-').reverse().join('/') : '—';
+
+    async function request(action, payload = {}) {
+      const response = await postPayload({action, token: sesiUser.token, ...payload});
+      const result = await response.json();
+      if (cekSesiBerakhir(result) || result.status !== 'success') throw new Error(result.message || 'Permintaan gagal diproses.');
+      return result;
+    }
+
+    async function perform(work) {
+      if (busy) return;
+      busy = true;
+      const buttons = Array.from(field('View').querySelectorAll('button'));
+      buttons.forEach(button => { button.disabled = true; });
+      field('Alert').hidden = true;
+      field('Status').textContent = 'Memproses…';
+      try {
+        field('Status').textContent = await work() || '';
+      } catch (error) {
+        field('Status').textContent = '';
+        showToast(error.message, 'error');
+      } finally {
+        busy = false;
+        buttons.forEach(button => { button.disabled = false; });
+      }
+    }
+
+    function renderHistory() {
+      const farm = field('Farm').value;
+      const wantedPhase = field('Phase').value;
+      const search = field('Search').value.trim().toLowerCase();
+      const rows = records.map(row => ({...row,
+        farmName: title(farms, row.farm, 'kodeUnit')?.namaUnit || row.farm,
+        cageName: title(cages, row.cage, 'kodeKandang')?.namaKandang || row.cage
+      })).filter(row => (!farm || row.farm === farm) && (!wantedPhase || phase(row) === wantedPhase) &&
+        [row.name, row.farmName, row.cageName].join(' ').toLowerCase().includes(search))
+        .sort((a, b) => b.chickIn.localeCompare(a.chickIn) || a.farmName.localeCompare(b.farmName, 'id'));
+      field('History').innerHTML = rows.length ? `<table class="erp-table"><thead><tr><th>Periode</th><th>Farm / Kandang</th><th>Chick-in</th><th>Mulai Laying</th><th>Selesai</th><th>Fase</th><th>Aksi</th></tr></thead><tbody>${rows.map((row, i) => `<tr>
+        <td><strong>${escapeHtml(row.name)}</strong></td><td>${escapeHtml(row.farmName)}<br>${escapeHtml(row.cageName)}</td>
+        <td>${escapeHtml(localDate(row.chickIn))}<br><small>${escapeHtml(row.strain)} · ${escapeHtml(row.female)} betina / ${escapeHtml(row.male)} jantan</small></td>
+        <td>${escapeHtml(localDate(row.laying))}${row.laying ? `<br><small>${escapeHtml(row.layingFemale)} betina / ${escapeHtml(row.layingMale)} jantan</small>` : ''}</td>
+        <td>${escapeHtml(localDate(row.closed))}</td><td>${phaseLabel[phase(row)]}</td>
+        <td>${row.closed ? '—' : `<button type="button" class="btn btn-outline btn-sm" data-production-row="${i}">${row.laying ? 'Tutup Periode' : 'Mulai Laying'}</button>`}</td></tr>`).join('')}</tbody></table>` : '<p>Belum ada periode yang sesuai.</p>';
+      field('History').querySelectorAll('[data-production-row]').forEach(button => {
+        button.addEventListener('click', () => {
+          selectedPhase = rows[Number(button.dataset.productionRow)];
+          field('PhaseForm').hidden = false;
+          field('PhaseTitle').textContent = button.textContent + ' · ' + selectedPhase.farmName + ' / ' + selectedPhase.cageName;
+          field('PhaseDate').min = selectedPhase.laying || selectedPhase.chickIn;
+          field('PhaseDate').value = todayJakarta();
+          field('LayingFemale').hidden = field('LayingMale').hidden = Boolean(selectedPhase.laying);
+          field('Female').required = field('Male').required = !selectedPhase.laying;
+          field('Female').value = field('Male').value = '';
+          field('PhaseDate').focus();
+        });
+      });
+    }
+
+    function renderCages() {
+      field('Cages').innerHTML = farms.map((farm, index) => {
+        const available = cages.filter(cage => cage.kodeUnit === farm.kodeUnit && !records.some(row => row.cage === cage.kodeKandang && !row.closed));
+        if (!available.length) return '';
+        const count = new Set(records.filter(row => row.farm === farm.kodeUnit).map(row => row.id)).size;
+        return `<fieldset style="margin:12px 0;padding:12px;border:1px solid var(--erp-border-light);border-radius:6px" data-production-farm="${escapeHtml(farm.kodeUnit)}">
+          <legend>${escapeHtml(farm.namaUnit)}</legend>
+          <div class="erp-filter-group"><label for="productionPeriodName${index}">Nama periode</label><input id="productionPeriodName${index}" data-period-name maxlength="100" placeholder="Periode ${count + 1}"></div>
+          ${available.map(cage => `<div class="erp-filter-bar" data-production-cage="${escapeHtml(cage.kodeKandang)}">
+            <label><input type="checkbox" data-include> ${escapeHtml(cage.namaKandang)}</label>
+            <div class="erp-filter-group"><label>Strain <input data-strain maxlength="80"></label></div>
+            <div class="erp-filter-group"><label>Betina <input data-female type="number" min="0" step="1"></label></div>
+            <div class="erp-filter-group"><label>Jantan <input data-male type="number" min="0" step="1"></label></div>
+          </div>`).join('')}
+        </fieldset>`;
+      }).join('') || '<p>Belum ada kandang yang tersedia untuk periode baru. Periksa Master Kandang.</p>';
+    }
+
+    function load() {
+      return perform(async () => {
+        const result = await request('getProductionPeriods');
+        records = result.data;
+        cages = result.cages;
+        farms = result.units.sort((a, b) => a.namaUnit.localeCompare(b.namaUnit, 'id'));
+        ['Farm', 'CreateFarm'].forEach(name => {
+          const select = field(name);
+          const previous = select.value;
+          select.replaceChildren(new Option('Semua Farm', ''), ...farms.map(farm => new Option(farm.namaUnit, farm.kodeUnit)));
+          if (farms.some(farm => farm.kodeUnit === previous)) select.value = previous;
+        });
+        field('Start').value = field('Start').max = field('PhaseDate').max = todayJakarta();
+        field('Create').hidden = false;
+        renderCages();
+        field('CreateFarm').dispatchEvent(new Event('change'));
+        renderHistory();
+      });
+    }
+
+    field('CreateFarm').addEventListener('change', () => {
+      const farm = field('CreateFarm').value;
+      field('Cages').querySelectorAll('[data-production-farm]').forEach(group => {
+        group.hidden = Boolean(farm && group.dataset.productionFarm !== farm);
+      });
+    });
+    field('CreateForm').addEventListener('submit', event => {
+      event.preventDefault();
+      perform(async () => {
+        const assignments = Array.from(field('Cages').querySelectorAll('[data-production-cage]')).filter(row => row.querySelector('[data-include]').checked).map(row => ({
+          cage: row.dataset.productionCage, name: row.closest('fieldset').querySelector('[data-period-name]').value,
+          strain: row.querySelector('[data-strain]').value,
+          female: row.querySelector('[data-female]').valueAsNumber, male: row.querySelector('[data-male]').valueAsNumber
+        }));
+        if (!assignments.length) throw new Error('Pilih minimal satu kandang.');
+        records = (await request('addProductionPeriods', {date: field('Start').value, assignments})).data;
+        field('Create').open = false;
+        renderCages();
+        field('CreateFarm').dispatchEvent(new Event('change'));
+        renderHistory();
+        return 'Periode baru tersimpan.';
+      });
+    });
+    field('PhaseForm').addEventListener('submit', event => {
+      event.preventDefault();
+      perform(async () => {
+        if (!selectedPhase) return;
+        records = (await request('advanceProductionPhase', {
+          id: selectedPhase.id, cage: selectedPhase.cage, phase: phase(selectedPhase), date: field('PhaseDate').value,
+          female: field('Female').valueAsNumber, male: field('Male').valueAsNumber
+        })).data;
+        field('PhaseForm').hidden = true;
+        selectedPhase = null;
+        renderCages();
+        field('CreateFarm').dispatchEvent(new Event('change'));
+        renderHistory();
+        return 'Fase pemeliharaan diperbarui.';
+      });
+    });
+    field('PhaseCancel').addEventListener('click', () => { field('PhaseForm').hidden = true; selectedPhase = null; });
+    field('Reload').addEventListener('click', load);
+    ['Farm', 'Phase', 'Search'].forEach(name => field(name).addEventListener('input', renderHistory));
+    return {load};
+  })();
+
+
+  async function startProduction() {
+    const status = document.getElementById('productionAccess');
+    try {
+      let saved;
+      try { saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); } catch {}
+      if (!saved?.token) { location.replace('index.html'); return; }
+      const response = await postPayload({action: 'validateSession', token: saved.token});
+      const json = await response.json();
+      if (cekSesiBerakhir(json)) return;
+      if (json.status !== 'success' || !json.userData) throw new Error(json.message || 'Sesi gagal diperiksa.');
+      if (String(json.userData.roleAccess || '').toUpperCase() !== 'ADMIN') {
+        status.textContent = 'Halaman ini khusus untuk role Admin.';
+        return;
+      }
+      sesiUser = {...json.userData, token: saved.token};
+      status.hidden = true;
+      document.getElementById('productionView').hidden = false;
+      await productionModule.load();
+    } catch (error) { status.textContent = error.message || 'Gagal membuka Laporan Produksi.'; }
+  }
+  startProduction();
+</script>
+</body>
+</html>
