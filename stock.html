@@ -802,6 +802,14 @@
               <button type="button" id="btnModeKoreksiSatu" class="btn btn-primary" onclick="setCorrectionModeView('single')">Koreksi satu barang</button>
               <button type="button" id="btnModeKoreksiMulti" class="btn btn-outline" onclick="setCorrectionModeView('multi')"><i class="fa-solid fa-layer-group"></i> Koreksi beberapa barang</button>
               <button type="button" id="btnModeSaldoAwalBulk" class="btn btn-outline" onclick="setCorrectionModeView('bulk')"><i class="fa-solid fa-layer-group"></i> Saldo awal banyak barang</button>
+              <button type="button" id="btnModeKonversiSatuan" class="btn btn-outline" onclick="setCorrectionModeView('conversion')"><i class="fa-solid fa-arrows-rotate"></i> Konversi satuan per barang</button>
+            </div>
+            <div id="stockUnitConversionPanel" hidden>
+              <p class="form-hint">Pilih barang dari Master Barang untuk meninjau perubahan satuan pada stok dan jurnal di seluruh gudang.</p>
+              <form id="stockUnitConversionForm" class="erp-filter-bar" onsubmit="bukaKonversiSatuanBarang(event)">
+                <div class="erp-filter-group" style="flex:1;min-width:200px"><label for="stockUnitConversionItem">Barang</label><select id="stockUnitConversionItem" data-searchable-stock><option value="">Pilih barang</option></select></div>
+                <button type="submit" class="btn btn-primary">Tinjau Konversi</button>
+              </form>
             </div>
             <div id="singleCorrectionPanel">
             <form id="formKoreksiStok">
@@ -3207,21 +3215,21 @@
     target.innerHTML = `<table class="erp-table"><thead><tr><th>Nama barang di stok</th><th>Master Barang / standar</th><th>Unit / gudang</th><th>Kode stok dan saldo</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${groups.map((group,index) => { const canMerge=group.masterFound!==false&&group.unitKompatibel&&group.masterUnitSesuai; const codes=group.rows.map(row=>`${escapeHtml(row.kodeBarang||'-')} · ${formatNumber(row.saldo)} ${escapeHtml(row.satuan||group.satuanStok||'')}`).join('<br>'); const names=[...new Set(group.rows.map(row=>String(row.namaBarang||'').trim()).filter(Boolean))].join(', '); const masterCell=group.masterFound===false?`Tidak ditemukan di Master Barang${group.suggestedMasterNames&&group.suggestedMasterNames.length?`<br><small>Saran: ${group.suggestedMasterNames.map(escapeHtml).join(', ')}</small>`:''}`:`${escapeHtml(group.namaBarang)}<br><small class="mono">${escapeHtml(group.kodeMaster||'-')} · satuan standar ${escapeHtml(group.satuanMaster||'-')}</small>`; const status=canMerge?'<span class="badge badge-warning">Bisa digabung</span>':group.masterFound===false?'<span class="badge badge-danger">Perlu cocokkan master</span>':!group.unitKompatibel?'<span class="badge badge-danger">Satuan stok bercampur · perlu konversi</span>':!group.masterUnitSesuai?'<span class="badge badge-danger">Satuan stok berbeda dari standar</span>':'<span class="badge badge-danger">Perlu ditinjau</span>'; const action=canMerge?`<button type="button" class="btn btn-outline btn-sm" onclick="perbaikiKonsistensiBarang(${index})">Gabungkan item ini</button>`:`<button type="button" class="btn btn-outline btn-sm" onclick="bukaTinjauManualStok(${index})"><i class="fa-solid fa-magnifying-glass"></i> Tinjau manual</button>`; return `<tr><td><b>${escapeHtml(names||group.namaBarang)}</b></td><td>${masterCell}</td><td>${escapeHtml(group.lokasi)}</td><td>${codes}</td><td>${status}</td><td>${action}</td></tr>`; }).join('')}</tbody></table>`;
   }
 
-  function bukaTinjauManualStok(index) {
+  function bukaTinjauManualStok(index, groups = duplicateStockGroupsForRepair, standalone = false) {
     if (!sesiUser.isAdmin) return showToast('Menu ini hanya tersedia untuk ADMIN.', 'error');
-    const group = duplicateStockGroupsForRepair[Number(index)];
+    const group = groups[Number(index)];
     if (!group) return showToast('Rincian konflik stok tidak ditemukan. Tekan Periksa ulang.', 'error');
-    manualStockReviewSelection = group;
+    manualStockReviewSelection = {...group, standalone};
     manualStockReviewStandardUnit = String(group.satuanMaster || '').trim().toUpperCase();
     manualStockReviewCustomUnit = '';
-    const reason = group.masterFound === false
+    const reason = standalone ? 'Pilih satuan baru dan periksa hasil konversi di setiap gudang.' : group.masterFound === false
       ? `Nama stok belum cocok persis dengan Master Barang.${group.suggestedMasterNames?.length ? ` Saran kecocokan: ${group.suggestedMasterNames.join(', ')}.` : ''}`
       : !group.unitKompatibel
         ? 'SKU pada lokasi ini memakai lebih dari satu satuan. Tetapkan rasio konversi berdasarkan dokumen barang sebelum menggabungkan.'
         : !group.masterUnitSesuai
           ? `Satuan stok berbeda dari satuan standar Master Barang (${group.satuanMaster || '-'}). Tentukan konversi yang benar sebelum menggabungkan.`
           : 'Kelompok memerlukan pemeriksaan manual.';
-    const sameNameGroups = duplicateStockGroupsForRepair.filter(item => normalizeMasterItemName(item.namaBarang) === normalizeMasterItemName(group.namaBarang));
+    const sameNameGroups = groups.filter(item => normalizeMasterItemName(item.namaBarang) === normalizeMasterItemName(group.namaBarang));
     const completeRows = sameNameGroups.find(item => Array.isArray(item.itemStockRows) && item.itemStockRows.length)?.itemStockRows;
     const allRows = Array.isArray(completeRows) ? completeRows.map(row=>({...row,lokasi:row.lokasi||`${row.kodeUnit||''} / ${row.kodeGudang||''}`})) : sameNameGroups.flatMap(item => (item.rows || []).map(row => ({...row, lokasi: item.lokasi, satuan: row.satuan || item.satuanStok})));
     manualStockReviewRows = allRows;
@@ -3233,12 +3241,45 @@
     const factorRows = manualStockReviewMappings.map((entry,index)=>`<tr><td class="mono">${escapeHtml(entry.code)}</td><td>${escapeHtml(entry.unit)}</td><td>${formatNumber(entry.balance)} ${escapeHtml(entry.unit)}${entry.historicalQuantity?`<br><small>Jurnal historis: ${formatNumber(entry.historicalQuantity)} ${escapeHtml(entry.unit)}</small>`:''}</td><td><input type="number" min="0.0000001" step="any" value="${escapeHtml(entry.factor)}" data-manual-factor="${index}" aria-label="Rasio konversi ${escapeHtml(entry.code)}" oninput="updatePratinjauKonversiManual()" style="max-width:220px"></td></tr>`).join('');
     const standardUnitOptions = [...new Set([group.satuanMaster, ...manualStockReviewMappings.map(entry=>entry.unit), 'PCS','KG','GR','G','LITER','ML','SAK','KARUNG','BOTOL','UNIT','LEMBAR','ZAK'].map(unit=>String(unit||'').trim().toUpperCase()).filter(Boolean))];
     const standardUnitPicker = `<div class="erp-filter-group" style="max-width:320px;margin:12px 0"><label for="manualStockStandardUnitChoice">Satuan standar yang diinginkan</label><select id="manualStockStandardUnitChoice" onchange="ubahSatuanStandarTinjau()">${standardUnitOptions.map(unit=>`<option value="${escapeHtml(unit)}" ${unit===manualStockReviewStandardUnit?'selected':''}>${escapeHtml(unit)}</option>`).join('')}<option value="__CUSTOM__">Satuan lain…</option></select><input id="manualStockStandardUnitCustom" value="" maxlength="32" placeholder="Ketik satuan standar" style="display:none;margin-top:6px" oninput="ubahSatuanStandarTinjau()"></div>`;
-    document.getElementById('manualStockReviewTitle').innerHTML = `<i class="fa-solid fa-magnifying-glass-chart"></i> Tinjau Manual · ${escapeHtml(group.namaBarang || 'Barang')}`;
+    document.getElementById('manualStockReviewTitle').innerHTML = `<i class="fa-solid fa-magnifying-glass-chart"></i> ${standalone ? 'Konversi Satuan' : 'Tinjau Manual'} · ${escapeHtml(group.namaBarang || 'Barang')}`;
     document.getElementById('manualStockReviewContent').innerHTML = `<div style="margin-bottom:14px;padding:12px 14px;border:1px solid #f3d27a;border-left:4px solid #c88900;border-radius:6px;background:#fff9e8;color:#684600;"><b>${escapeHtml(reason)}</b><br><span>Satuan standar awal: ${escapeHtml(group.satuanMaster || '-')} · kode hasil penggabungan: <b>${escapeHtml(group.kodeMaster || group.kodeStokUtama || 'ditentukan saat simpan')}</b>. Semua SKU barang ini akan diarahkan ke satu kode tersebut.</span></div>${standardUnitPicker}<p class="form-hint">Isi rasio berdasarkan kemasan/label resmi. Contoh: bila 1.000 GR = 1 KG, isi 0.001 untuk kode bersatuan GR. Tinjau pratinjau per gudang sebelum menyimpan.</p><div class="erp-table-responsive"><table class="erp-table"><thead><tr><th>Kode stok</th><th>Satuan asal</th><th>Saldo seluruh lokasi</th><th>1 satuan asal = satuan standar</th></tr></thead><tbody>${factorRows}</tbody></table></div><div id="manualStockConversionPreview" style="margin:12px 0"></div><h4 style="margin:18px 0 8px">Baris stok yang akan diperbarui</h4><div class="erp-table-responsive"><table class="erp-table"><thead><tr><th>SKU asal</th><th>Nama barang</th><th>Satuan</th><th>Unit / gudang</th><th>Saldo awal</th><th>Masuk</th><th>Keluar</th><th>Saldo sekarang</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     const applyButton = document.getElementById('manualStockReviewApplyButton');
     applyButton.style.display = group.masterFound === false ? 'none' : 'inline-flex';
     updatePratinjauKonversiManual();
     document.getElementById('modalManualStockReview').style.display = 'flex';
+  }
+
+  function populateBarangKonversiSatuan() {
+    const select = document.getElementById('stockUnitConversionItem');
+    const previous = select.value;
+    const items = masterBarangData.filter(item => item.kodeBarang && String(item.statusBarang || 'AKTIF').toUpperCase() === 'AKTIF');
+    select.replaceChildren(new Option('Pilih barang', ''), ...items.map(item =>
+      new Option(`${item.namaBarang} · ${item.kodeBarang} · ${item.satuan || '—'}`, item.kodeBarang)));
+    if (items.some(item => String(item.kodeBarang) === previous)) select.value = previous;
+    aktifkanPencarianSelectBarang();
+    select.dispatchEvent(new Event('change'));
+  }
+
+  async function bukaKonversiSatuanBarang(event) {
+    event.preventDefault();
+    if (!sesiUser.isAdmin) return;
+    const kodeBarang = document.getElementById('stockUnitConversionItem').value;
+    if (!kodeBarang) return showToast('Pilih barang dari Master Barang.', 'error');
+    const button = event.currentTarget.querySelector('button[type="submit"]');
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const response = await postPayload({action: 'getDuplicateStockByMaster', token: sesiUser.token, kodeBarang});
+      const result = await response.json();
+      if (cekSesiBerakhir(result)) return;
+      if (result.status !== 'success') throw new Error(result.message || 'Pratinjau konversi gagal dimuat.');
+      if (!result.data?.length) throw new Error('Barang belum memiliki baris stok. Untuk barang tanpa riwayat, ubah satuan dari Master Barang.');
+      bukaTinjauManualStok(0, result.data, true);
+    } catch (error) {
+      showToast(error.message || 'Pratinjau konversi gagal dimuat.', 'error');
+    } finally {
+      button.disabled = false;
+    }
   }
 
   function updatePratinjauKonversiManual() {
@@ -3274,7 +3315,7 @@
     const preview=[...document.querySelectorAll('#manualStockConversionPreview tbody tr')].map(row=>`${row.cells[0].textContent}: ${row.cells[1].textContent}`).join('\n');
     if(!confirm(`Gabungkan semua kode barang ${selected.namaBarang} menjadi satu kode Master: ${selected.kodeMaster || selected.kodeStokUtama || 'SKU utama'}?\nSatuan standar: ${standardUnit}\n\n${preview}\n\nSaldo tiap gudang tetap terpisah. Semua jurnal akan diarahkan ke kode utama dan data lama diarsipkan. Lanjutkan?`))return;
     const button=document.getElementById('manualStockReviewApplyButton');button.disabled=true;
-    try{const response=await postPayload({action:'convertDuplicateStockUnits',token:sesiUser.token,namaBarang:selected.namaBarang,satuanStandar:standardUnit,factors});const result=await response.json();if(cekSesiBerakhir(result))return;if(result.status!=='success')throw new Error(result.message||'Konversi stok gagal.');showToast(result.message||'Konversi stok berhasil disimpan.');tutupModal('modalManualStockReview');await Promise.allSettled([muatDaftarNamaGanda(),muatTabelMasterBarang(),muatMasterStokBarang()]);}
+    try{const response=await postPayload({action:'convertDuplicateStockUnits',token:sesiUser.token,namaBarang:selected.namaBarang,kodeMaster:selected.standalone?selected.kodeMaster:undefined,satuanStandar:standardUnit,factors});const result=await response.json();if(cekSesiBerakhir(result))return;if(result.status!=='success')throw new Error(result.message||'Konversi stok gagal.');showToast(result.message||'Konversi stok berhasil disimpan.');tutupModal('modalManualStockReview');await Promise.allSettled([muatDaftarNamaGanda(),muatTabelMasterBarang(),muatMasterStokBarang()]);if(selected.standalone)populateBarangKonversiSatuan();}
     catch(error){showToast(error.message||'Konversi stok gagal. Data belum dapat dipastikan tersimpan.','error');}
     finally{button.disabled=false;}
   }
@@ -3602,12 +3643,16 @@
     if (!sesiUser.isAdmin && !bulkOpeningAccessEnabled) return showToast('Menu Saldo Awal Banyak Barang sedang dinonaktifkan oleh ADMIN.', 'error');
     const showBulk = mode === 'bulk';
     const showMulti = mode === 'multi';
-    document.getElementById('singleCorrectionPanel').hidden = showBulk || showMulti;
+    const showConversion = mode === 'conversion';
+    document.getElementById('singleCorrectionPanel').hidden = showBulk || showMulti || showConversion;
     document.getElementById('multiCorrectionPanel').hidden = !showMulti;
     document.getElementById('bulkOpeningPanel').hidden = !showBulk;
-    document.getElementById('btnModeKoreksiSatu').className = (showBulk || showMulti) ? 'btn btn-outline' : 'btn btn-primary';
+    document.getElementById('stockUnitConversionPanel').hidden = !showConversion;
+    document.getElementById('btnModeKoreksiSatu').className = (showBulk || showMulti || showConversion) ? 'btn btn-outline' : 'btn btn-primary';
     document.getElementById('btnModeKoreksiMulti').className = showMulti ? 'btn btn-primary' : 'btn btn-outline';
     document.getElementById('btnModeSaldoAwalBulk').className = showBulk ? 'btn btn-primary' : 'btn btn-outline';
+    document.getElementById('btnModeKonversiSatuan').className = showConversion ? 'btn btn-primary' : 'btn btn-outline';
+    if (showConversion) muatTabelMasterBarang().then(populateBarangKonversiSatuan);
     if (showBulk && !document.querySelector('#saldoAwalRows .opening-stock-row')) tambahBarisSaldoAwal();
     if (showMulti && !document.querySelector('#koreksiMultiRows .multi-correction-row')) tambahBarisKoreksiMulti();
   }
