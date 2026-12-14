@@ -37,6 +37,18 @@
   th, td { text-align: left; padding: 12px; border-bottom: 1px solid var(--erp-border-light); }
   th { background: #eaf3ed; white-space: nowrap; }
   tbody tr:hover { background: #f4f8f5; }
+  .basic-scroll { overflow-x: auto; border: 1px solid #b9ccc0; border-radius: 6px; margin: 12px 0; }
+  .basic-grid { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; }
+  .basic-grid th, .basic-grid td { border-right: 1px solid #bfd0c4; border-bottom: 1px solid #bfd0c4; padding: 7px 9px; }
+  .basic-grid thead tr:first-child th { background: #306346; color: white; text-align: center; font-size: 13px; }
+  .basic-grid thead tr:nth-child(2) th { background: #e2eee5; font-size: 12px; }
+  .basic-grid .basic-context { position: sticky; left: 0; z-index: 1; min-width: 120px; background: #ecf4ee; box-shadow: 2px 0 #cfddd2; }
+  .basic-grid .basic-context small { display: block; max-width: 145px; white-space: normal; }
+  .basic-grid td { background: #fffdf0; padding: 0; }
+  .basic-grid td input { width: 100%; border: 0; border-radius: 0; background: transparent; font-size: 14px; padding: 6px 9px; }
+  .basic-grid td input[type=number] { min-width: 86px; text-align: right; }
+  .basic-grid td input[type=text] { min-width: 158px; }
+  .basic-grid td input:focus-visible { outline-offset: -3px; background: white; }
   small { color: #4b6356; }
   #productionAlert { color: #a02222; }
   @media(max-width: 600px) { main { padding: 0 10px; } header, .erp-card-header, .erp-card-body { padding: 12px; } }
@@ -152,12 +164,26 @@
     let dailyPeriod = null;
     let dailyRows = [];
     let standards = null;
-    const dailyGroups = [
-      ['Populasi', [['dead','Mati'], ['cull','Cull'], ['sale','Afkir / jual'], ['in','Mutasi masuk'], ['out','Mutasi keluar']].flatMap(([key,label]) => [[key+'F',label+' betina'],[key+'M',label+' jantan']])],
-      ['Pemeliharaan', [['feedF','Pakan aktual betina (kg)',1],['feedM','Pakan aktual jantan (kg)',1],['water','Air (liter)',1],['light','Lampu (jam)',1,24],['temperatureMin','Suhu minimum (°C)',1],['temperatureMax','Suhu maksimum (°C)',1],['weightF','Bobot betina (g)',1],['weightM','Bobot jantan (g)',1]]]
-    ];
-    const growingGroup = ['Growing', [['cullSaleF','Cull jual betina'],['cullSaleM','Cull jual jantan'],['uniformF','Keseragaman betina (%)',1,100],['uniformM','Keseragaman jantan (%)',1,100]]];
-    const layingGroup = ['Laying', [['nonProductiveF','Afkir nonproduktif betina'],['nonProductiveM','Afkir nonproduktif jantan'],['he','Telur tetas (HE)'],['junior','Junior'],['jumbo','Jumbo'],['cracked','Retak'],['abnormal','Abnormal'],['thin','Cangkang tipis'],['dirty','Kotor'],['floor','Telur lantai'],['eggWeight','Bobot telur (g)',1]]];
+    function dailyBasicGroups(laying) {
+      return [
+        ...[['F', 'Betina'], ['M', 'Jantan']].map(([sex, label]) => [
+          'Deplesi · ' + label, [['dead'+sex,'Mati'], ['cull'+sex,'Cull'], ...(laying ? [] : [['cullSale'+sex,'Cull jual']])]
+        ]),
+        ['Afkir / jual', laying ? [['nonProductiveF','Nonpro betina'],['saleF','Afkir betina'],['nonProductiveM','Nonpro jantan'],['saleM','Afkir jantan']] : [['saleF','Betina'],['saleM','Jantan']]],
+        ['Mutasi masuk', [['inF','Betina'],['inM','Jantan']]],
+        ['Mutasi keluar', [['outF','Betina'],['outM','Jantan']]],
+        ...[['F', 'Betina'], ['M', 'Jantan']].map(([sex, label]) => [
+          'Pakan · ' + label, [...(laying ? [] : [['feedType'+sex,'Jenis pakan','text']]), ['feed'+sex,'Jumlah (kg)','decimal']]
+        ]),
+        ...[['F', 'Betina'], ['M', 'Jantan']].map(([sex, label]) => [
+          'Bobot · ' + label, [['weight'+sex,'BW (g)','decimal'], ...(laying ? [] : [['uniform'+sex,'Unif (%)','decimal',100]])]
+        ]),
+        ['Air & lampu', [['water','Air (L)','decimal'],['light','Jam lampu','decimal',24]]],
+        ['OVK', [['medicine','Obat','text'],['vaccine','Vaksin','text'],['vitamin','Vitamin','text']]],
+        ['Suhu (°C)', [['temperatureMin','Min','decimal'],['temperatureMax','Maks','decimal']]],
+        ...(laying ? [['Produksi telur', [['he','HE'],['junior','Junior'],['jumbo','Jumbo'],['cracked','Retak'],['abnormal','Abnormal'],['thin','Cangkang tipis'],['dirty','Kotor'],['floor','Telur lantai'],['eggWeight','Bobot telur (g)','decimal']]]] : [])
+      ];
+    }
     const phase = row => row.closed ? 'SELESAI' : row.laying ? 'LAYING' : 'GROWING';
     const phaseLabel = {SELESAI: 'Selesai', LAYING: 'Laying', GROWING: 'Growing'};
     const title = (rows, code, key) => rows.find(row => row[key] === code);
@@ -278,17 +304,26 @@
       const existing = dailyRows.find(row => row.date === date);
       field('DailyPhase').textContent = isLaying ? 'Laying' : 'Growing';
       field('DailyNotes').value = existing?.notes || '';
-      const textGroups = [
-        ...(isLaying ? [] : [['Jenis pakan', [['feedTypeF','Pakan betina'], ['feedTypeM','Pakan jantan']]]]),
-        ['Pemberian OVK', [['medicine','Obat'], ['vaccine','Vaksin'], ['vitamin','Vitamin']]]
-      ];
-      field('DailyInputs').innerHTML = [...dailyGroups, isLaying ? layingGroup : growingGroup].map(([group, fields]) =>
-        `<fieldset style="margin:12px 0;border:1px solid var(--erp-border-light);border-radius:8px"><legend>${group}</legend><div class="erp-filter-bar">${fields.map(([key,label,decimal,max]) =>
-          `<div class="erp-filter-group"><label for="daily-${key}">${label}</label><input id="daily-${key}" data-daily-field="${key}" type="number" min="0" step="${decimal ? 'any' : '1'}" ${max ? `max="${max}"` : ''} value="${escapeHtml(existing?.values[key] ?? '')}"></div>`).join('')}</div></fieldset>`
-      ).join('') + textGroups.map(([group, fields]) =>
-        `<fieldset style="margin:12px 0;border:1px solid var(--erp-border-light);border-radius:8px"><legend>${group}</legend><div class="erp-filter-bar">${fields.map(([key, label]) =>
-          `<div class="erp-filter-group"><label for="daily-${key}">${label}</label><input id="daily-${key}" data-daily-field="${key}" type="text" maxlength="250" value="${escapeHtml(existing?.values[key] ?? '')}"></div>`).join('')}</div></fieldset>`
-      ).join('') + (isLaying ? '' : '<p><small>Jika angka meter air belum diisi, estimasi Growing dihitung dari total pakan × 2 liter per kg.</small></p>');
+      const groups = dailyBasicGroups(isLaying);
+      const columns = groups.flatMap(([group, fields]) => fields.map(column => [group, ...column]));
+      field('DailyInputs').innerHTML = `
+        <p><small>Geser tabel ke samping atau tekan Tab untuk pindah kolom.</small></p>
+        <div class="basic-scroll" tabindex="0" role="region" aria-label="Kisi input BASIC ${isLaying ? 'Laying' : 'Growing'}">
+          <table class="basic-grid">
+            <thead>
+              <tr><th rowspan="2" class="basic-context" scope="col">Tanggal / Kandang</th>${groups.map(([group, fields]) => `<th colspan="${fields.length}">${group}</th>`).join('')}</tr>
+              <tr>${columns.map(([,key,label]) => `<th scope="col" id="basic-label-${key}">${label}</th>`).join('')}</tr>
+            </thead>
+            <tbody><tr>
+              <th class="basic-context" scope="row">${escapeHtml(localDate(date))}<small>${escapeHtml(dailyPeriod.cageName)}</small></th>
+              ${columns.map(([group,key,label,kind,max]) => `<td><input id="daily-${key}" data-daily-field="${key}"
+                aria-label="${escapeHtml(group + ' · ' + label)}"
+                ${kind === 'text' ? 'type="text" maxlength="250"' : `type="number" min="0" step="${kind === 'decimal' ? 'any' : '1'}"${max ? ` max="${max}"` : ''}`}
+                value="${escapeHtml(existing?.values[key] ?? '')}"></td>`).join('')}
+            </tr></tbody>
+          </table>
+        </div>
+        ${isLaying ? '' : '<p><small>Jika angka meter air belum diisi, estimasi Growing dihitung dari total pakan × 2 liter per kg.</small></p>'}`;
     }
 
     function renderDailyHistory() {
