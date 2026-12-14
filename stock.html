@@ -5285,8 +5285,7 @@
   document.getElementById('koreksiSatuan').addEventListener('change', updatePreviewKoreksi);
   document.getElementById('formSaldoAwalBulk').addEventListener('submit', async function(event) {
     event.preventDefault();
-    const openingRole = String(sesiUser.roleAccess || '').toUpperCase();
-    if (!(sesiUser.isAdmin || openingRole === 'ADMIN_TEKNISI' || (['STAFF_OPERASIONAL','ADMIN_DIVISI'].includes(openingRole) && todayJakarta() <= '2026-11-30'))) return showToast('Akses input saldo awal tidak tersedia untuk akun ini.', 'error');
+    if (!sesiUser.isAdmin && !bulkOpeningAccessEnabled) return showToast('Akses input saldo awal sedang dinonaktifkan oleh ADMIN.', 'error');
     if (!this.reportValidity()) return;
     const items = Array.from(document.querySelectorAll('#saldoAwalRows .opening-stock-row')).map(row => ({
       namaBarang: row.querySelector('[data-field="name"]').value.trim(),
