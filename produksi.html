@@ -68,10 +68,18 @@
               <form id="productionCreateForm" style="margin-top:12px">
                 <div class="erp-filter-bar">
                   <div class="erp-filter-group"><label for="productionStart">Tanggal chick-in</label><input type="date" id="productionStart" required></div>
-                  <div class="erp-filter-group"><label for="productionCreateFarm">Tampilkan pilihan kandang</label><select id="productionCreateFarm"></select></div>
+                  <div class="erp-filter-group"><label for="productionCreateFarm">Farm untuk pilihan kandang</label><select id="productionCreateFarm"></select></div>
                 </div>
+                <p id="productionCageHint" role="status" hidden></p>
                 <div id="productionCages"></div>
-                <button type="submit" class="btn btn-primary" style="margin:12px 0">Simpan Periode</button>
+                <button type="submit" id="productionSavePeriod" class="btn btn-primary" style="margin:12px 0">Simpan Periode</button>
+              </form>
+              <form id="productionAddCageForm" class="erp-filter-bar" hidden>
+                <div class="erp-filter-group">
+                  <label for="productionNewCage">Nama kandang baru</label>
+                  <input id="productionNewCage" type="text" maxlength="120" required placeholder="Contoh Kandang 01">
+                </div>
+                <button type="submit" class="btn">Daftarkan Kandang</button>
               </form>
             </details>
             <div class="erp-filter-bar">
@@ -181,7 +189,17 @@
 
     function loadStandards() {
       perform(async () => {
-        standards = (await request('getProductionStandards')).data;
+        field('StandardTable').textContent = 'Memuat Master Standar…';
+        try {
+          standards = (await request('getProductionStandards')).data;
+        } catch (error) {
+          field('StandardTable').textContent = error.message;
+          return;
+        }
+        if (!Array.isArray(standards) || !standards.length) {
+          field('StandardTable').textContent = 'Master Standar belum terisi di spreadsheet produksi. Setelah memperbarui backend, klik Muat Ulang Standar.';
+          return;
+        }
         populateStandardStrains();
       });
     }
@@ -213,6 +231,7 @@
       } finally {
         busy = false;
         buttons.forEach(button => { button.disabled = false; });
+        if (canManagePeriods()) updateCageChoices();
       }
     }
 
@@ -319,8 +338,16 @@
     });
 
     function renderCages() {
+      const container = field('Cages');
+      const formNames = new Map([...container.querySelectorAll('[data-production-farm]')].map(group => [
+        group.dataset.productionFarm, group.querySelector('[data-period-name]').value
+      ]));
+      const drafts = new Map([...container.querySelectorAll('[data-production-cage]')].map(row => [
+        row.dataset.productionCage, [...row.querySelectorAll('input')].map(input => input.type === 'checkbox' ? input.checked : input.value)
+      ]));
+      const date = field('Start').value;
       field('Cages').innerHTML = farms.map((farm, index) => {
-        const available = cages.filter(cage => cage.kodeUnit === farm.kodeUnit && !records.some(row => row.cage === cage.kodeKandang && !row.closed));
+        const available = cages.filter(cage => cage.kodeUnit === farm.kodeUnit && !records.some(row => row.cage === cage.kodeKandang && (!row.closed || row.closed >= date)));
         if (!available.length) return '';
         const count = new Set(records.filter(row => row.farm === farm.kodeUnit).map(row => row.id)).size;
         return `<fieldset style="margin:12px 0;padding:12px;border:1px solid var(--erp-border-light);border-radius:6px" data-production-farm="${escapeHtml(farm.kodeUnit)}">
@@ -333,7 +360,38 @@
             <div class="erp-filter-group"><label>Jantan <input data-male type="number" min="0" step="1"></label></div>
           </div>`).join('')}
         </fieldset>`;
-      }).join('') || '<p>Belum ada kandang yang tersedia untuk periode baru. Periksa Master Kandang.</p>';
+      }).join('');
+      container.querySelectorAll('[data-production-farm]').forEach(group => {
+        group.querySelector('[data-period-name]').value = formNames.get(group.dataset.productionFarm) || '';
+      });
+      container.querySelectorAll('[data-production-cage]').forEach(row => {
+        const draft = drafts.get(row.dataset.productionCage);
+        if (!draft) return;
+        [...row.querySelectorAll('input')].forEach((input, index) => {
+          if (input.type === 'checkbox') input.checked = draft[index];
+          else input.value = draft[index];
+        });
+      });
+      updateCageChoices();
+    }
+
+    function updateCageChoices() {
+      const farm = field('CreateFarm').value;
+      const groups = [...field('Cages').querySelectorAll('[data-production-farm]')];
+      groups.forEach(group => {
+        group.hidden = Boolean(farm && group.dataset.productionFarm !== farm);
+      });
+      const hint = field('CageHint');
+      const visible = groups.some(group => !group.hidden);
+      const selectedCount = field('Cages').querySelectorAll('[data-include]:checked').length;
+      field('SavePeriod').disabled = busy || !selectedCount;
+      hint.hidden = visible && !selectedCount;
+      hint.textContent = visible ? `${selectedCount} kandang dipilih untuk periode baru.` : farm
+        ? (cages.some(cage => cage.kodeUnit === farm)
+          ? 'Kandang pada farm ini sudah terikat periode pada tanggal tersebut. Pilih tanggal atau kandang lain.'
+          : 'Belum ada kandang terdaftar untuk farm ini. Daftarkan kandang di bawah.')
+        : 'Pilih farm untuk mendaftarkan kandang.';
+      field('AddCageForm').hidden = !farm;
     }
 
     function load() {
@@ -358,10 +416,19 @@
       });
     }
 
-    field('CreateFarm').addEventListener('change', () => {
-      const farm = field('CreateFarm').value;
-      field('Cages').querySelectorAll('[data-production-farm]').forEach(group => {
-        group.hidden = Boolean(farm && group.dataset.productionFarm !== farm);
+    field('CreateFarm').addEventListener('change', updateCageChoices);
+    field('Start').addEventListener('change', renderCages);
+    field('Cages').addEventListener('change', updateCageChoices);
+    field('AddCageForm').addEventListener('submit', event => {
+      event.preventDefault();
+      perform(async () => {
+        const kodeUnit = field('CreateFarm').value;
+        const namaKandang = field('NewCage').value.trim();
+        if (!kodeUnit || !namaKandang) throw new Error('Isi nama kandang dan pilih farm.');
+        cages = (await request('addMasterKandang', {kodeUnit, namaKandang})).data;
+        field('NewCage').value = '';
+        renderCages();
+        return 'Kandang terdaftar dan sudah dapat dipilih.';
       });
     });
     field('CreateForm').addEventListener('submit', event => {
@@ -375,6 +442,7 @@
         if (!assignments.length) throw new Error('Pilih minimal satu kandang.');
         records = (await request('addProductionPeriods', {date: field('Start').value, assignments})).data;
         field('Create').open = false;
+        field('Cages').replaceChildren();
         renderCages();
         field('CreateFarm').dispatchEvent(new Event('change'));
         renderHistory();
