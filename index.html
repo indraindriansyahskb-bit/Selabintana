@@ -816,7 +816,7 @@
       document.getElementById('adminTransactionsCard').hidden = !isAdmin;
       document.getElementById('adminEmployeeLettersCard').hidden = !isAdmin;
       const role = String(user.roleAccess || '').toUpperCase();
-      document.getElementById('adminProductionCard').hidden = role !== 'ADMIN';
+      document.getElementById('adminProductionCard').hidden = !['ADMIN', 'STAFF_OPERASIONAL'].includes(role);
       const hasInboxModule = modules.indexOf('portal') >= 0 || modules.indexOf('repair') >= 0 || modules.indexOf('proposal') >= 0;
       const showInbox = (role === 'ADMIN' || role === 'ADMIN_TEKNISI' || role === 'SIPIL' || role === 'EKSPEDISI') && (isAdmin || hasInboxModule);
       document.getElementById('approvalInbox').hidden = !showInbox;

@@ -44,7 +44,7 @@
 </head>
 <body>
 <header><div><img src="logo.png" alt=""><strong>CV. Selabintana · Laporan Produksi</strong></div><nav><a href="index.html">Beranda</a></nav></header>
-<p id="productionAccess" role="status">Memeriksa sesi Admin…</p>
+<p id="productionAccess" role="status">Memeriksa sesi pengguna…</p>
       <main id="productionView" hidden>
         <section class="erp-card">
           <div class="erp-card-header">
@@ -54,6 +54,15 @@
           <div class="erp-card-body">
             <p id="productionStatus" role="status"></p>
             <p id="productionAlert" role="alert" hidden></p>
+            <details id="productionStandards" hidden>
+              <summary class="btn">Master Standar Produksi</summary>
+              <div class="erp-filter-bar">
+                <div class="erp-filter-group"><label for="productionStandardPhase">Fase</label><select id="productionStandardPhase"><option value="GROWING">Growing</option><option value="LAYING">Laying</option></select></div>
+                <div class="erp-filter-group"><label for="productionStandardStrain">Strain</label><select id="productionStandardStrain"></select></div>
+                <button id="productionStandardReload" type="button" class="btn">Muat Ulang Standar</button>
+              </div>
+              <div id="productionStandardTable" class="erp-table-responsive" aria-live="polite"></div>
+            </details>
             <details id="productionCreate" hidden>
               <summary class="btn btn-primary">Tambah Periode</summary>
               <form id="productionCreateForm" style="margin-top:12px">
@@ -71,12 +80,29 @@
               <div class="erp-filter-group"><label for="productionSearch">Cari periode atau kandang</label><input type="search" id="productionSearch"></div>
             </div>
             <div id="productionHistory" class="erp-table-responsive"></div>
+            <section id="productionDaily" hidden style="margin-top:20px" aria-labelledby="productionDailyTitle">
+              <h2 id="productionDailyTitle"></h2>
+              <p id="productionDailyStatus" role="status"></p>
+              <form id="productionDailyForm">
+                <div class="erp-filter-bar">
+                  <div class="erp-filter-group"><label for="productionDailyDate">Tanggal laporan</label><input id="productionDailyDate" type="date" required></div>
+                  <div class="erp-filter-group"><strong id="productionDailyPhase"></strong></div>
+                </div>
+                <div id="productionDailyInputs"></div>
+                <label for="productionDailyNotes">Catatan kegiatan</label>
+                <textarea id="productionDailyNotes" maxlength="1000" rows="3" style="width:100%;font:inherit"></textarea>
+                <button class="btn btn-primary" type="submit">Simpan Laporan Harian</button>
+              </form>
+              <h3>Riwayat Harian</h3>
+              <div id="productionDailyHistory" class="erp-table-responsive"></div>
+            </section>
             <form id="productionPhaseForm" hidden style="margin-top:16px;">
               <h4 id="productionPhaseTitle"></h4>
               <div class="erp-filter-bar">
                 <div class="erp-filter-group"><label for="productionPhaseDate">Tanggal efektif</label><input type="date" id="productionPhaseDate" required></div>
                 <div class="erp-filter-group" id="productionLayingFemale"><label for="productionFemale">Betina awal Laying</label><input type="number" id="productionFemale" min="0" step="1"></div>
                 <div class="erp-filter-group" id="productionLayingMale"><label for="productionMale">Jantan awal Laying</label><input type="number" id="productionMale" min="0" step="1"></div>
+                <div class="erp-filter-group" id="productionLayingStartWeek"><label for="productionLayingWeek">Minggu awal standar Laying</label><input type="number" id="productionLayingWeek" min="1" max="104" step="1" value="25"></div>
                 <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
                 <button type="button" class="btn btn-outline" id="productionPhaseCancel">Batal</button>
               </div>
@@ -88,6 +114,7 @@
   const GAS_URL = "https://script.google.com/macros/s/AKfycbx_tuIlCd-_n3PMtmv-_hPP4QrbGfPVYzk4tN33WinGtA8fyhe19uwXg6oS7v9jnm9yZw/exec";
   const SESSION_KEY = 'selabintana_app_session';
   let sesiUser = {};
+  const canManagePeriods = () => String(sesiUser.roleAccess || '').toUpperCase() === 'ADMIN';
   function todayJakarta() { return new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10); }
   function escapeHtml(value) {
     const entities = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};
@@ -114,10 +141,55 @@
     let farms = [];
     let busy = false;
     let selectedPhase = null;
+    let dailyPeriod = null;
+    let dailyRows = [];
+    let standards = null;
+    const dailyGroups = [
+      ['Populasi', [['dead','Mati'], ['cull','Cull'], ['sale','Afkir / jual'], ['in','Mutasi masuk'], ['out','Mutasi keluar']].flatMap(([key,label]) => [[key+'F',label+' betina'],[key+'M',label+' jantan']])],
+      ['Pemeliharaan', [['feedF','Pakan aktual betina (kg)',1],['feedM','Pakan aktual jantan (kg)',1],['water','Air (liter)',1],['light','Lampu (jam)',1,24],['temperatureMin','Suhu minimum (°C)',1],['temperatureMax','Suhu maksimum (°C)',1],['weightF','Bobot betina (g)',1],['weightM','Bobot jantan (g)',1]]]
+    ];
+    const growingGroup = ['Growing', [['cullSaleF','Cull jual betina'],['cullSaleM','Cull jual jantan'],['uniformF','Keseragaman betina (%)',1,100],['uniformM','Keseragaman jantan (%)',1,100]]];
+    const layingGroup = ['Laying', [['nonProductiveF','Afkir nonproduktif betina'],['nonProductiveM','Afkir nonproduktif jantan'],['he','Telur tetas (HE)'],['junior','Junior'],['jumbo','Jumbo'],['cracked','Retak'],['abnormal','Abnormal'],['thin','Cangkang tipis'],['dirty','Kotor'],['floor','Telur lantai'],['eggWeight','Bobot telur (g)',1]]];
     const phase = row => row.closed ? 'SELESAI' : row.laying ? 'LAYING' : 'GROWING';
     const phaseLabel = {SELESAI: 'Selesai', LAYING: 'Laying', GROWING: 'Growing'};
     const title = (rows, code, key) => rows.find(row => row[key] === code);
     const localDate = value => value ? value.split('-').reverse().join('/') : '—';
+    const formatStandard = value => value == null ? '—' : Number(value).toLocaleString('id-ID', {maximumFractionDigits: 3});
+    const standardColumns = {
+      feedF: 'Pakan B (g/ekor/hari)', feedM: 'Pakan J (g/ekor/hari)', weightF: 'Bobot B (g)', weightM: 'Bobot J (g)',
+      depletionF: 'Deplesi B (%)', depletionM: 'Deplesi J (%)', epRate: 'EP (%)', heRate: 'HE (%)',
+      eggWeight: 'Bobot telur (g)', epPerHH: 'EP/HH', hePerHH: 'HE/HH', scPerHH: 'SC/HH',
+      hatchability: 'Hatchability', scPerBird: 'SC/Bird', scRate: 'SC (%)'
+    };
+
+    function renderStandards() {
+      const rows = (standards || []).filter(row => row.phase === field('StandardPhase').value && row.strain === field('StandardStrain').value);
+      const metrics = Object.keys(standardColumns).filter(key => rows.some(row => row[key] != null));
+      field('StandardTable').innerHTML = rows.length ?
+        `<p><small>Sumber ${escapeHtml(rows[0].workbook)} · Sheet ${escapeHtml(rows[0].sheet)}</small></p><table><thead><tr><th>Minggu</th>${metrics.map(key => `<th>${standardColumns[key]}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr><td>${formatStandard(row.week)}</td>${metrics.map(key => `<td>${formatStandard(row[key])}</td>`).join('')}</tr>`).join('')}</tbody></table>` :
+        '<p>Standar produksi belum tersedia untuk pilihan ini.</p>';
+    }
+
+    function populateStandardStrains() {
+      const select = field('StandardStrain');
+      const previous = select.value;
+      const strains = [...new Set((standards || []).filter(row => row.phase === field('StandardPhase').value).map(row => row.strain))].sort();
+      select.replaceChildren(...strains.map(strain => new Option(strain, strain)));
+      if (strains.includes(previous)) select.value = previous;
+      renderStandards();
+    }
+
+    function loadStandards() {
+      perform(async () => {
+        standards = (await request('getProductionStandards')).data;
+        populateStandardStrains();
+      });
+    }
+
+    field('Standards').addEventListener('toggle', () => { if (field('Standards').open && !standards) loadStandards(); });
+    field('StandardReload').addEventListener('click', loadStandards);
+    field('StandardPhase').addEventListener('change', populateStandardStrains);
+    field('StandardStrain').addEventListener('change', renderStandards);
 
     async function request(action, payload = {}) {
       const response = await postPayload({action, token: sesiUser.token, ...payload});
@@ -159,7 +231,10 @@
         <td>${escapeHtml(localDate(row.chickIn))}<br><small>${escapeHtml(row.strain)} · ${escapeHtml(row.female)} betina / ${escapeHtml(row.male)} jantan</small></td>
         <td>${escapeHtml(localDate(row.laying))}${row.laying ? `<br><small>${escapeHtml(row.layingFemale)} betina / ${escapeHtml(row.layingMale)} jantan</small>` : ''}</td>
         <td>${escapeHtml(localDate(row.closed))}</td><td>${phaseLabel[phase(row)]}</td>
-        <td>${row.closed ? '—' : `<button type="button" class="btn btn-outline btn-sm" data-production-row="${i}">${row.laying ? 'Tutup Periode' : 'Mulai Laying'}</button>`}</td></tr>`).join('')}</tbody></table>` : '<p>Belum ada periode yang sesuai.</p>';
+        <td><button type="button" class="btn btn-outline" data-daily-row="${i}">Laporan Harian</button> ${row.closed || !canManagePeriods() ? '' : `<button type="button" class="btn btn-outline btn-sm" data-production-row="${i}">${row.laying ? 'Tutup Periode' : 'Mulai Laying'}</button>`}</td></tr>`).join('')}</tbody></table>` : '<p>Belum ada periode yang sesuai.</p>';
+      field('History').querySelectorAll('[data-daily-row]').forEach(button => {
+        button.addEventListener('click', () => openDaily(rows[Number(button.dataset.dailyRow)]));
+      });
       field('History').querySelectorAll('[data-production-row]').forEach(button => {
         button.addEventListener('click', () => {
           selectedPhase = rows[Number(button.dataset.productionRow)];
@@ -168,12 +243,80 @@
           field('PhaseDate').min = selectedPhase.laying || selectedPhase.chickIn;
           field('PhaseDate').value = todayJakarta();
           field('LayingFemale').hidden = field('LayingMale').hidden = Boolean(selectedPhase.laying);
+          field('LayingStartWeek').hidden = Boolean(selectedPhase.laying);
+          field('LayingWeek').required = !selectedPhase.laying;
+          field('LayingWeek').value = selectedPhase.layingWeek || 25;
           field('Female').required = field('Male').required = !selectedPhase.laying;
           field('Female').value = field('Male').value = '';
           field('PhaseDate').focus();
         });
       });
     }
+
+    function renderDailyForm() {
+      const date = field('DailyDate').value;
+      const isLaying = dailyPeriod.laying && date >= dailyPeriod.laying;
+      const existing = dailyRows.find(row => row.date === date);
+      field('DailyPhase').textContent = isLaying ? 'Laying' : 'Growing';
+      field('DailyNotes').value = existing?.notes || '';
+      const textGroups = [
+        ...(isLaying ? [] : [['Jenis pakan', [['feedTypeF','Pakan betina'], ['feedTypeM','Pakan jantan']]]]),
+        ['Pemberian OVK', [['medicine','Obat'], ['vaccine','Vaksin'], ['vitamin','Vitamin']]]
+      ];
+      field('DailyInputs').innerHTML = [...dailyGroups, isLaying ? layingGroup : growingGroup].map(([group, fields]) =>
+        `<fieldset style="margin:12px 0;border:1px solid var(--erp-border-light);border-radius:8px"><legend>${group}</legend><div class="erp-filter-bar">${fields.map(([key,label,decimal,max]) =>
+          `<div class="erp-filter-group"><label for="daily-${key}">${label}</label><input id="daily-${key}" data-daily-field="${key}" type="number" min="0" step="${decimal ? 'any' : '1'}" ${max ? `max="${max}"` : ''} value="${escapeHtml(existing?.values[key] ?? '')}"></div>`).join('')}</div></fieldset>`
+      ).join('') + textGroups.map(([group, fields]) =>
+        `<fieldset style="margin:12px 0;border:1px solid var(--erp-border-light);border-radius:8px"><legend>${group}</legend><div class="erp-filter-bar">${fields.map(([key, label]) =>
+          `<div class="erp-filter-group"><label for="daily-${key}">${label}</label><input id="daily-${key}" data-daily-field="${key}" type="text" maxlength="250" value="${escapeHtml(existing?.values[key] ?? '')}"></div>`).join('')}</div></fieldset>`
+      ).join('') + (isLaying ? '' : '<p><small>Jika angka meter air belum diisi, estimasi Growing dihitung dari total pakan × 2 liter per kg.</small></p>');
+    }
+
+    function renderDailyHistory() {
+      const number = value => value == null ? '—' : Number(value).toLocaleString('id-ID', {maximumFractionDigits: 2});
+      field('DailyHistory').innerHTML = dailyRows.length ? `<table><thead><tr><th>Tanggal</th><th>Fase / Umur</th><th>Populasi awal B/J</th><th>Populasi akhir B/J</th><th>Pakan g/ekor B/J</th><th>Air (L)</th><th>Telur / Produksi / HE</th><th>Target STD</th><th>Catatan</th></tr></thead><tbody>${dailyRows.slice().reverse().map(row => `<tr>
+        <td>${dailyPeriod.closed ? localDate(row.date) : `<button type="button" class="btn" data-edit-date="${escapeHtml(row.date)}">${localDate(row.date)}</button>`}</td><td>${phaseLabel[row.phase]}<br><small>${number(row.ageDays)} hari</small></td>
+        <td>${row.opening.map(number).join(' / ')}</td><td>${row.closing.map(number).join(' / ')}</td><td>${row.feedPerBird.map(number).join(' / ')}</td>
+        <td>${number(row.waterLiters)}${row.waterEstimated ? ' <small>Estimasi</small>' : ''}</td><td>${row.eggs == null ? '—' : `${number(row.eggs)} / ${row.productionRate == null ? '—' : number(row.productionRate)+'%'} / ${row.heRate == null ? '—' : number(row.heRate)+'%'}`}</td>
+        <td>${row.standard ? `<strong>Minggu ${number(row.week)}</strong><br><small>Pakan B/J ${number(row.standard.feedF)} / ${number(row.standard.feedM)}<br>Bobot B/J ${number(row.standard.weightF)} / ${number(row.standard.weightM)}${row.phase === 'LAYING' ? `<br>Produksi ${number(row.standard.epRate)} · HE ${number(row.standard.heRate)} (%)` : ''}</small>` : '<small>Standar belum tersedia</small>'}</td>
+        <td>${escapeHtml([row.values.medicine, row.values.vaccine, row.values.vitamin, row.notes].filter(Boolean).join(' · '))}</td></tr>`).join('')}</tbody></table>` : '<p>Belum ada laporan harian.</p>';
+      field('DailyHistory').querySelectorAll('[data-edit-date]').forEach(button => button.addEventListener('click', () => {
+        field('DailyDate').value = button.dataset.editDate;
+        renderDailyForm();
+        field('DailyDate').focus();
+      }));
+    }
+
+    function openDaily(row) {
+      perform(async () => {
+        const result = await request('getProductionDaily', {id: row.id, cage: row.cage});
+        dailyPeriod = row;
+        dailyRows = result.data;
+        field('DailyTitle').textContent = 'Laporan Harian · ' + row.name + ' · ' + row.cageName;
+        field('DailyForm').hidden = Boolean(row.closed);
+        field('Daily').hidden = false;
+        field('DailyStatus').textContent = row.closed ? 'Periode selesai. Riwayat tersedia untuk dilihat.' : 'Isi pemakaian aktual di kandang. Kolom ini tidak membukukan transaksi stok.';
+        field('DailyDate').min = row.chickIn;
+        field('DailyDate').max = field('DailyDate').value = todayJakarta();
+        renderDailyForm();
+        renderDailyHistory();
+        field('Daily').scrollIntoView({block: 'start'});
+      });
+    }
+
+    field('DailyDate').addEventListener('change', () => { if (dailyPeriod) renderDailyForm(); });
+    field('DailyForm').addEventListener('submit', event => {
+      event.preventDefault();
+      perform(async () => {
+        const {id, cage} = dailyPeriod;
+        const values = Object.fromEntries(Array.from(field('DailyInputs').querySelectorAll('[data-daily-field]'),
+          input => [input.dataset.dailyField, input.type === 'number' ? (input.value === '' ? null : input.valueAsNumber) : input.value.trim()]));
+        const result = await request('saveProductionDaily', {id, cage, date: field('DailyDate').value, values, notes: field('DailyNotes').value});
+        dailyRows = result.data;
+        renderDailyHistory();
+        field('DailyStatus').textContent = 'Laporan harian tersimpan.';
+      });
+    });
 
     function renderCages() {
       field('Cages').innerHTML = farms.map((farm, index) => {
@@ -206,9 +349,11 @@
           if (farms.some(farm => farm.kodeUnit === previous)) select.value = previous;
         });
         field('Start').value = field('Start').max = field('PhaseDate').max = todayJakarta();
-        field('Create').hidden = false;
-        renderCages();
-        field('CreateFarm').dispatchEvent(new Event('change'));
+        field('Create').hidden = !canManagePeriods();
+        if (canManagePeriods()) {
+          renderCages();
+          field('CreateFarm').dispatchEvent(new Event('change'));
+        }
         renderHistory();
       });
     }
@@ -242,9 +387,10 @@
         if (!selectedPhase) return;
         records = (await request('advanceProductionPhase', {
           id: selectedPhase.id, cage: selectedPhase.cage, phase: phase(selectedPhase), date: field('PhaseDate').value,
-          female: field('Female').valueAsNumber, male: field('Male').valueAsNumber
+          female: field('Female').valueAsNumber, male: field('Male').valueAsNumber, layingWeek: field('LayingWeek').valueAsNumber
         })).data;
         field('PhaseForm').hidden = true;
+        field('Daily').hidden = true;
         selectedPhase = null;
         renderCages();
         field('CreateFarm').dispatchEvent(new Event('change'));
@@ -269,11 +415,12 @@
       const json = await response.json();
       if (cekSesiBerakhir(json)) return;
       if (json.status !== 'success' || !json.userData) throw new Error(json.message || 'Sesi gagal diperiksa.');
-      if (String(json.userData.roleAccess || '').toUpperCase() !== 'ADMIN') {
-        status.textContent = 'Halaman ini khusus untuk role Admin.';
+      if (!['ADMIN', 'STAFF_OPERASIONAL'].includes(String(json.userData.roleAccess || '').toUpperCase())) {
+        status.textContent = 'Halaman ini tersedia untuk Admin dan Staff Operasional.';
         return;
       }
       sesiUser = {...json.userData, token: saved.token};
+      document.getElementById('productionStandards').hidden = !canManagePeriods();
       status.hidden = true;
       document.getElementById('productionView').hidden = false;
       await productionModule.load();
