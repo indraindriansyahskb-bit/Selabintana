@@ -30,7 +30,7 @@
     .tx-confirm-overlay:not([hidden]){animation:tx-fade .16s ease-out both}
     .tx-confirm-overlay:not([hidden]) .tx-confirm-dialog{animation:tx-enter .23s cubic-bezier(.2,.75,.3,1) both}
     .tx-confirm-symbol{display:grid;place-items:center;width:42px;height:42px;margin-bottom:14px;border-radius:14px;background:#e7f3e9;color:#216542;font-size:23px}
-    .tx-feedback-stack{position:fixed;z-index:10020;bottom:18px;right:18px;width:min(390px,calc(100vw - 36px));display:grid;gap:8px;pointer-events:none}
+    .tx-feedback-stack{position:fixed;z-index:10020;top:50%;left:50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 32px));max-height:75vh;overflow:auto;display:grid;gap:8px;pointer-events:none}
     .tx-feedback-card{pointer-events:auto;display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:start;gap:10px;padding:12px;background:#fff;border:1px solid #d7e4db;border-left:4px solid #327452;border-radius:12px;box-shadow:0 10px 35px rgba(19,54,35,.17);font:14px/1.45 system-ui,sans-serif;color:#23382b;animation:tx-enter .24s ease-out both}
     .tx-feedback-card[data-state="error"]{border-left-color:#af3434}
     .tx-feedback-card[data-state="unknown"]{border-left-color:#a66b1a}
@@ -55,7 +55,6 @@
       .btn,.erp-menu-item{transition:box-shadow .16s ease,background-color .16s ease,border-color .16s ease}
       .btn:not(:disabled):hover,.erp-menu-item:hover{box-shadow:0 2px 8px rgba(20,58,36,.14)}
       :is(.btn,.erp-menu-item,.module,.tx-confirm-dialog button,.tx-feedback-close):focus-visible{outline:2px solid #397b55;outline-offset:3px}
-      @media (max-width:600px){.tx-feedback-stack{bottom:10px;right:10px;width:calc(100vw - 20px)}}
     }
     @media (prefers-reduced-motion:reduce){.tx-confirm-overlay,.tx-confirm-dialog,.tx-feedback-card,.tx-feedback-icon::before{animation:none!important}.btn,.erp-menu-item{transition:none}}
     @media print{.tx-confirm-overlay,.tx-feedback-stack{display:none!important}}
@@ -242,6 +241,14 @@
     const stack = document.createElement('div');
     stack.className = 'tx-feedback-stack';
     document.body.appendChild(stack);
+    function showInActiveLayer() {
+      const host = document.querySelector('dialog[open]') || document.body;
+      if (stack.parentElement !== host) host.appendChild(stack);
+    }
+    document.addEventListener('close', () => {
+      queueMicrotask(showInActiveLayer);
+    }, true);
+    showInActiveLayer();
     const pending = new Map();
     let busyCard, busyTimer;
     const outcomes = new Set();
@@ -267,6 +274,7 @@
     }
 
     function updateBusy() {
+      showInActiveLayer();
       if (!pending.size) {
         clearTimeout(busyTimer);
         busyTimer = undefined;
@@ -289,6 +297,7 @@
     }
 
     function notify(state, label, detail) {
+      showInActiveLayer();
       if (state === 'success') {
         // Keep sequential uploads and compound saves from stacking success messages.
         for (const previous of outcomes) if (previous.dataset.state === 'success') previous.remove();

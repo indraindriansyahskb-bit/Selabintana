@@ -1,0 +1,117 @@
+@media screen {
+  .app-ui {
+    --ui-bg: #f3f6f2;
+    --ui-surface: #fff;
+    --ui-ink: #25382e;
+    --ui-muted: #53685d;
+    --ui-border: #d9e5dc;
+    --ui-primary: #2c654b;
+    --ui-active: #e7f1e9;
+    --ui-font: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--ui-bg);
+    color: var(--ui-ink);
+    font: 400 14px/1.5 var(--ui-font);
+  }
+
+  .app-ui :is(button, input, select, textarea) { font-family: var(--ui-font); }
+  .app-ui :is(h1, h2, h3, .erp-card-title) { letter-spacing: -.012em; }
+  .app-ui :is(.erp-card, .card, .erp-panel) {
+    background: var(--ui-surface);
+    border-color: var(--ui-border);
+    border-radius: 12px;
+    box-shadow: 0 3px 12px rgba(34, 65, 46, .055);
+  }
+
+  .app-ui :is(.erp-card-header, .cardhead, .modal-header, .dialog-head) {
+    background: #f8faf7;
+    border-color: var(--ui-border);
+  }
+
+  .app-ui :is(.erp-sidebar, .side) { background-color: #244537; }
+  .app-ui :is(.erp-topbar, .top, .app-ui > header) {
+    background: #fdfefb;
+    color: var(--ui-ink);
+    border-bottom-color: var(--ui-border);
+  }
+
+  .app-ui > header nav a,
+  .app-ui > header .shortcut,
+  .app-ui .top .module-shortcuts a {
+    color: var(--ui-primary);
+    background: #f5f9f5;
+    border-color: var(--ui-border);
+  }
+
+  .app-ui .top :is(h1, .user), .app-ui > header .brand small { color: var(--ui-muted) !important; }
+  .app-ui .top .module-shortcuts a[aria-current="page"] { color: #244d38; background: var(--ui-active); }
+  .app-ui .top .module-shortcuts a:hover { color: #183e2a; background: #e7f1e9; }
+  .app-ui :is(.erp-menu-item, .portal-tabs button, .stock-section-link,
+      .tabs button, .admin-management-tabs button, .module-shortcuts a) {
+    font-family: var(--ui-font);
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
+  .app-ui :is(.portal-tabs, .stock-section-nav, .tabs, .admin-management-tabs) :is(.active, [aria-selected="true"], [aria-current="true"]) {
+    background-color: var(--ui-active);
+    color: #244d38;
+    box-shadow: inset 0 -2px 0 #5d8e71;
+  }
+
+  .app-ui :is(.erp-filter-bar, .filters, .admin-filters) {
+    background-color: #f4f8f4;
+    border-color: var(--ui-border);
+    border-radius: 9px;
+  }
+
+  .app-ui :is(.erp-table, .basic-grid, .cardbody table, .tablewrap table) th {
+    background-color: #edf4ee;
+    color: #344e40;
+    letter-spacing: .01em;
+    text-transform: none;
+  }
+
+  .app-ui :is(.erp-table, .basic-grid, .cardbody table, .tablewrap table) tbody tr:hover {
+    background-color: #f1f7f1;
+  }
+
+  .app-ui :is(.erp-filter-group, .form-group, .field) > label {
+    color: var(--ui-muted);
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
+  .app-ui :is(.btn-primary, .btn.primary) { background-color: var(--ui-primary); border-color: var(--ui-primary); color: white; }
+  .app-ui :is(.btn-outline, .stock-section-link) { border-color: var(--ui-border); }
+  .app-ui :is(button, a, select, input, textarea, summary):focus-visible {
+    outline: 2px solid #56876a;
+    outline-offset: 2px;
+  }
+
+  .app-ui :is(#toast-container, #toastWrap, #toast, #transactionProgress) {
+    position: fixed !important;
+    inset: 50% auto auto 50% !important;
+    transform: translate(-50%, -50%) !important;
+    width: max-content;
+    max-width: min(420px, calc(100vw - 32px));
+  }
+
+  .app-ui :is(#toast-container, #toastWrap) .toast { max-width: 100%; overflow-wrap: anywhere; }
+  .app-ui [hidden] { display: none !important; }
+
+  @media (max-width: 620px) {
+    .app-ui :is(.stock-section-nav ul, .module-shortcuts, .portal-tabs, .tabs, .admin-management-tabs) {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overscroll-behavior-inline: contain;
+      scrollbar-width: thin;
+      padding-bottom: 4px;
+    }
+    .app-ui :is(.stock-section-nav li, .module-shortcuts a, .portal-tabs button, .tabs button, .admin-management-tabs button) { flex-shrink: 0; }
+  }
+}
+
+@media print {
+  .app-ui :is(#toast, #toastWrap, #toast-container, #transactionProgress, .tx-feedback-stack, .tx-confirm-overlay) { display: none !important; }
+}

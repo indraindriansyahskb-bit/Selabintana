@@ -53,8 +53,9 @@
   #productionAlert { color: #a02222; }
   @media(max-width: 600px) { main { padding: 0 10px; } header, .erp-card-header, .erp-card-body { padding: 12px; } }
 </style>
+  <link rel="stylesheet" href="app-ui.css?v=1">
 </head>
-<body data-tx-explicit>
+<body class="app-ui" data-tx-explicit>
 <header><div><img src="logo.png" alt=""><strong>CV. Selabintana · Laporan Produksi</strong></div><nav><a href="index.html">Beranda</a></nav></header>
 <p id="productionAccess" role="status">Memeriksa sesi pengguna…</p>
       <main id="productionView" hidden>
@@ -958,6 +959,6 @@
   }
   startProduction();
 </script>
-  <script src="transaction-confirm.js?v=2"></script>
+  <script src="transaction-confirm.js?v=3"></script>
 </body>
 </html>

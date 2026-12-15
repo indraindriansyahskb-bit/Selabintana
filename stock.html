@@ -316,8 +316,9 @@
       .tx-confirm-dialog { max-height:84dvh;overflow:auto; }
     }
   </style>
+  <link rel="stylesheet" href="app-ui.css?v=1">
 </head>
-<body>
+<body class="app-ui">
 
 <div id="toast-container"></div>
 
@@ -435,7 +436,7 @@
       </li>
         <li id="stockCageMenuItem">
         <button type="button" aria-controls="tabPemakaianKandangView" class="stock-section-link" id="tabPemakaianKandangBtn" onclick="switchTab('kandang')">
-          <i class="fa-solid fa-house-chimney-window"></i><span>Per Kandang</span>
+          <i class="fa-solid fa-house-chimney-window"></i><span>Pemakaian per Kandang</span>
         </button>
       </li>
         <li id="stockAuditMenuItem">
@@ -675,7 +676,7 @@
           <div class="erp-card-header"><div id="transferActionsTitle" class="erp-card-title"><i class="fa-solid fa-right-left" aria-hidden="true"></i> Buat Mutasi Barang</div></div>
           <div class="erp-card-body stock-transfer-actions">
               <button type="button" data-tx-skip onclick="bukaModalTransferDirect()" class="btn btn-primary" style="padding: 20px; font-size: 13px; flex-direction: column;">
-                <i class="fa-solid fa-truck-ramp-box fa-2xl" style="margin-bottom: 8px;"></i> Mutasi Inter-Farm
+                <i class="fa-solid fa-truck-ramp-box fa-2xl" style="margin-bottom: 8px;"></i> Mutasi Antar Farm
               </button>
               <button type="button" data-tx-skip onclick="bukaModalMutasiGudang()" class="btn btn-outline" style="padding: 20px; font-size: 13px; flex-direction: column;">
                 <i class="fa-solid fa-right-left fa-2xl" style="margin-bottom: 8px;"></i> Mutasi Antar Gudang (Satu Unit)
@@ -5996,6 +5997,6 @@
 </script>
 
 
-  <script src="transaction-confirm.js?v=2"></script>
+  <script src="transaction-confirm.js?v=3"></script>
 </body>
 </html>

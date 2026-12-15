@@ -21,8 +21,9 @@
     @media(max-width:900px){.filters{grid-template-columns:repeat(2,minmax(130px,1fr))}.head-right .shortcut{display:none}}
     @media(max-width:580px){header{padding:10px 12px}.user{max-width:110px}main{padding:15px 10px 35px}.intro{padding:17px}.intro h1{font-size:20px}.filters{grid-template-columns:1fr 1fr}.field.search{grid-column:1/-1}.cardbody{padding:12px}.cardhead{padding:12px}.tabs button{flex:1;padding:8px 7px}}
   </style>
+  <link rel="stylesheet" href="app-ui.css?v=1">
 </head>
-<body>
+<body class="app-ui">
   <header><div class="brand"><img src="logo.png" alt="Logo CV. Selabintana"><span>CV. SELABINTANA<br><small style="font-weight:500;color:#cad9ce">Pembatalan Transaksi</small></span></div><div class="head-right"><div class="user" id="userInfo">Memeriksa sesi…</div><a class="shortcut" href="portal.html">Barang</a><a class="shortcut" href="stock.html">Stok</a><a class="shortcut" href="perbaikan.html">Perbaikan</a><a href="index.html"><i class="fa-solid fa-house"></i> Beranda</a></div></header>
   <main>
     <section class="intro"><h1><i class="fa-solid fa-rotate-left"></i> Pembatalan Transaksi</h1><p>Kelola pembatalan tiket permintaan barang, perbaikan aset, dan transaksi stok dari satu tempat.</p><div class="notice"><b>Catatan:</b> Pembatalan tetap menyimpan audit dan alasan. Untuk stok, saldo dikoreksi dengan mutasi balik. Penerimaan tiket ikut mengurangi progres penerimaan; transaksi mutasi antargudang tetap ditangani melalui alur mutasi.</div></section>
@@ -61,7 +62,7 @@
   start();
 </script>
 
-  <script src="transaction-confirm.js?v=2"></script>
+  <script src="transaction-confirm.js?v=3"></script>
 </body>
 </html>
 

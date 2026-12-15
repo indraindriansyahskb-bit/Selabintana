@@ -158,8 +158,9 @@
     }
     @media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; transition-duration:.01ms!important; } }
   </style>
+  <link rel="stylesheet" href="app-ui.css?v=1">
 </head>
-<body>
+<body class="app-ui">
   <div class="wrap">
     <header>
       <a class="brand" href="index.html" aria-label="Beranda Sistem Operasional Farm">
@@ -934,6 +935,6 @@
     window.addEventListener('DOMContentLoaded', () => { initHeroSlideshow(); restoreCentralSession(); });
   </script>
 
-  <script src="transaction-confirm.js?v=2"></script>
+  <script src="transaction-confirm.js?v=3"></script>
 </body>
 </html>
