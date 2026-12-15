@@ -132,7 +132,7 @@
                     <option value="basic">BASIC</option><option value="egg">Basic EP</option><option value="hh">HH</option>
                     <option value="lhk">LHK</option><option value="weekly">LMK / Weekly Laying · 01–14</option>
                     <option value="monthly">MONTHLY</option><option value="ovk">OVK</option>
-                    <option value="he">STOCK HE · Produksi, pengiriman dan hatchery</option><option value="chart">Grafik Laying</option>
+                    <option value="he">STOCK HE · Produksi, pengiriman dan hatchery</option><option value="chart">Grafik Laying</option><option value="chartGrowing">Grafik Growing · BW, PF, dan deplesi</option>
                     <option value="standard">STD · Aktual dan standar</option>
                     <option value="dailySource">Data Daily</option><option value="weeklySource">Data Weekly</option>
                   </select></div>
@@ -471,11 +471,85 @@
       });
     }
 
+
+    function renderPerformanceCharts(target, rows, allRows, growing) {
+      const previous = allRows.filter(row => row.phase === rows[0].phase);
+      const selectedDates = new Set(rows.map(row => row.date));
+      const weekly = new Map();
+      const ratio = (value, base, scale = 100) => reportRatio(value, base, scale);
+      const initial = Number(growing ? dailyPeriod.female : dailyPeriod.layingFemale);
+      let totalHE = 0, totalDOC = null;
+      for (const row of previous) {
+        const start = weekly.get(row.week);
+        if (!start) weekly.set(row.week, {opening: row.opening, rows: [], selected: false});
+        const week = weekly.get(row.week);
+        week.rows.push(row);
+        week.selected ||= selectedDates.has(row.date);
+        totalHE += (row.values.he || 0);
+        if (row.values.saleableChicks != null) totalDOC = (totalDOC || 0) + row.values.saleableChicks;
+        week.hePerHH = ratio(totalHE, initial, 1);
+        week.scPerHH = ratio(totalDOC, initial, 1);
+      }
+      const points = [...weekly.entries()].filter(([,week]) => week.selected).map(([age, week]) => {
+        const last = week.rows.at(-1);
+        const sum = read => sumReportValues(week.rows, read);
+        const latest = key => week.rows.findLast(row => row.values[key] != null)?.values[key] ?? null;
+        const depletion = sex => sum(row => (row.values['dead' + sex] || 0) + (row.values['cull' + sex] || 0) +
+          (growing ? row.values['cullSale' + sex] || 0 : 0));
+        return {age, standard: last.standard || {}, depF: depletion('F'), depM: depletion('M'), depCumF: last.cumulativeDepletionRate?.[0],
+          depCumM: last.cumulativeDepletionRate?.[1],
+          depRateF: ratio(depletion('F'), week.opening[0]), depRateM: ratio(depletion('M'), week.opening[1]),
+          salesF: ratio(sum(row => row.values.saleF), week.opening[0]), salesM: ratio(sum(row => row.values.saleM), week.opening[1]),
+          weightF: latest('weightF'), weightM: latest('weightM'), uniformF: latest('uniformF'), uniformM: latest('uniformM'),
+          eggWeight: latest('eggWeight'), feedF: ratio(sum(row => row.values.feedF), 7 * week.opening[0], 1000),
+          feedM: ratio(sum(row => row.values.feedM), 7 * week.opening[1], 1000),
+          ep: ratio(sum(row => row.eggs), 7 * week.opening[0]), sc: ratio(sum(row => row.values.saleableChicks), sum(row => row.values.eggsSet)),
+          hePerHH: week.hePerHH, scPerHH: week.scPerHH};
+      });
+      const actual = (label, key) => [label, row => row[key], false];
+      const standard = (label, key) => [label, row => row.standard[key], true];
+      const pair = (label, key, benchmark = key) => [actual(label + ' aktual', key), standard(label + ' STD', benchmark)];
+      const charts = [
+        ['Bobot badan', 'g', [...pair('Betina','weightF'), ...pair('Jantan','weightM')]],
+        ['Point feed', 'g/ekor/hari', [...pair('Betina','feedF'), ...pair('Jantan','feedM')]],
+        ...(growing ? [
+          ['Uniformitas','%', [actual('Betina','uniformF'), actual('Jantan','uniformM')]],
+          ['Deplesi dan afkir mingguan','%', [...pair('Deplesi betina','depRateF','depletionF'), ...pair('Deplesi jantan','depRateM','depletionM'),
+            actual('Afkir betina','salesF'), actual('Afkir jantan','salesM')]]
+        ] : [
+          ['Produksi telur dan DOC layak jual','%', [...pair('Produksi telur','ep','epRate'), ...pair('DOC layak jual','sc','scRate')]],
+          ['Bobot telur','g', pair('Bobot telur','eggWeight')],
+          ['Deplesi betina kumulatif','%', [actual('Deplesi aktual','depCumF'), standard('Deplesi STD','depletionF')]],
+          ['Deplesi betina mingguan','ekor', [actual('Deplesi aktual','depF')]],
+          ['HE dan DOC kumulatif per HH','butir / ekor', [...pair('HE/HH','hePerHH'), ...pair('SC/HH','scPerHH')]]
+        ])
+      ];
+      const colors = ['#176344','#4265a4','#9b4d24','#704494','#297470','#a23f6b'];
+      const x = age => 53 + 680 * (age - points[0].age) / Math.max(1, points.at(-1).age - points[0].age);
+      const figures = charts.map(([title, unit, series]) => {
+        const data = series.map(([label, read, dashed], i) => ({label, dashed, color: colors[i], values: points.map(read)}));
+        const values = data.flatMap(line => line.values).filter(Number.isFinite);
+        if (!values.length) return '';
+        const maximum = Math.max(1, ...values);
+        const y = value => 200 - 177 * value / maximum;
+        return `<figure class="erp-card" style="margin:10px 0;padding:12px"><figcaption><b>${title}</b> · ${unit}</figcaption>
+          <svg viewBox="0 0 760 229" role="img" aria-label="${title}" style="width:100%;max-width:900px;min-width:270px">
+            ${[0,.25,.5,.75,1].map(tick => `<path d="M53 ${y(tick*maximum)} H733" stroke="#d3dbd7"/><text x="2" y="${y(tick*maximum)+4}" font-size="11">${formatStandard(tick*maximum)}</text>`).join('')}
+            ${points.filter((_,i) => i % Math.max(1,Math.ceil(points.length/9)) === 0).map(point => `<text x="${x(point.age)}" y="221" font-size="11" text-anchor="middle">${point.age}</text>`).join('')}
+            ${data.map(line => {
+              const path = line.values.map((n,i) => Number.isFinite(n) ? `${Number.isFinite(line.values[i-1]) && points[i].age === points[i-1].age+1 ? 'L' : 'M'}${x(points[i].age)} ${y(n)}` : '').join(' ');
+              return `<path d="${path}" fill="none" stroke="${line.color}" stroke-width="2" ${line.dashed ? 'stroke-dasharray="6 4"' : ''}/>${line.values.map((n,i) => Number.isFinite(n) ? `<circle cx="${x(points[i].age)}" cy="${y(n)}" r="3" fill="${line.color}"><title>${line.label} · minggu ${points[i].age} · ${formatStandard(n)} ${unit}</title></circle>` : '').join('')}`;
+            }).join('')}
+          </svg><p>${data.map(line => `<span style="color:${line.color};margin-right:14px">${line.label}</span>`).join('')}</p></figure>`;
+      }).join('');
+      target.insertAdjacentHTML('afterbegin', '<p>Grafik menampilkan minggu umur yang tercakup pada filter. Perhitungan memakai seluruh catatan dalam minggu tersebut.</p>' + figures);
+    }
+
     function renderProductionReports() {
       if (!dailyPeriod) return;
       const type = field('ReportType').value;
       const requestedPhase = field('ReportPhase').value;
-      const phaseFilter = ['egg', 'he', 'chart'].includes(type) ? 'LAYING' : requestedPhase;
+      const phaseFilter = ['egg', 'he', 'chart'].includes(type) ? 'LAYING' : type === 'chartGrowing' ? 'GROWING' : requestedPhase;
       const from = field('ReportFrom').value, to = field('ReportTo').value;
       const target = field('ReportResults');
       if (from && to && from > to) {
@@ -530,29 +604,12 @@
           [...stockUsage.filter(row => includes(row) && isOvk(row)).map(row => [row.date, phaseLabel[row.phase], row.name, row.category, row.quantity, row.unit, row.id]),
             ...rows.flatMap(row => [['medicine','Obat'],['vaccine','Vaksin'],['vitamin','Vitamin']].filter(([key]) => row.values[key]).map(([key,label]) => [row.date, phaseLabel[row.phase], row.values[key], label, null, null, 'BASIC']))]
             .sort(([a],[b]) => a.localeCompare(b)).map(([day,...cells]) => [localDate(day), ...cells]));
-      } else if (type === 'standard' || type === 'chart') {
+      } else if (['standard', 'chart', 'chartGrowing'].includes(type)) {
         const headers = ['Tanggal', 'Fase', 'Minggu', 'Aktual EP (%)', 'STD EP (%)', 'Aktual HE (%)', 'STD HE (%)', 'Aktual pakan B', 'STD pakan B',
           'Aktual pakan J', 'STD pakan J', 'Aktual bobot B', 'STD bobot B', 'Aktual bobot J', 'STD bobot J'];
         render(headers, rows.map(row => [date(row), phaseLabel[row.phase], row.week, row.productionRate, row.standard?.epRate, row.heRate, row.standard?.heRate,
           row.feedPerBird[0], row.standard?.feedF, row.feedPerBird[1], row.standard?.feedM, row.values.weightF, row.standard?.weightF, row.values.weightM, row.standard?.weightM]));
-        if (type === 'chart' && rows.length) {
-          const series = [['Produksi aktual', row => row.productionRate, '#217054'], ['Produksi STD', row => row.standard?.epRate, '#426599'],
-            ['HE aktual', row => row.heRate, '#a05223'], ['HE STD', row => row.standard?.heRate, '#7347a4']];
-          const points = series.map(([name, read, color]) => ({name, color, values: rows.map(read)}));
-          const allValues = points.flatMap(series => series.values).filter(Number.isFinite);
-          if (!allValues.length) return;
-          const maximum = Math.max(100, ...allValues);
-          const firstDay = Date.parse(rows[0].date), elapsed = Math.max(86400000, Date.parse(rows.at(-1).date) - firstDay);
-          const x = row => 50 + 680 * (Date.parse(row.date) - firstDay) / elapsed;
-          const y = n => 232 - 200 * n / maximum;
-          target.insertAdjacentHTML('afterbegin', `<figure style="margin:10px 0"><figcaption>Produksi telur dan HE (%) · ${escapeHtml(date(rows[0]))} – ${escapeHtml(date(rows.at(-1)))}</figcaption>
-            <svg viewBox="0 0 760 255" role="img" aria-label="Grafik aktual dan standar Laying" style="min-width:320px;width:100%;max-width:900px">
-            ${[0, .25, .5, .75, 1].map(tick => `<path d="M50 ${y(tick * maximum)} H730" stroke="#d3dbd7"/><text x="3" y="${y(tick * maximum) + 4}" font-size="12">${formatStandard(tick * maximum)}</text>`).join('')}
-            ${points.map(series => {
-              const path = series.values.map((n,i) => Number.isFinite(n) ? `${Number.isFinite(series.values[i-1]) ? 'L' : 'M'}${x(rows[i])} ${y(n)}` : '').join(' ');
-              return `<path d="${path}" fill="none" stroke="${series.color}" stroke-width="2"/>${series.values.map((n,i) => Number.isFinite(n) ? `<circle cx="${x(rows[i])}" cy="${y(n)}" r="2" fill="${series.color}"/>` : '').join('')}`;
-            }).join('')}</svg><p>${series.map(([name,,color]) => `<span style="color:${color};margin-right:14px">${name}</span>`).join('')}</p></figure>`);
-        }
+        if (type !== 'standard' && rows.length) renderPerformanceCharts(target, rows, dailyRows, type === 'chartGrowing');
       } else {
         const lhk = type === 'lhk';
         target.innerHTML = ['GROWING','LAYING'].filter(phase => !phaseFilter || phaseFilter === phase).map(phase => {
