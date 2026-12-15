@@ -1176,6 +1176,8 @@
       </div>
       <p id="trDestinationHint" class="form-hint" aria-live="polite"></p>
       <div class="form-group"><label for="trJumlah">Jumlah Transfer</label><input type="number" id="trJumlah" min="0.001" max="1000000000" step="any" aria-describedby="trSaldoTersedia" required></div>
+      <div id="interTransferExtraItems"></div>
+      <button type="button" id="interTransferAddItem" class="btn btn-outline" onclick="addTransferItem(false)">+ Tambah barang</button>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:15px;">
         <button type="button" onclick="tutupModal('modalTransfer')" class="btn btn-outline">Batal</button>
         <button type="submit" class="btn btn-primary">Kirim Pengajuan Mutasi</button>
@@ -1201,6 +1203,8 @@
         <div class="form-group"><label for="intraQuantity">Jumlah mutasi</label><input id="intraQuantity" type="number" min="0.001" max="1000000000" step="any" required></div>
         <div class="form-group"><label for="intraReason">Alasan mutasi</label><input id="intraReason" type="text" minlength="5" maxlength="500" placeholder="Contoh: stok salah dicatat ke Gudang OVK" required></div>
       </div>
+      <div id="intraTransferExtraItems"></div>
+      <button type="button" class="btn btn-outline" onclick="addTransferItem(true)">+ Tambah barang</button>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
         <button type="button" onclick="tutupModal('modalMutasiGudang')" class="btn btn-outline">Batal</button>
         <button type="submit" class="btn btn-primary">Simpan Mutasi</button>
@@ -3148,7 +3152,7 @@
       const more = mergeable.length > 12 ? `\n… dan ${mergeable.length - 12} kelompok lainnya.` : '';
       const masterPreview = safeMasterDuplicates.length ? `\n\nMaster Barang duplikat yang akan diarsipkan (satuannya sama):\n${safeMasterDuplicates.slice(0, 12).map(group => `• ${group.nama} — ${group.codes.join(', ')} (${group.unit})`).join('\n')}${safeMasterDuplicates.length > 12 ? `\n… dan ${safeMasterDuplicates.length - 12} nama lainnya.` : ''}` : '';
       const warning = unlinked.length || unitConflicts.length ? `\n\nCatatan: ${unlinked.length} kelompok tanpa kecocokan Master Barang dan ${unitConflicts.length} kelompok dengan satuan berbeda akan dilewati.` : '';
-      if (!confirm(`Penggabungan aman: ${mergeable.length} kelompok stok dan ${safeMasterDuplicates.length} kelompok Master Barang.\n\n${preview}${more}${masterPreview}${warning}\n\nSaldo dijumlahkan hanya untuk satuan yang sama dengan standar Master. Data sumber disimpan di arsip dan riwayat diarahkan ke kode utama. Lanjutkan?`)) return;
+      if (!confirm(`Kandidat penggabungan: ${mergeable.length} kelompok stok dan ${safeMasterDuplicates.length} kelompok Master Barang.\n\n${preview}${more}${masterPreview}${warning}\n\nSaldo dijumlahkan per unit dan gudang. Server memeriksa nama, satuan dan benturan kode sebelum mengarahkan riwayat ke kode Master Barang. Data sumber disimpan di arsip. Lanjutkan?`)) return;
       const response = await postPayload({action: 'mergeDuplicateStockByMaster', token: sesiUser.token});
       const result = await response.json();
       if (cekSesiBerakhir(result)) return;
@@ -5536,8 +5540,71 @@
     }, 'formPemakaianPakanBulk');
   });
 
+  function transferSource(sameUnit) {
+    try { return JSON.parse(document.getElementById(sameUnit ? 'intraStockSource' : 'trBarangAsal').value); }
+    catch (_) { return null; }
+  }
+
+  function transferExtraContainer(sameUnit) {
+    return document.getElementById(sameUnit ? 'intraTransferExtraItems' : 'interTransferExtraItems');
+  }
+
+  function addTransferItem(sameUnit) {
+    const source = transferSource(sameUnit);
+    if (!source) return showToast('Pilih barang dan gudang asal terlebih dahulu.', 'error');
+    const container = transferExtraContainer(sameUnit);
+    if (container.childElementCount >= 19) return showToast('Maksimal 20 barang dalam satu mutasi.', 'error');
+    const options = rawStokList.filter(item =>
+      String(item.kodeUnit) === source.kodeUnit && String(item.kodeGudang) === source.kodeGudang &&
+      String(item.kodeBarang) !== source.kodeBarang && Number(item.sisaStok) > 0 &&
+      String(item.statusBarang || 'AKTIF').toUpperCase() === 'AKTIF');
+    if (!options.length) return showToast('Tidak ada barang lain yang tersedia di gudang asal.', 'error');
+    const row = document.createElement('div');
+    row.className = 'erp-filter-bar';
+    row.dataset.origin = JSON.stringify(source);
+    row.innerHTML = `<label>Barang tambahan<select data-transfer-item data-searchable-stock required><option value="">Pilih barang</option>${options.map(item =>
+      `<option value="${escapeHtml(item.kodeBarang)}">${escapeHtml(item.namaBarang)} · ${escapeHtml(item.kodeBarang)} · ${formatNumber(item.sisaStok)} ${escapeHtml(item.satuan)}</option>`).join('')}</select></label>
+      <label>Jumlah<input data-transfer-quantity type="number" min="0.001" max="1000000000" step="any" required></label>
+      <button type="button" class="btn btn-outline">Hapus baris</button>`;
+    row.querySelector('button').addEventListener('click', () => row.remove());
+    container.append(row);
+    aktifkanPencarianSelectBarang();
+  }
+
+  function collectTransferItems(sameUnit, source, quantity) {
+    const items = [{kodeBarang: source.kodeBarang, jumlah: quantity}];
+    for (const row of transferExtraContainer(sameUnit).children) {
+      if (row.dataset.origin !== JSON.stringify(source)) throw new Error('Barang asal berubah. Tambahkan kembali barang untuk asal yang baru.');
+      const kodeBarang = row.querySelector('[data-transfer-item]').value;
+      const jumlah = row.querySelector('[data-transfer-quantity]').value;
+      if (!kodeBarang || !Number.isFinite(Number(jumlah)) || Number(jumlah) <= 0) throw new Error('Lengkapi barang dan jumlah pada setiap baris tambahan.');
+      if (items.some(item => item.kodeBarang.toLowerCase() === kodeBarang.toLowerCase())) throw new Error('Barang yang sama hanya dapat dipilih sekali.');
+      items.push({kodeBarang, jumlah});
+    }
+    return items;
+  }
+
+  function transferVoucherItems(result, submittedPayload, source, targetWarehouse) {
+    return result.items.flatMap((item, index) => {
+      const line = submittedPayload.items[index];
+      const stock = rawStokList.find(row => String(row.kodeBarang) === line.kodeBarang && String(row.kodeUnit) === source.kodeUnit && String(row.kodeGudang) === source.kodeGudang);
+      const detail = {kodeBarang: line.kodeBarang, namaBarang: stock?.namaBarang || line.kodeBarang,
+        kategori: stock?.kategori, satuan: stock?.satuan, jumlah: line.jumlah, kodeUnit: source.kodeUnit};
+      if (!targetWarehouse) return [{...detail, idTransaksi: item.idTransaksi, kodeGudang: source.kodeGudang, tipeMutasi: 'PENGAJUAN', keterangan: item.idTransfer}];
+      return [
+        {...detail, idTransaksi: item.idTransaksi + ':KELUAR', kodeGudang: source.kodeGudang, tipeMutasi: 'KELUAR', saldoSebelum: item.saldoAsalSebelum, saldoSesudah: item.saldoAsalSesudah},
+        {...detail, idTransaksi: item.idTransaksi + ':MASUK', kodeGudang: targetWarehouse, tipeMutasi: 'MASUK', saldoSebelum: item.saldoTujuanSebelum, saldoSesudah: item.saldoTujuanSesudah}
+      ];
+    });
+  }
+
+  document.getElementById('trBarangAsal').addEventListener('change', () => transferExtraContainer(false).replaceChildren());
+  document.getElementById('intraStockSource').addEventListener('change', () => transferExtraContainer(true).replaceChildren());
+
   function bukaModalTransferDirect() { 
     const isTechnician = String(sesiUser.roleAccess || '').toUpperCase() === 'ADMIN_TEKNISI';
+    transferExtraContainer(false).replaceChildren();
+    document.getElementById('interTransferAddItem').hidden = isTechnician;
     document.getElementById('trTicketWrap').style.display = isTechnician ? 'block' : 'none';
     document.getElementById('trTicketItem').required = isTechnician;
     sinkronkanKontrolPencarian(document.getElementById('trTicketItem'), isTechnician);
@@ -5552,6 +5619,7 @@
   }
 
   function bukaModalMutasiGudang() {
+    transferExtraContainer(true).replaceChildren();
     const source = document.getElementById('intraStockSource');
     if (source) source.value = '';
     document.getElementById('intraUnitLabel').value = '';
@@ -5600,6 +5668,13 @@
       gudangAsal: source.kodeGudang, gudangTujuan: targetWarehouse,
       jumlah: document.getElementById('intraQuantity').value, alasan: reason
     };
+    try {
+      const items = collectTransferItems(true, source, payload.jumlah);
+      if (items.length > 1) {
+        payload.items = items;
+        delete payload.jumlah;
+      }
+    } catch (error) { return showToast(error.message, 'error'); }
     await kirimAksiStok(payload, async function(result, submittedPayload) {
       tutupModal('modalMutasiGudang');
       document.getElementById('formMutasiGudang').reset();
@@ -5610,7 +5685,7 @@
         waktu: new Date().toLocaleString('id-ID', {timeZone:'Asia/Jakarta'}), status: 'Tercatat',
         sumber: `Pemindahan stok dalam unit ${source.kodeUnit}`, kodeUnit: source.kodeUnit,
         kodeGudang: `${source.kodeGudang} → ${targetWarehouse}`, pelaku: sesiUser.nama || sesiUser.username,
-        catatan: reason, items: [
+        catatan: reason, items: Array.isArray(result.items) ? transferVoucherItems(result, submittedPayload, source, targetWarehouse) : [
           {idTransaksi: `${result.idTransaksi || submittedPayload.idTransaksi}:KELUAR`, kodeBarang: source.kodeBarang, namaBarang: sourceItem.namaBarang, kategori: sourceItem.kategori, kodeUnit:source.kodeUnit, kodeGudang:source.kodeGudang, tipeMutasi:'KELUAR', jumlah:submittedPayload.jumlah, satuan:sourceItem.satuan, saldoSebelum:result.saldoAsalSebelum, saldoSesudah:result.saldoAsalSesudah},
           {idTransaksi: `${result.idTransaksi || submittedPayload.idTransaksi}:MASUK`, kodeBarang: source.kodeBarang, namaBarang: sourceItem.namaBarang, kategori: sourceItem.kategori, kodeUnit:source.kodeUnit, kodeGudang:targetWarehouse, tipeMutasi:'MASUK', jumlah:submittedPayload.jumlah, satuan:sourceItem.satuan, saldoSebelum:result.saldoTujuanSebelum, saldoSesudah:result.saldoTujuanSesudah}
         ]
@@ -5635,12 +5710,23 @@
       gudangTujuan: document.getElementById('trGudangTujuan').value,
       jumlahTransfer: document.getElementById('trJumlah').value
     };
+    try {
+      const items = collectTransferItems(false, selection, payload.jumlahTransfer);
+      if (items.length > 1) {
+        payload.items = items;
+        delete payload.jumlahTransfer;
+      }
+    } catch (error) { return showToast(error.message, 'error'); }
     const transferItem = rawStokList.find(item => String(item.kodeBarang) === String(selection.kodeBarang) && String(item.kodeUnit) === String(selection.kodeUnit) && String(item.kodeGudang) === String(selection.kodeGudang));
     await kirimAksiStok(payload, async function(result, submittedPayload) {
       tutupModal('modalTransfer');
       void Promise.allSettled([muatPendingTransfers(), muatJurnalTransaksiBarang()]);
       const transferDocument = {idTransfer: result.idTransfer, idTransaksi: submittedPayload.idTransaksi, tgl: new Date().toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), namaBarang: transferItem && transferItem.namaBarang, kodeBarang: submittedPayload.kodeBarangAsal, jumlah: submittedPayload.jumlahTransfer, satuan: transferItem && transferItem.satuan, unitAsal: submittedPayload.kodeUnitAsal, gudangAsal: submittedPayload.kodeGudangAsal, unitTujuan: submittedPayload.unitTujuan, gudangTujuan: submittedPayload.gudangTujuan, kodeTiket: submittedPayload.kodeTiket, noItem: submittedPayload.noItem, status: 'PENDING_ADMIN'};
-      if (!result.duplicate) tampilkanBuktiTransaksi(bentukVoucherMutasi(transferDocument));
+      if (!result.duplicate) {
+        const voucher = bentukVoucherMutasi(transferDocument);
+        if (Array.isArray(result.items)) voucher.items = transferVoucherItems(result, submittedPayload, selection);
+        tampilkanBuktiTransaksi(voucher);
+      }
     }, 'formTransferStok');
   });
 
