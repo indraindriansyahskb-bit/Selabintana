@@ -15,6 +15,7 @@
     .tx-confirm-check{display:flex;align-items:flex-start;gap:10px;margin:0 0 20px;padding:12px;border:1px solid #dce6dc;border-radius:9px;background:#f5f8f4;font-size:12px;cursor:pointer}
     .tx-confirm-check input{width:17px;height:17px;margin:1px 0 0;flex:0 0 auto;accent-color:#216542}
     .tx-confirm-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:-4px 0 17px;max-height:250px;overflow:auto;padding:2px}
+    .tx-confirm-details[hidden]{display:none}
     .tx-confirm-detail{min-width:0;padding:9px 10px;border:1px solid #e3ebe5;border-radius:8px;background:#fbfdfb}
     .tx-confirm-detail-label{display:block;margin-bottom:3px;color:#64766a;font-size:10px;font-weight:800;letter-spacing:.35px;text-transform:uppercase}
     .tx-confirm-detail-value{display:block;overflow-wrap:anywhere;color:#24382d;font-size:12px;font-weight:650;white-space:pre-wrap}
@@ -25,12 +26,46 @@
     .tx-confirm-actions .tx-confirm-continue:disabled{opacity:.48;cursor:not-allowed}
     @media(max-width:480px){.tx-confirm-dialog{padding:18px}.tx-confirm-actions button{flex:1}.tx-confirm-details{grid-template-columns:1fr}}
   `;
+  style.textContent += `
+    .tx-confirm-overlay:not([hidden]){animation:tx-fade .16s ease-out both}
+    .tx-confirm-overlay:not([hidden]) .tx-confirm-dialog{animation:tx-enter .23s cubic-bezier(.2,.75,.3,1) both}
+    .tx-confirm-symbol{display:grid;place-items:center;width:42px;height:42px;margin-bottom:14px;border-radius:14px;background:#e7f3e9;color:#216542;font-size:23px}
+    .tx-feedback-stack{position:fixed;z-index:10020;bottom:18px;right:18px;width:min(390px,calc(100vw - 36px));display:grid;gap:8px;pointer-events:none}
+    .tx-feedback-card{pointer-events:auto;display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:start;gap:10px;padding:12px;background:#fff;border:1px solid #d7e4db;border-left:4px solid #327452;border-radius:12px;box-shadow:0 10px 35px rgba(19,54,35,.17);font:14px/1.45 system-ui,sans-serif;color:#23382b;animation:tx-enter .24s ease-out both}
+    .tx-feedback-card[data-state="error"]{border-left-color:#af3434}
+    .tx-feedback-card[data-state="unknown"]{border-left-color:#a66b1a}
+    .tx-feedback-card strong,.tx-feedback-card small{display:block;overflow-wrap:anywhere}
+    .tx-feedback-card small[hidden]{display:none}
+    .tx-feedback-card small{margin-top:3px;color:#53665b;max-height:8rem;overflow:auto}
+    .tx-feedback-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#e9f5ec;color:#216542;font-weight:800}
+    [data-state="error"] .tx-feedback-icon{background:#fff0ef;color:#a52d2d}
+    [data-state="unknown"] .tx-feedback-icon{background:#fff3db;color:#83510c}
+    [data-state="busy"] .tx-feedback-icon::before{content:'';width:15px;height:15px;border:2px solid #b8d8c2;border-top-color:#246241;border-radius:50%;animation:tx-spin .75s linear infinite}
+    .tx-feedback-close{border:0;background:transparent;color:#436052;cursor:pointer;border-radius:5px;min-width:30px;min-height:30px;font:22px/1 system-ui;padding:0}
+    .tx-feedback-close:hover{background:#edf4ef}
+    @keyframes tx-fade{from{opacity:0}to{opacity:1}}
+    @keyframes tx-enter{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+    @keyframes tx-spin{to{transform:rotate(360deg)}}
+    @media screen {
+      .erp-card,.erp-panel,.module{border-radius:12px;box-shadow:0 4px 14px rgba(20,58,36,.06)}
+      .erp-card-header{background:linear-gradient(110deg,#fff,#f3f8f4);border-radius:12px 12px 0 0}
+      .erp-filter-bar{border-radius:10px}
+      .erp-table-responsive{scrollbar-color:#a6bcb0 #eef4f0}
+      .erp-table-responsive tbody tr:hover,.erp-table-responsive tbody tr:focus-within{background-color:#ecf6ef}
+      .btn,.erp-menu-item{transition:box-shadow .16s ease,background-color .16s ease,border-color .16s ease}
+      .btn:not(:disabled):hover,.erp-menu-item:hover{box-shadow:0 2px 8px rgba(20,58,36,.14)}
+      :is(.btn,.erp-menu-item,.module,.tx-confirm-dialog button,.tx-feedback-close):focus-visible{outline:2px solid #397b55;outline-offset:3px}
+      @media (max-width:600px){.tx-feedback-stack{bottom:10px;right:10px;width:calc(100vw - 20px)}}
+    }
+    @media (prefers-reduced-motion:reduce){.tx-confirm-overlay,.tx-confirm-dialog,.tx-feedback-card,.tx-feedback-icon::before{animation:none!important}.btn,.erp-menu-item{transition:none}}
+    @media print{.tx-confirm-overlay,.tx-feedback-stack{display:none!important}}
+  `;
   document.head.appendChild(style);
 
   const overlay = document.createElement('div');
   overlay.className = 'tx-confirm-overlay';
   overlay.hidden = true;
-  overlay.innerHTML = `<section class="tx-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="txConfirmTitle" aria-describedby="txConfirmMessage"><h2 id="txConfirmTitle">Konfirmasi transaksi</h2><p id="txConfirmMessage"></p><div id="txConfirmDetails" class="tx-confirm-details" aria-label="Ringkasan data transaksi"></div><label class="tx-confirm-check"><input type="checkbox" id="txConfirmCheck"><span>Saya sudah memeriksa dan memastikan data transaksi ini akurat.</span></label><div class="tx-confirm-actions"><button type="button" data-tx-cancel>Periksa kembali</button><button type="button" class="tx-confirm-continue" data-tx-continue disabled>Lanjutkan transaksi</button></div></section>`;
+  overlay.innerHTML = `<section class="tx-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="txConfirmTitle" aria-describedby="txConfirmMessage"><div class="tx-confirm-symbol" aria-hidden="true">✓</div><h2 id="txConfirmTitle">Konfirmasi transaksi</h2><p id="txConfirmMessage"></p><div id="txConfirmDetails" class="tx-confirm-details" aria-label="Ringkasan data transaksi"></div><label class="tx-confirm-check"><input type="checkbox" id="txConfirmCheck"><span>Saya sudah memeriksa dan memastikan data transaksi ini akurat.</span></label><div class="tx-confirm-actions"><button type="button" data-tx-cancel>Periksa kembali</button><button type="button" class="tx-confirm-continue" data-tx-continue disabled>Lanjutkan transaksi</button></div></section>`;
   overlay.querySelector('#txConfirmMessage').textContent = message;
   document.body.appendChild(overlay);
 
@@ -64,26 +99,31 @@
       if (control.closest('[hidden], [style*="display: none"], [style*="display:none"]')) return false;
       return true;
     });
-    const seen = new Set();
-    controls.slice(0, 40).forEach(function (control) {
+    controls.forEach(function (control) {
       const row = control.closest('tr');
-      const group = control.closest('.form-group, .field');
+      const group = control.closest('.form-group, .field, .erp-filter-group');
       let label = control.labels && control.labels.length ? control.labels[0].textContent : '';
       if (!label && group) { const labelNode = group.querySelector('label'); if (labelNode) label = labelNode.textContent; }
-      if (!label && row) { const cells = Array.from(row.children); const index = Array.from(control.parentElement.children).indexOf(control); label = cells[0] ? cells[0].textContent : ''; }
+      if (!label && row) {
+        const cell = control.closest('td');
+        const headings = row.closest('table')?.tHead?.rows[0]?.cells;
+        label = control.getAttribute('aria-label') || (cell && headings?.[cell.cellIndex]?.textContent) || '';
+      }
+      const item = control.closest('.item-box, .bulk-feed-item-card, .pen-extra-row');
+      if (item) {
+        const position = [...item.parentElement.children].filter(node => node.classList.contains(item.classList[0])).indexOf(item);
+        const number = position + (item.classList.contains('pen-extra-row') ? 2 : 1);
+        label = `Barang ${number} · ${label || control.placeholder || 'Isian'}`;
+      }
       label = String(label || control.getAttribute('aria-label') || control.placeholder || control.name || control.id || 'Isian').replace(/\s+/g, ' ').trim();
       if (control.type === 'checkbox' || control.type === 'radio') label += ' · Ya';
       const value = control.tagName === 'SELECT' ? (control.selectedOptions[0] ? control.selectedOptions[0].textContent.trim() : control.value) : control.value.trim();
-      const key = label + '\u0000' + value;
-      if (seen.has(key)) return;
-      seen.add(key);
       const card = document.createElement('div'); card.className = 'tx-confirm-detail';
       const title = document.createElement('span'); title.className = 'tx-confirm-detail-label'; title.textContent = label;
       const content = document.createElement('span'); content.className = 'tx-confirm-detail-value'; content.textContent = value;
       card.append(title, content); detailsContainer.appendChild(card);
     });
     if (!controls.length) { const empty = document.createElement('div'); empty.className = 'tx-confirm-details-empty'; empty.textContent = 'Tinjau isian formulir sebelum melanjutkan.'; detailsContainer.appendChild(empty); }
-    if (controls.length > 40) { const more = document.createElement('div'); more.className = 'tx-confirm-details-empty'; more.textContent = `Menampilkan 40 dari ${controls.length} isian. Periksa detail lainnya pada formulir.`; detailsContainer.appendChild(more); }
   }
 
   function askConfirmation(action, form) {
@@ -111,16 +151,27 @@
   continueButton.addEventListener('click', function () {
     if (!checkbox.checked || typeof pendingAction !== 'function') return;
     const action = pendingAction;
-    overlay.hidden = true;
-    pendingAction = null;
+    closeDialog();
     action();
   });
   overlay.addEventListener('click', function (event) {
     if (event.target === overlay) closeDialog();
   });
   document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape' && !overlay.hidden) closeDialog();
-  });
+    if (overlay.hidden) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closeDialog();
+    } else if (event.key === 'Tab') {
+      const active = [checkbox, cancelButton, continueButton].filter(control => !control.disabled);
+      const edge = event.shiftKey ? active[0] : active.at(-1);
+      if (document.activeElement === edge) {
+        event.preventDefault();
+        (event.shiftKey ? active.at(-1) : active[0]).focus();
+      }
+    }
+  }, true);
 
   document.addEventListener('submit', function (event) {
     const form = event.target;
@@ -129,7 +180,7 @@
       delete form.dataset.txConfirmed;
       return;
     }
-    if (/^(loginForm|formGantiPassword)$/i.test(form.id || '')) return;
+    if (form.hasAttribute('data-tx-skip') || /^(loginForm|formGantiPassword)$/i.test(form.id || '')) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     const submitter = event.submitter;
@@ -155,12 +206,157 @@
       return;
     }
     const label = [button.innerText, button.value, button.getAttribute('aria-label'), button.title].filter(Boolean).join(' ');
-    if (!actionWords.test(label)) return;
+    if (button.hasAttribute('data-tx-skip') || (document.body.hasAttribute('data-tx-explicit') && !button.hasAttribute('data-tx-confirm'))) return;
+    if (!button.hasAttribute('data-tx-confirm')) {
+      const handler = button.getAttribute('onclick') || '';
+      if (button.getAttribute('role') === 'tab' || /^\s*(?:switchTab|showTab|bukaModal|tutupModal)\s*\(/.test(handler)) return;
+      if (!actionWords.test(label)) return;
+    }
     event.preventDefault();
     event.stopImmediatePropagation();
     askConfirmation(function () {
       confirmedButtons.add(button);
       button.click();
-    });
+    }, button.form);
   }, true);
+
+
+  function installTransactionFeedback() {
+    const originalFetch = window.fetch;
+    if (typeof originalFetch !== 'function') return;
+    const excluded = /^(get|validate|login|logout|check|list|load|search|refresh|verify|export|download)/i;
+    const actionLabels = {
+      prosesPenerimaanBarang: 'Penerimaan barang', prosesPemakaianBarang: 'Pemakaian barang',
+      prosesPemakaianBarangBulk: 'Pemakaian beberapa barang', mutasiAntarGudangSatuUnit: 'Mutasi antar gudang',
+      ajukanTransferAntarUnit: 'Mutasi antar unit', konfirmasiTerimaTransfer: 'Penerimaan mutasi',
+      mergeDuplicateStockByMaster: 'Penggabungan stok', convertDuplicateStockUnits: 'Konversi satuan',
+      approveStocktake: 'Persetujuan stok opname', koreksiStok: 'Koreksi stok', koreksiStokBulk: 'Saldo awal stok',
+      saveProductionDaily: 'Laporan produksi harian', addProductionPeriods: 'Periode pemeliharaan',
+      advanceProductionPhase: 'Perubahan fase pemeliharaan', addMasterKandang: 'Master kandang',
+      submitPermintaan: 'Permintaan barang', saveEmployeeLetter: 'Surat karyawan',
+      submitPermintaanPerbaikan: 'Pengajuan', editPermintaanPerbaikan: 'Perubahan pengajuan',
+      uploadFotoPerbaikan: 'Unggah foto', gantiFotoPerbaikan: 'Penggantian foto',
+      changePassword: 'Perubahan kata sandi', hapusTransaksiStok: 'Pembatalan transaksi stok'
+    };
+
+    const stack = document.createElement('div');
+    stack.className = 'tx-feedback-stack';
+    document.body.appendChild(stack);
+    const pending = new Map();
+    let busyCard, busyTimer;
+    const outcomes = new Set();
+
+    function makeCard(state, title, detail) {
+      const card = document.createElement('div');
+      card.className = 'tx-feedback-card';
+      card.dataset.state = state;
+      const message = document.createElement('div');
+      message.setAttribute('role', state === 'error' || state === 'unknown' ? 'alert' : 'status');
+      const heading = document.createElement('strong');
+      heading.textContent = title;
+      const description = document.createElement('small');
+      description.textContent = detail;
+      description.hidden = !detail;
+      message.append(heading, description);
+      const icon = document.createElement('span');
+      icon.className = 'tx-feedback-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = state === 'busy' ? '' : state === 'success' ? '✓' : '!';
+      card.append(icon, message);
+      return card;
+    }
+
+    function updateBusy() {
+      if (!pending.size) {
+        clearTimeout(busyTimer);
+        busyTimer = undefined;
+        busyCard?.remove();
+        busyCard = undefined;
+        return;
+      }
+      if (busyCard) {
+        busyCard.querySelector('small').textContent = pending.size === 1 ? [...pending.values()][0] : pending.size + ' proses berjalan';
+        return;
+      }
+      if (busyTimer !== undefined) return;
+      busyTimer = setTimeout(() => {
+        busyTimer = undefined;
+        if (!pending.size) return;
+        busyCard = makeCard('busy', 'Sedang diproses', [...pending.values()][0]);
+        stack.appendChild(busyCard);
+        updateBusy();
+      }, 180);
+    }
+
+    function notify(state, label, detail) {
+      if (state === 'success') {
+        // Keep sequential uploads and compound saves from stacking success messages.
+        for (const previous of outcomes) if (previous.dataset.state === 'success') previous.remove();
+        for (const previous of outcomes) if (!previous.isConnected) outcomes.delete(previous);
+      }
+      const title = state === 'success' ? label + ' selesai' : state === 'error' ? label + ' ditolak' : 'Status ' + label.toLowerCase() + ' belum diketahui';
+      const card = makeCard(state, title, String(detail || '').slice(0, 600));
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'tx-feedback-close';
+      close.dataset.txConfirmControl = '1';
+      close.setAttribute('aria-label', 'Tutup notifikasi');
+      close.textContent = '×';
+      let timer;
+      const dismiss = () => { clearTimeout(timer); card.remove(); outcomes.delete(card); };
+      close.addEventListener('click', dismiss);
+      card.appendChild(close);
+      outcomes.add(card);
+      stack.insertBefore(card, busyCard || null);
+      if (state === 'success') {
+        const restart = () => { clearTimeout(timer); timer = setTimeout(dismiss, 5000); };
+        card.addEventListener('pointerenter', () => clearTimeout(timer));
+        card.addEventListener('pointerleave', restart);
+        card.addEventListener('focusin', () => clearTimeout(timer));
+        card.addEventListener('focusout', restart);
+        restart();
+      }
+    }
+
+    function transactionAction(input, init) {
+      if (!init || String(init.method || '').toUpperCase() !== 'POST' || typeof init.body !== 'string') return '';
+      try {
+        const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url, location.href);
+        if (url.hostname !== 'script.google.com' || !url.pathname.startsWith('/macros/s/')) return '';
+        const match = init.body.match(/"action"\s*:\s*"([A-Za-z][A-Za-z0-9_]*)"/);
+        return match && !excluded.test(match[1]) ? match[1] : '';
+      } catch (_) { return ''; }
+    }
+
+    window.fetch = function (input, init) {
+      const action = transactionAction(input, init);
+      if (!action) return originalFetch.call(window, input, init);
+      const label = actionLabels[action] || 'Transaksi';
+      const operation = Symbol(action);
+      pending.set(operation, label);
+      updateBusy();
+      const settle = (state, detail) => {
+        pending.delete(operation);
+        updateBusy();
+        notify(state, label, detail);
+      };
+      const unknown = 'Periksa daftar atau riwayat transaksi sebelum mengulang.';
+      return originalFetch.call(window, input, init).then(response => {
+        try {
+          response.clone().json().then(result => {
+            if (response.ok && result?.status === 'success') settle('success', result.message);
+            else if (result?.status === 'error') settle('error', result.message || 'Periksa isian formulir.');
+            else settle('unknown', unknown);
+          }, () => settle('unknown', unknown));
+        } catch (_) { settle('unknown', unknown); }
+        return response;
+      }, error => {
+        settle('unknown', unknown);
+        throw error;
+      });
+    };
+    window.transactionFeedbackInstalled = true;
+  }
+
+  installTransactionFeedback();
 })();

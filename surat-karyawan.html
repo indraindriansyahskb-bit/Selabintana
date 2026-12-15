@@ -16,13 +16,13 @@
     @media print{@page{size:A4 portrait;margin:11mm 14mm}body{background:white}body>*{visibility:hidden!important}#print-root,#print-root *{visibility:visible!important}#print-root{display:block!important;position:absolute;inset:0;width:100%;margin:0;padding:0}.print-letter{max-width:none}.print-letter .signatures{grid-template-columns:repeat(4,1fr)}}
   </style>
 </head>
-<body>
+<body data-tx-explicit>
   <header><div class="brand"><img src="logo.png" alt=""><span>CV SELABINTANA<br><small style="font-size:11px;color:#64766a;font-weight:600">Surat Mutasi dan Promosi</small></span></div><nav class="nav" aria-label="Navigasi"><span id="userInfo">Memeriksa sesi…</span><a href="portal.html">Barang</a><a href="stock.html">Stok</a><a href="perbaikan.html">Perbaikan</a><a href="proposal.html">Proposal</a><a href="index.html"><i class="fa-solid fa-house"></i> Beranda</a></nav></header>
   <main>
     <section class="intro"><h1><i class="fa-solid fa-file-signature"></i> Surat Mutasi dan Promosi Karyawan</h1><p>Buat surat mengikuti format perusahaan, cetak atau simpan sebagai PDF, dan buka kembali surat dari riwayat.</p></section>
     <section class="card"><div class="cardhead"><h2>Buat Surat</h2><button class="btn" type="button" onclick="loadHistory()"><i class="fa-solid fa-rotate"></i> Muat Ulang Riwayat</button></div><div class="cardbody">
       <div class="tabs" role="tablist"><button id="tabMutasi" class="active" type="button" onclick="setKind('MUTASI')">Surat Mutasi</button><button id="tabPromosi" type="button" onclick="setKind('PROMOSI')">Surat Promosi / Pengangkatan</button></div>
-      <form id="letterForm" onsubmit="return false"><div id="fields" class="grid"></div><p class="note" id="promotionSignerHint" hidden></p><div class="actions"><button class="btn" type="button" onclick="previewCurrent()"><i class="fa-solid fa-eye"></i> Pratinjau</button><button class="btn" id="cancelEditButton" type="button" onclick="cancelEdit()" hidden>Batal Edit</button><button class="btn primary" id="saveButton" type="button" onclick="saveAndPrint()"><i class="fa-solid fa-floppy-disk"></i> Simpan Riwayat dan Cetak</button></div></form>
+      <form id="letterForm" data-tx-skip onsubmit="return false"><div id="fields" class="grid"></div><p class="note" id="promotionSignerHint" hidden></p><div class="actions"><button class="btn" type="button" onclick="previewCurrent()"><i class="fa-solid fa-eye"></i> Pratinjau</button><button class="btn" id="cancelEditButton" type="button" onclick="cancelEdit()" hidden>Batal Edit</button><button class="btn primary" id="saveButton" data-tx-confirm type="button" onclick="saveAndPrint()"><i class="fa-solid fa-floppy-disk"></i> Simpan Riwayat dan Cetak</button></div></form>
       <p class="note">Nomor surat disarankan otomatis. Pada promosi, kotak tanda tangan menampilkan sampai tiga jabatan di atas jabatan baru, mengikuti urutan General Manager, Area Manager, Farm Head / Supervisor, Foreman, dan Chieflock. Mencetak membuka dialog browser untuk mencetak atau menyimpan PDF.</p>
     </div></section>
     <section class="card"><div class="cardhead"><h2><i class="fa-solid fa-clock-rotate-left"></i> Riwayat Surat</h2><span class="badge" id="historyCount">0 surat</span></div><div class="cardbody"><div class="filterbar"><input type="search" id="historySearch" placeholder="Cari nomor, nama, jabatan, lokasi…" oninput="renderHistory()"><select id="historyType" onchange="renderHistory()"><option value="">Semua jenis</option><option value="MUTASI">Mutasi</option><option value="PROMOSI">Promosi / Pengangkatan</option></select><button class="btn" type="button" onclick="loadHistory()">Muat ulang</button></div><div class="tablewrap" id="historyTable"><div class="empty">Memuat riwayat…</div></div></div></section>
@@ -71,6 +71,7 @@
   async function start(){try{const raw=sessionStorage.getItem(SESSION_KEY);session=raw?JSON.parse(raw):null;if(!session||!session.token){location.replace('index.html');return}const token=session.token;const check=await get('validateSession');if(check.status!=='success'||!check.userData){sessionStorage.removeItem(SESSION_KEY);location.replace('index.html');return}session={...check.userData,token};if(String(session.roleAccess||'').toUpperCase()!=='ADMIN'&&!session.isAdmin){location.replace('index.html');return}$('userInfo').textContent=`${session.nama||session.username} · ADMIN`;renderFields();await loadHistory()}catch(error){toast(error.message||'Sesi admin tidak dapat diperiksa.',true)}}
   start();
 </script>
+  <script src="transaction-confirm.js?v=2"></script>
 </body>
 </html>
 

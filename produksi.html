@@ -54,7 +54,7 @@
   @media(max-width: 600px) { main { padding: 0 10px; } header, .erp-card-header, .erp-card-body { padding: 12px; } }
 </style>
 </head>
-<body>
+<body data-tx-explicit>
 <header><div><img src="logo.png" alt=""><strong>CV. Selabintana · Laporan Produksi</strong></div><nav><a href="index.html">Beranda</a></nav></header>
 <p id="productionAccess" role="status">Memeriksa sesi pengguna…</p>
       <main id="productionView" hidden>
@@ -113,8 +113,35 @@
                 <textarea id="productionDailyNotes" maxlength="1000" rows="3" style="width:100%;font:inherit"></textarea>
                 <button class="btn btn-primary" type="submit">Simpan Laporan Harian</button>
               </form>
+              <section style="margin-top:16px" aria-labelledby="productionUsageTitle">
+                <h3 id="productionUsageTitle">Pemakaian dari Manajemen Stok</h3>
+                <div class="erp-filter-bar">
+                  <div class="erp-filter-group"><label for="productionUsageDate">Tanggal pemakaian</label><input id="productionUsageDate" type="date"></div>
+                  <button id="productionUsageReload" class="btn" type="button">Muat Ulang Pemakaian</button>
+                </div>
+                <div id="productionUsageTable" class="erp-table-responsive" aria-live="polite"></div>
+              </section>
               <h3>Riwayat Harian</h3>
               <div id="productionDailyHistory" class="erp-table-responsive"></div>
+              <section style="margin-top:24px" aria-labelledby="productionReportsTitle">
+                <h3 id="productionReportsTitle">Laporan Produksi</h3>
+                <button id="productionReportFarm" type="button" class="btn btn-outline" hidden>Tampilkan semua kandang periode ini</button>
+                <div class="erp-filter-bar">
+                  <div class="erp-filter-group"><label for="productionReportType">Laporan</label><select id="productionReportType">
+                    <option value="daily">Daily Growing / Daily Laying · GROW-01–14</option>
+                    <option value="basic">BASIC</option><option value="egg">Basic EP</option><option value="hh">HH</option>
+                    <option value="lhk">LHK</option><option value="weekly">LMK / Weekly Laying · 01–14</option>
+                    <option value="monthly">MONTHLY</option><option value="ovk">OVK</option>
+                    <option value="he">STOCK HE · Produksi, pengiriman dan hatchery</option><option value="chart">Grafik Laying</option>
+                    <option value="standard">STD · Aktual dan standar</option>
+                    <option value="dailySource">Data Daily</option><option value="weeklySource">Data Weekly</option>
+                  </select></div>
+                  <div class="erp-filter-group"><label for="productionReportPhase">Fase laporan</label><select id="productionReportPhase"><option value="">Semua fase</option><option value="GROWING">Growing</option><option value="LAYING">Laying</option></select></div>
+                  <div class="erp-filter-group"><label for="productionReportFrom">Dari tanggal</label><input type="date" id="productionReportFrom"></div>
+                  <div class="erp-filter-group"><label for="productionReportTo">Sampai tanggal</label><input type="date" id="productionReportTo"></div>
+                </div>
+                <div id="productionReportResults" tabindex="0" role="region" aria-label="Tabel hasil laporan produksi" class="erp-table-responsive basic-scroll" aria-live="polite"></div>
+              </section>
             </section>
             <form id="productionPhaseForm" hidden style="margin-top:16px;">
               <h4 id="productionPhaseTitle"></h4>
@@ -163,7 +190,9 @@
     let selectedPhase = null;
     let dailyPeriod = null;
     let dailyRows = [];
+    let stockUsage = [];
     let standards = null;
+    let reportFarmRows = null;
     function dailyBasicGroups(laying) {
       return [
         ...[['F', 'Betina'], ['M', 'Jantan']].map(([sex, label]) => [
@@ -180,8 +209,10 @@
         ]),
         ['Air & lampu', [['water','Air (L)','decimal'],['light','Jam lampu','decimal',24]]],
         ['OVK', [['medicine','Obat','text'],['vaccine','Vaksin','text'],['vitamin','Vitamin','text']]],
-        ['Suhu (°C)', [['temperatureMin','Min','decimal'],['temperatureMax','Maks','decimal']]],
-        ...(laying ? [['Produksi telur', [['he','HE'],['junior','Junior'],['jumbo','Jumbo'],['cracked','Retak'],['abnormal','Abnormal'],['thin','Cangkang tipis'],['dirty','Kotor'],['floor','Telur lantai'],['eggWeight','Bobot telur (g)','decimal']]]] : [])
+        ['Suhu (°C)', [['temperatureMin','Min','decimal'],['temperatureMax','Maks','decimal'], ...(!laying ? [['weather','Cuaca','text']] : [])]],
+        ...(laying ? [['Produksi telur', [['he','HE'],['junior','Junior'],['jumbo','Jumbo'],['cracked','Retak'],['abnormal','Abnormal'],['thin','Cangkang tipis'],['dirty','Kotor'],['floor','Telur lantai'],['eggWeight','Bobot telur (g)','decimal']]],
+            ['Stok HE', [['heOpening','Saldo awal terukur'],['heReceived','HE masuk tambahan'],['heSent','HE dikirim'],['heRejected','HE dikeluarkan lainnya'],['heDestination','Tujuan hatchery','text'],['heShipmentReference','Referensi kirim','text'],['heVehicle','No. polisi','text'],['heDriver','Pengemudi','text']]],
+            ['Hatchery', [['eggsSet','Telur setting'],['fertileEggs','Telur fertil'],['hatchedChicks','DOC menetas'],['saleableChicks','DOC layak jual'],['hatcheryBatch','Kode batch hatchery','text']]]] : [])
       ];
     }
     const phase = row => row.closed ? 'SELESAI' : row.laying ? 'LAYING' : 'GROWING';
@@ -300,6 +331,8 @@
 
     function renderDailyForm() {
       const date = field('DailyDate').value;
+      field('UsageDate').value = date;
+      renderStockUsage();
       const isLaying = dailyPeriod.laying && date >= dailyPeriod.laying;
       const existing = dailyRows.find(row => row.date === date);
       field('DailyPhase').textContent = isLaying ? 'Laying' : 'Growing';
@@ -326,6 +359,26 @@
         ${isLaying ? '' : '<p><small>Jika angka meter air belum diisi, estimasi Growing dihitung dari total pakan × 2 liter per kg.</small></p>'}`;
     }
 
+    function renderStockUsage() {
+      const date = field('UsageDate').value;
+      const rows = stockUsage.filter(row => !date || row.date === date);
+      field('UsageTable').innerHTML = rows.length ? `<table><thead><tr><th>Tanggal</th><th>Barang</th><th>Kategori</th><th>Jumlah</th><th>Gudang</th><th>ID transaksi</th></tr></thead>
+        <tbody>${rows.map(row => `<tr><td>${escapeHtml(localDate(row.date))}</td><td>${escapeHtml(row.name)}<br><small>${escapeHtml(row.sku)}</small></td>
+          <td>${escapeHtml(row.category)}</td><td>${formatStandard(row.quantity)} ${escapeHtml(row.unit)}</td><td>${escapeHtml(row.warehouse)}</td><td>${escapeHtml(row.id)}</td></tr>`).join('')}</tbody></table>` :
+        '<p>Belum ada pemakaian stok untuk kandang dan tanggal ini.</p>';
+    }
+
+    field('UsageDate').addEventListener('change', renderStockUsage);
+    field('UsageReload').addEventListener('click', () => {
+      if (!dailyPeriod) return;
+      perform(async () => {
+        const result = await request('getProductionDaily', {id: dailyPeriod.id, cage: dailyPeriod.cage});
+        stockUsage = result.stockUsage || [];
+        renderStockUsage();
+        renderProductionReports();
+      });
+    });
+
     function renderDailyHistory() {
       const number = value => value == null ? '—' : Number(value).toLocaleString('id-ID', {maximumFractionDigits: 2});
       field('DailyHistory').innerHTML = dailyRows.length ? `<table><thead><tr><th>Tanggal</th><th>Fase / Umur</th><th>Populasi awal B/J</th><th>Populasi akhir B/J</th><th>Pakan g/ekor B/J</th><th>Air (L)</th><th>Telur / Produksi / HE</th><th>Target STD</th><th>Catatan</th></tr></thead><tbody>${dailyRows.slice().reverse().map(row => `<tr>
@@ -341,19 +394,224 @@
       }));
     }
 
+
+    function reportTable(headers, rows) {
+      if (!rows.length) return '<p>Belum ada catatan untuk pilihan ini.</p>';
+      return `<table class="basic-grid"><thead><tr>${headers.map(text => `<th scope="col">${escapeHtml(text)}</th>`).join('')}</tr></thead><tbody>
+        ${rows.map(row => `<tr>${row.map(value => `<td>${escapeHtml(value == null || value === '' ? '—' : typeof value === 'number' ? formatStandard(value) : value)}</td>`).join('')}</tr>`).join('')}
+      </tbody></table>`;
+    }
+
+    function sumReportValues(rows, read) {
+      const values = rows.map(read).filter(value => typeof value === 'number' && Number.isFinite(value));
+      return values.length ? values.reduce((total, value) => total + value, 0) : null;
+    }
+
+    function reportRatio(numerator, denominator, scale = 100) {
+      return numerator == null || !(denominator > 0) ? null : numerator / denominator * scale;
+    }
+
+    function summarizeReportPeriods(rows, monthly, period, completeRows = rows) {
+      const periods = new Map();
+      const totalsByDate = new Map();
+      const openingByWeek = new Map();
+      let cumulativeEggs = 0, cumulativeHE = 0, cumulativeDOC = null;
+      for (const row of completeRows) {
+        const weekKey = JSON.stringify([row.phase, row.week]);
+        if (!openingByWeek.has(weekKey)) openingByWeek.set(weekKey, row.opening);
+        if (row.phase === 'LAYING') {
+          cumulativeEggs += row.eggs || 0;
+          cumulativeHE += row.values.he || 0;
+          if (row.values.saleableChicks != null) cumulativeDOC = (cumulativeDOC || 0) + row.values.saleableChicks;
+          totalsByDate.set(row.date, [cumulativeEggs, cumulativeHE, cumulativeDOC]);
+        }
+      }
+      for (const row of rows) {
+        const label = monthly ? row.date.slice(0, 7) : row.week;
+        const key = JSON.stringify([row.phase, label]);
+        if (!periods.has(key)) periods.set(key, {label, rows: []});
+        periods.get(key).rows.push(row);
+      }
+      return [...periods.values()].map(({label, rows}) => {
+        const start = rows[0], end = rows.at(-1);
+        const sum = read => sumReportValues(rows, read);
+        const latest = key => rows.findLast(row => row.values[key] != null)?.values[key] ?? null;
+        const laying = start.phase === 'LAYING';
+        const eggs = sum(row => row.eggs);
+        const he = sum(row => laying ? row.values.he : null);
+        const feed = ['F', 'M'].map(sex => sum(row => row.values['feed' + sex]));
+        const totalFeed = feed.every(value => value === null) ? null : (feed[0] || 0) + (feed[1] || 0);
+        const eggsSet = sum(row => row.values.eggsSet);
+        const fertile = sum(row => row.values.fertileEggs);
+        const hatched = sum(row => row.values.hatchedChicks);
+        const doc = sum(row => row.values.saleableChicks);
+        const [cumEggs, cumHE, cumDoc] = totalsByDate.get(end.date) || [];
+        const weekOpening = openingByWeek.get(JSON.stringify([start.phase, start.week])) || start.opening;
+        const dailyRates = i => sum(row => row.dailyDepletionRate?.[i]);
+        return [label, phaseLabel[start.phase], localDate(start.date), localDate(end.date), rows.length, ...end.closing,
+          sum(row => row.values.deadF), sum(row => row.values.cullF), sum(row => row.values.cullSaleF),
+          sum(row => row.values.deadM), sum(row => row.values.cullM), sum(row => row.values.cullSaleM),
+          sum(row => row.values.saleF), sum(row => row.values.saleM),
+          sum(row => row.values.inF), sum(row => row.values.outF), sum(row => row.values.inM), sum(row => row.values.outM),
+          ...feed,
+          ...['F', 'M'].flatMap((sex, i) => [
+            reportRatio(feed[i], monthly ? sum(row => row.values['feed' + sex] == null ? null : row.opening[i]) : 7 * weekOpening[i], 1000),
+            end.standard?.['feed' + sex], latest('weight' + sex), end.standard?.['weight' + sex], latest('uniform' + sex)
+          ]),
+          eggs, reportRatio(eggs, monthly ? sum(row => row.opening[0]) : 7 * weekOpening[0]), he, reportRatio(he, eggs),
+          latest('eggWeight'), latest('light'), eggsSet, fertile, hatched, doc,
+          reportRatio(fertile, eggsSet), reportRatio(hatched, eggsSet), reportRatio(doc, eggsSet),
+          reportRatio(totalFeed, eggs, 1000), reportRatio(totalFeed, he, 1000), reportRatio(totalFeed, doc, 1000),
+          reportRatio(eggs, period.layingFemale, 1), reportRatio(cumEggs, period.layingFemale, 1), end.standard?.epPerHH,
+          reportRatio(he, period.layingFemale, 1), reportRatio(cumHE, period.layingFemale, 1), end.standard?.hePerHH,
+          reportRatio(doc, period.layingFemale, 1), reportRatio(cumDoc, period.layingFemale, 1), end.standard?.scPerHH,
+          monthly ? dailyRates(0) : reportRatio(sum(row => (row.values.deadF || 0) + (row.values.cullF || 0) + (row.values.cullSaleF || 0)), weekOpening[0]),
+          monthly ? dailyRates(1) : reportRatio(sum(row => (row.values.deadM || 0) + (row.values.cullM || 0) + (row.values.cullSaleM || 0)), weekOpening[1]),
+          [...new Set(rows.flatMap(row => [row.values.vaccine, row.notes]).filter(Boolean))].join(' · ')];
+      });
+    }
+
+    function renderProductionReports() {
+      if (!dailyPeriod) return;
+      const type = field('ReportType').value;
+      const requestedPhase = field('ReportPhase').value;
+      const phaseFilter = ['egg', 'he', 'chart'].includes(type) ? 'LAYING' : requestedPhase;
+      const from = field('ReportFrom').value, to = field('ReportTo').value;
+      const target = field('ReportResults');
+      if (from && to && from > to) {
+        target.textContent = 'Tanggal awal melebihi tanggal akhir.';
+        return;
+      }
+      const includes = row => (!phaseFilter || row.phase === phaseFilter) && (!from || row.date >= from) && (!to || row.date <= to);
+      const reportRows = reportFarmRows && ['hh','lhk','weekly','monthly','he'].includes(type) ? reportFarmRows : [{period: dailyPeriod, rows: dailyRows}];
+      const rows = dailyRows.filter(includes);
+      field('ReportFarm').hidden = !['hh','lhk','weekly','monthly','he'].includes(type);
+      field('ReportFarm').textContent = reportFarmRows ? 'Tampilkan kandang terpilih' : 'Tampilkan semua kandang periode ini';
+      const cageLabel = item => item.period.cageName || title(cages, item.period.cage, 'kodeKandang')?.namaKandang || item.period.cage;
+
+      const date = row => localDate(row.date);
+      const valueColumns = (phase, groups = dailyBasicGroups(phase === 'LAYING')) => groups.flatMap(([label, fields]) =>
+        fields.map(([key, title]) => [key, `${label} · ${title}`]));
+      const render = (headers, data) => { target.innerHTML = reportTable(headers, data); };
+
+      if (type === 'hh') {
+        render(['Periode', 'Kandang', 'Strain', 'Chick-in', 'Betina chick-in', 'Jantan chick-in', 'Mulai Laying', 'HH Betina', 'HH Jantan'],
+          reportRows.map(item => {
+            const row = item.period;
+            return [row.name, cageLabel(item), row.strain, localDate(row.chickIn), Number(row.female), Number(row.male),
+              localDate(row.laying), row.laying ? Number(row.layingFemale) : null, row.laying ? Number(row.layingMale) : null];
+          }));
+      } else if (['weekly','monthly','weeklySource'].includes(type)) {
+        render(['Kandang', type === 'monthly' ? 'Bulan' : 'Minggu umur', 'Fase', 'Awal data', 'Akhir data', 'Hari tercatat', 'Populasi akhir B', 'Populasi akhir J',
+          'Mati B', 'Cull B', 'Cull jual B', 'Mati J', 'Cull J', 'Cull jual J', 'Afkir B', 'Afkir J', 'Masuk B', 'Keluar B', 'Masuk J', 'Keluar J',
+          'Pakan B (kg)', 'Pakan J (kg)', 'Pakan B (g/ekor/hari)', 'STD Pakan B', 'Bobot B (g)', 'STD Bobot B', 'Unif B (%)',
+          'Pakan J (g/ekor/hari)', 'STD Pakan J', 'Bobot J (g)', 'STD Bobot J', 'Unif J (%)', 'Telur', 'Produksi (%)', 'HE', 'HE (%)',
+          'Bobot telur (g)', 'Lampu (jam)', 'Telur setting', 'Telur fertil', 'DOC menetas', 'DOC layak jual',
+          'Fertilitas (%)', 'Daya tetas / setting (%)', 'SC / setting (%)', 'Pakan / telur (g)', 'Pakan / HE (g)', 'Pakan / DOC (g)',
+          'EP/HH periode', 'EP/HH kumulatif', 'STD EP/HH', 'HE/HH periode', 'HE/HH kumulatif', 'STD HE/HH', 'SC/HH periode', 'SC/HH kumulatif', 'STD SC/HH',
+          'Deplesi B (%)', 'Deplesi J (%)', 'Vaksin / kegiatan'], reportRows.flatMap(item =>
+          summarizeReportPeriods(item.rows.filter(includes), type === 'monthly', item.period, item.rows).map(row => [cageLabel(item), ...row])));
+      } else if (type === 'egg') {
+        const fields = valueColumns('LAYING', dailyBasicGroups(true).filter(([group]) => group === 'Produksi telur'));
+        render(['Tanggal', 'Minggu', 'Total telur', ...fields.map(([,label]) => label)], rows.map(row => [date(row), row.week, row.eggs, ...fields.map(([key]) => row.values[key])]));
+      } else if (type === 'he') {
+        const ratio = (value, base) => value != null && base > 0 ? value / base * 100 : null;
+        render(['Kandang', 'Tanggal', 'Saldo awal HE', 'HE diproduksi', 'Masuk tambahan', 'Dikirim', 'Keluar lainnya', 'Saldo akhir HE', 'Tujuan hatchery', 'Referensi kirim', 'No. polisi', 'Pengemudi', 'Kode batch hatchery',
+          'Telur setting', 'Telur fertil', 'Fertilitas (%)', 'DOC menetas', 'Daya tetas dari telur setting (%)', 'DOC layak jual'],
+          reportRows.flatMap(item => item.rows.filter(row => row.phase === 'LAYING' && includes(row)).map(row => {
+            const v = row.values;
+            return [cageLabel(item), date(row), row.heOpening, v.he, v.heReceived, v.heSent, v.heRejected, row.heBalance, v.heDestination, v.heShipmentReference, v.heVehicle, v.heDriver, v.hatcheryBatch,
+              v.eggsSet, v.fertileEggs, ratio(v.fertileEggs, v.eggsSet), v.hatchedChicks, ratio(v.hatchedChicks, v.eggsSet), v.saleableChicks];
+          })));
+        target.insertAdjacentHTML('beforeend', '<p>Catat saldo awal HE terukur untuk memulai atau melanjutkan setelah tanggal yang kosong. Isi angka 0 jika HE produksi, kirim, atau keluar memang nihil.</p>');
+      } else if (type === 'ovk') {
+        const isOvk = row => /OBAT|VAKSIN|VITAMIN|OVK|DISINFEKTAN/i.test(row.category || '');
+        render(['Tanggal', 'Fase', 'Barang / kegiatan', 'Kategori', 'Jumlah', 'Satuan', 'Referensi'],
+          [...stockUsage.filter(row => includes(row) && isOvk(row)).map(row => [row.date, phaseLabel[row.phase], row.name, row.category, row.quantity, row.unit, row.id]),
+            ...rows.flatMap(row => [['medicine','Obat'],['vaccine','Vaksin'],['vitamin','Vitamin']].filter(([key]) => row.values[key]).map(([key,label]) => [row.date, phaseLabel[row.phase], row.values[key], label, null, null, 'BASIC']))]
+            .sort(([a],[b]) => a.localeCompare(b)).map(([day,...cells]) => [localDate(day), ...cells]));
+      } else if (type === 'standard' || type === 'chart') {
+        const headers = ['Tanggal', 'Fase', 'Minggu', 'Aktual EP (%)', 'STD EP (%)', 'Aktual HE (%)', 'STD HE (%)', 'Aktual pakan B', 'STD pakan B',
+          'Aktual pakan J', 'STD pakan J', 'Aktual bobot B', 'STD bobot B', 'Aktual bobot J', 'STD bobot J'];
+        render(headers, rows.map(row => [date(row), phaseLabel[row.phase], row.week, row.productionRate, row.standard?.epRate, row.heRate, row.standard?.heRate,
+          row.feedPerBird[0], row.standard?.feedF, row.feedPerBird[1], row.standard?.feedM, row.values.weightF, row.standard?.weightF, row.values.weightM, row.standard?.weightM]));
+        if (type === 'chart' && rows.length) {
+          const series = [['Produksi aktual', row => row.productionRate, '#217054'], ['Produksi STD', row => row.standard?.epRate, '#426599'],
+            ['HE aktual', row => row.heRate, '#a05223'], ['HE STD', row => row.standard?.heRate, '#7347a4']];
+          const points = series.map(([name, read, color]) => ({name, color, values: rows.map(read)}));
+          const allValues = points.flatMap(series => series.values).filter(Number.isFinite);
+          if (!allValues.length) return;
+          const maximum = Math.max(100, ...allValues);
+          const firstDay = Date.parse(rows[0].date), elapsed = Math.max(86400000, Date.parse(rows.at(-1).date) - firstDay);
+          const x = row => 50 + 680 * (Date.parse(row.date) - firstDay) / elapsed;
+          const y = n => 232 - 200 * n / maximum;
+          target.insertAdjacentHTML('afterbegin', `<figure style="margin:10px 0"><figcaption>Produksi telur dan HE (%) · ${escapeHtml(date(rows[0]))} – ${escapeHtml(date(rows.at(-1)))}</figcaption>
+            <svg viewBox="0 0 760 255" role="img" aria-label="Grafik aktual dan standar Laying" style="min-width:320px;width:100%;max-width:900px">
+            ${[0, .25, .5, .75, 1].map(tick => `<path d="M50 ${y(tick * maximum)} H730" stroke="#d3dbd7"/><text x="3" y="${y(tick * maximum) + 4}" font-size="12">${formatStandard(tick * maximum)}</text>`).join('')}
+            ${points.map(series => {
+              const path = series.values.map((n,i) => Number.isFinite(n) ? `${Number.isFinite(series.values[i-1]) ? 'L' : 'M'}${x(rows[i])} ${y(n)}` : '').join(' ');
+              return `<path d="${path}" fill="none" stroke="${series.color}" stroke-width="2"/>${series.values.map((n,i) => Number.isFinite(n) ? `<circle cx="${x(rows[i])}" cy="${y(n)}" r="2" fill="${series.color}"/>` : '').join('')}`;
+            }).join('')}</svg><p>${series.map(([name,,color]) => `<span style="color:${color};margin-right:14px">${name}</span>`).join('')}</p></figure>`);
+        }
+      } else {
+        const lhk = type === 'lhk';
+        target.innerHTML = ['GROWING','LAYING'].filter(phase => !phaseFilter || phaseFilter === phase).map(phase => {
+          const phaseRows = rows.filter(row => row.phase === phase), groups = dailyBasicGroups(phase === 'LAYING');
+          const columns = valueColumns(phase, lhk ? groups.filter(([group]) => /Deplesi|Suhu|Afkir|OVK/.test(group)) : groups);
+          const extra = type === 'basic' ? [] : ['Akhir B', 'Akhir J', 'Konsumsi pakan B (g/ekor)', 'Konsumsi pakan J (g/ekor)', 'Air (L)', 'Dasar angka air', 'Deplesi B (%)', 'Deplesi B kumulatif (%)', 'Deplesi J (%)', 'Deplesi J kumulatif (%)', 'Afkir B (%)', 'Afkir J (%)', 'Produksi (%)', 'STD Produksi (%)', 'Selisih produksi (poin %)', 'HE (%)', 'STD HE (%)', 'Selisih HE (poin %)', 'Telur lantai (%)'];
+          return `<h4>${phaseLabel[phase]}</h4>${reportTable(['Kandang', 'Tanggal', 'Umur (hari)', 'Minggu', 'Awal B', 'Awal J', ...columns.map(([,label]) => label), ...extra, 'Catatan'],
+            (lhk ? reportRows.flatMap(item => item.rows.filter(row => row.phase === phase && includes(row)).map(row => ({...row, cageLabel: cageLabel(item)}))) : phaseRows).map(row => [row.cageLabel || dailyPeriod.cageName, date(row), row.ageDays, row.week, ...row.opening, ...columns.map(([key]) => row.values[key]),
+              ...(extra.length ? [...row.closing, ...row.feedPerBird, row.waterLiters, row.waterLiters == null ? null : row.waterEstimated ? 'Estimasi' : 'Terukur', row.dailyDepletionRate?.[0], row.cumulativeDepletionRate?.[0], row.dailyDepletionRate?.[1], row.cumulativeDepletionRate?.[1],
+                row.salesRate?.[0], row.salesRate?.[1], row.productionRate, row.standard?.epRate,
+                row.productionRate == null || row.standard?.epRate == null ? null : row.productionRate - row.standard.epRate,
+                row.heRate, row.standard?.heRate, row.heRate == null || row.standard?.heRate == null ? null : row.heRate - row.standard.heRate,
+                row.floorEggRate] : []), row.notes]))}`;
+        }).join('');
+      }
+    }
+
+    ['ReportType', 'ReportPhase', 'ReportFrom', 'ReportTo'].forEach(key => field(key).addEventListener('change', renderProductionReports));
+
+    field('ReportFarm').addEventListener('click', () => {
+      if (!dailyPeriod) return;
+      if (reportFarmRows) {
+        reportFarmRows = null;
+        renderProductionReports();
+        return;
+      }
+      perform(async () => {
+        const result = await request('getProductionDaily', {id: dailyPeriod.id, cage: dailyPeriod.cage, reportAllCages: true});
+        if (!Array.isArray(result.data) || result.data.some(item => !item.period || !Array.isArray(item.rows))) {
+          throw new Error('Backend laporan semua kandang belum tersedia.');
+        }
+        reportFarmRows = result.data;
+        renderProductionReports();
+      });
+    });
+
     function openDaily(row) {
       perform(async () => {
         const result = await request('getProductionDaily', {id: row.id, cage: row.cage});
         dailyPeriod = row;
+        reportFarmRows = null;
+        field('ReportPhase').value = '';
+        field('ReportFrom').value = '';
+        field('ReportTo').value = '';
         dailyRows = result.data;
+        stockUsage = result.stockUsage || [];
         field('DailyTitle').textContent = 'Laporan Harian · ' + row.name + ' · ' + row.cageName;
         field('DailyForm').hidden = Boolean(row.closed);
         field('Daily').hidden = false;
-        field('DailyStatus').textContent = row.closed ? 'Periode selesai. Riwayat tersedia untuk dilihat.' : 'Isi pemakaian aktual di kandang. Kolom ini tidak membukukan transaksi stok.';
+        field('DailyStatus').textContent = row.closed ? 'Periode selesai. Riwayat tersedia untuk dilihat.' : 'Pemakaian gudang muncul otomatis di bawah. Isi pembagian pakan betina dan jantan berdasarkan penggunaan aktual.';
         field('DailyDate').min = row.chickIn;
         field('DailyDate').max = field('DailyDate').value = todayJakarta();
         renderDailyForm();
+        if (row.closed) {
+          field('UsageDate').value = row.closed;
+          renderStockUsage();
+        }
         renderDailyHistory();
+        renderProductionReports();
         field('Daily').scrollIntoView({block: 'start'});
       });
     }
@@ -367,7 +625,10 @@
           input => [input.dataset.dailyField, input.type === 'number' ? (input.value === '' ? null : input.valueAsNumber) : input.value.trim()]));
         const result = await request('saveProductionDaily', {id, cage, date: field('DailyDate').value, values, notes: field('DailyNotes').value});
         dailyRows = result.data;
+        const currentReportCage = reportFarmRows?.find(item => item.period.cage === cage);
+        if (currentReportCage) currentReportCage.rows = dailyRows;
         renderDailyHistory();
+        renderProductionReports();
         field('DailyStatus').textContent = 'Laporan harian tersimpan.';
       });
     });
@@ -531,5 +792,6 @@
   }
   startProduction();
 </script>
+  <script src="transaction-confirm.js?v=2"></script>
 </body>
 </html>
