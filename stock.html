@@ -44,6 +44,14 @@
     .erp-brand { padding: 20px 18px; font-size: 15px; font-weight: 700; color: #ffffff; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #142b1c; letter-spacing: 0.5px; }
     .erp-brand img { width: 32px; height: 32px; padding: 2px; border-radius: 5px; background: #fff; object-fit: contain; flex: none; }
     .erp-menu { list-style: none; padding: 15px 10px; flex: 1; }
+    .stock-section-nav { margin: 0 0 14px; padding: 7px; border: 1px solid var(--erp-border-light); border-radius: 10px; background: #fff; }
+    .stock-section-nav[hidden], .stock-section-nav li[hidden] { display: none; }
+    .stock-section-nav ul { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 0; }
+    .stock-section-link { display: flex; gap: 7px; align-items: center; min-height: 36px; padding: 7px 10px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--erp-primary); font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; text-align: left; }
+    .stock-section-link:hover, .stock-section-link.active { background: #edf6ef; border-color: var(--erp-border-light); }
+    .stock-section-link.active { box-shadow: inset 0 -2px 0 var(--erp-primary); }
+    .stock-inline-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .stock-transfer-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; }
     .erp-menu li[hidden] { display: none; }
     .erp-menu-label { font-size: 10px; font-weight: 700; text-transform: uppercase; color: #73907d; padding: 10px 12px 6px 12px; letter-spacing: 0.8px; }
     .erp-menu-item { display: flex; align-items: center; gap: 12px; padding: 11px 14px; color: var(--erp-sidebar-text); text-decoration: none; border-radius: 6px; font-weight: 500; cursor: pointer; transition: all 0.15s ease; margin-bottom: 4px; width: 100%; text-align: left; background: transparent; border: 0; font-family: inherit; }
@@ -326,86 +334,26 @@
       <span>CV. SELABINTANA</span>
     </div>
     
-    <nav aria-label="Navigasi modul persediaan"><ul class="erp-menu" role="tablist" aria-label="Modul Persediaan">
+    <nav aria-label="Navigasi modul persediaan" id="stockMainNavigation"><ul class="erp-menu">
       <li class="erp-menu-label">Modul Persediaan</li>
-      <li id="stockJournalMenuItem">
-        <button type="button" role="tab" aria-selected="true" aria-controls="tabStokView" class="erp-menu-item active" id="tabStokBtn" onclick="switchTab('stok')">
-          <i class="fa-solid fa-table-list"></i>
-          <span>Jurnal Stok</span>
-        </button>
-      </li>
       <li>
-        <button type="button" role="tab" aria-selected="false" aria-controls="tabTransaksiView" class="erp-menu-item" id="tabTransaksiBtn" onclick="switchTab('transaksi')">
+        <button type="button" aria-controls="tabTransaksiView" class="erp-menu-item" id="tabTransaksiBtn" onclick="switchTab('transaksi')">
           <i class="fa-solid fa-right-left"></i>
           <span>Transaksi</span>
         </button>
       </li>
       <li>
-        <button type="button" role="tab" aria-selected="false" aria-controls="tabHistoryView" class="erp-menu-item" id="tabHistoryBtn" onclick="switchTab('history')">
+        <button type="button" aria-controls="tabHistoryView" class="erp-menu-item" id="tabHistoryBtn" onclick="switchTab('history')">
           <i class="fa-solid fa-clock-rotate-left"></i>
           <span>Mutasi</span>
         </button>
       </li>
-      <li id="stockAuditMenuItem">
-        <button type="button" role="tab" aria-selected="false" aria-controls="tabAuditView" class="erp-menu-item" id="tabAuditBtn" onclick="switchTab('audit')">
-          <i class="fa-solid fa-clipboard-check"></i><span>Jejak Audit</span>
-        </button>
-      </li>
-      <li>
-        <button type="button" role="tab" aria-selected="false" aria-controls="tabLihatStokView" class="erp-menu-item" id="tabLihatStokBtn" onclick="switchTab('lihatStok')">
-          <i class="fa-solid fa-boxes-stacked"></i><span>Lihat Stok</span>
-        </button>
-      </li>
-      <li id="reconciliationMenuItem" hidden>
-        <button type="button" role="tab" aria-selected="false" aria-controls="tabReconciliationView" class="erp-menu-item" id="tabReconciliationBtn" onclick="switchTab('reconciliation')">
-          <i class="fa-solid fa-scale-balanced"></i><span>Rekonsiliasi Stok</span>
-        </button>
-      </li>
-      <li id="stocktakeMenuItem" hidden>
-        <button type="button" role="tab" aria-selected="false" aria-controls="tabStocktakeView" class="erp-menu-item" id="tabStocktakeBtn" onclick="switchTab('stocktake')">
-          <i class="fa-solid fa-clipboard-list"></i><span>Opname & Koreksi Stok</span>
-        </button>
-      </li>
-      <li>
-        <button type="button" role="tab" aria-selected="false" aria-controls="tabHistoryBarangView" class="erp-menu-item" id="tabHistoryBarangBtn" onclick="switchTab('historyBarang')">
-          <i class="fa-solid fa-clock-rotate-left"></i><span>History Stok per Barang</span>
-        </button>
-      </li>
-      <li id="stockCageMenuItem">
-        <button type="button" role="tab" aria-selected="false" aria-controls="tabPemakaianKandangView" class="erp-menu-item" id="tabPemakaianKandangBtn" onclick="switchTab('kandang')">
-          <i class="fa-solid fa-house-chimney-window"></i><span>Per Kandang</span>
-        </button>
-      </li>
-      <li id="koreksiStokMenuItem" hidden>
-        <button type="button" role="tab" aria-selected="false" aria-controls="tabKoreksiView" class="erp-menu-item" id="tabKoreksiBtn" onclick="switchTab('koreksi')">
-          <i class="fa-solid fa-scale-balanced"></i><span>Koreksi Stok</span>
-        </button>
-      </li>
-      <li id="koreksiHistoryMenuItem" hidden>
-        <button type="button" role="tab" aria-selected="false" aria-controls="tabKoreksiHistoryView" class="erp-menu-item" id="tabKoreksiHistoryBtn" onclick="switchTab('koreksiHistory')">
-          <i class="fa-solid fa-clock-rotate-left"></i><span>Riwayat Koreksi</span>
-        </button>
-      </li>
-      <li id="masterBarangMenuItem" hidden>
-        <button type="button" role="tab" aria-selected="false" aria-controls="tabMasterBarangView" class="erp-menu-item" id="tabMasterBarangBtn" onclick="switchTab('masterBarang')">
-          <i class="fa-solid fa-boxes-stacked"></i><span>Master Barang</span>
-        </button>
-      </li>
-      <li id="masterKandangMenuItem" hidden>
-        <button type="button" role="tab" aria-selected="false" aria-controls="tabMasterKandangView" class="erp-menu-item" id="tabMasterKandangBtn" onclick="switchTab('masterKandang')">
-          <i class="fa-solid fa-house" aria-hidden="true"></i> Master Kandang
-        </button>
-      </li>
-      <li id="duplicateNamesMenuItem" hidden>
-        <button type="button" role="tab" aria-selected="false" aria-controls="tabDuplicateNamesView" class="erp-menu-item" id="tabDuplicateNamesBtn" onclick="switchTab('duplicateNames')">
-          <i class="fa-solid fa-copy"></i><span>Nama Barang Ganda</span>
-        </button>
-      </li>
-      <li id="deleteStockTransactionsMenuItem" hidden>
-        <button type="button" role="tab" aria-selected="false" aria-controls="tabDeleteTransactionsView" class="erp-menu-item" id="tabDeleteTransactionsBtn" onclick="switchTab('deleteTransactions')">
-          <i class="fa-solid fa-ban"></i><span>Pembatalan Transaksi</span>
-        </button>
-      </li>
+      <li><button type="button" class="erp-menu-item active" id="stockGroupButton" aria-current="true" onclick="switchTab('lihatStok')">
+        <i class="fa-solid fa-warehouse" aria-hidden="true"></i><span>Stok</span>
+      </button></li>
+      <li id="stockMasterGroup" hidden><button type="button" class="erp-menu-item" id="stockMasterGroupButton" onclick="switchTab('masterBarang')">
+        <i class="fa-solid fa-layer-group" aria-hidden="true"></i><span>Master Data</span>
+      </button></li>
     </ul></nav>
 
     <div class="erp-sidebar-footer">
@@ -445,7 +393,75 @@
     <!-- CONTENT BODY -->
     <div class="erp-content">
 
-      <div id="tabMasterKandangView" role="tabpanel" aria-labelledby="tabMasterKandangBtn" style="display:none;">
+      <nav id="stockSubnav" class="stock-section-nav" aria-label="Menu Stok" hidden><ul>
+        <li>
+        <button type="button" aria-controls="tabLihatStokView" class="stock-section-link" id="tabLihatStokBtn" onclick="switchTab('lihatStok')">
+          <i class="fa-solid fa-boxes-stacked"></i><span>Lihat Stok</span>
+        </button>
+      </li>
+        <li id="reconciliationMenuItem" hidden>
+        <button type="button" aria-controls="tabReconciliationView" class="stock-section-link" id="tabReconciliationBtn" onclick="switchTab('reconciliation')">
+          <i class="fa-solid fa-scale-balanced"></i><span>Rekonsiliasi</span>
+        </button>
+      </li>
+        <li id="stocktakeMenuItem" hidden>
+        <button type="button" aria-controls="tabStocktakeView" class="stock-section-link" id="tabStocktakeBtn" onclick="switchTab('stocktake')">
+          <i class="fa-solid fa-clipboard-list"></i><span>Stok Opname</span>
+        </button>
+      </li>
+        <li id="koreksiStokMenuItem" hidden>
+        <button type="button" aria-controls="tabKoreksiView" class="stock-section-link" id="tabKoreksiBtn" onclick="switchTab('koreksi')">
+          <i class="fa-solid fa-scale-balanced"></i><span>Koreksi Stok</span>
+        </button>
+      </li>
+        <li>
+        <button type="button" aria-controls="tabHistoryBarangView" class="stock-section-link" id="tabHistoryBarangBtn" onclick="switchTab('historyBarang')">
+          <i class="fa-solid fa-clock-rotate-left"></i><span>Riwayat per Barang</span>
+        </button>
+      </li>
+        <li id="stockJournalMenuItem">
+        <button type="button" aria-controls="tabStokView" class="stock-section-link" id="tabStokBtn" onclick="switchTab('stok')">
+          <i class="fa-solid fa-table-list"></i>
+          <span>Jurnal Stok</span>
+        </button>
+      </li>
+        <li id="stockCageMenuItem">
+        <button type="button" aria-controls="tabPemakaianKandangView" class="stock-section-link" id="tabPemakaianKandangBtn" onclick="switchTab('kandang')">
+          <i class="fa-solid fa-house-chimney-window"></i><span>Per Kandang</span>
+        </button>
+      </li>
+        <li id="stockAuditMenuItem">
+        <button type="button" aria-controls="tabAuditView" class="stock-section-link" id="tabAuditBtn" onclick="switchTab('audit')">
+          <i class="fa-solid fa-clipboard-check"></i><span>Jejak Audit</span>
+        </button>
+      </li>
+      </ul></nav>
+      <nav id="stockMasterSubnav" class="stock-section-nav" aria-label="Menu Master Data" hidden><ul>
+        <li id="masterBarangMenuItem" hidden>
+        <button type="button" aria-controls="tabMasterBarangView" class="stock-section-link" id="tabMasterBarangBtn" onclick="switchTab('masterBarang')">
+          <i class="fa-solid fa-boxes-stacked"></i><span>Master Barang</span>
+        </button>
+      </li>
+        <li id="masterKandangMenuItem" hidden>
+        <button type="button" aria-controls="tabMasterKandangView" class="stock-section-link" id="tabMasterKandangBtn" onclick="switchTab('masterKandang')">
+          <i class="fa-solid fa-house" aria-hidden="true"></i> Master Kandang
+        </button>
+      </li>
+        <li id="duplicateNamesMenuItem" hidden>
+        <button type="button" aria-controls="tabDuplicateNamesView" class="stock-section-link" id="tabDuplicateNamesBtn" onclick="switchTab('duplicateNames')">
+          <i class="fa-solid fa-copy"></i><span>Nama Barang Ganda</span>
+        </button>
+      </li>
+      </ul></nav>
+      <nav id="stockTransactionSubnav" class="stock-section-nav" aria-label="Menu Transaksi" hidden><ul>
+        <li id="deleteStockTransactionsMenuItem" hidden>
+        <button type="button" aria-controls="tabDeleteTransactionsView" class="stock-section-link" id="tabDeleteTransactionsBtn" onclick="switchTab('deleteTransactions')">
+          <i class="fa-solid fa-ban"></i><span>Pembatalan Transaksi</span>
+        </button>
+      </li>
+      </ul></nav>
+
+      <div id="tabMasterKandangView" role="region" aria-labelledby="tabMasterKandangBtn" style="display:none;">
         <section class="erp-card">
           <div class="erp-card-header">
             <h3>Master Kandang</h3>
@@ -467,7 +483,7 @@
           </div>
         </section>
       </div>
-      <div id="tabMasterBarangView" role="tabpanel" aria-labelledby="tabMasterBarangBtn" style="display:none;">
+      <div id="tabMasterBarangView" role="region" aria-labelledby="tabMasterBarangBtn" style="display:none;">
         <div class="erp-card">
           <div class="erp-card-header">
             <div><div class="erp-card-title"><i class="fa-solid fa-boxes-stacked"></i> Master Barang</div><small class="form-hint">Perubahan berlaku pada data master. Riwayat transaksi lama tetap menyimpan nama dan satuan saat transaksi dibuat.</small></div>
@@ -483,7 +499,7 @@
         </div>
       </div>
 
-      <div id="tabDuplicateNamesView" role="tabpanel" aria-labelledby="tabDuplicateNamesBtn" style="display:none;">
+      <div id="tabDuplicateNamesView" role="region" aria-labelledby="tabDuplicateNamesBtn" style="display:none;">
         <div class="erp-card">
           <div class="erp-card-header">
             <div><div class="erp-card-title"><i class="fa-solid fa-copy"></i> Nama Barang Ganda</div><small class="form-hint">Pemeriksaan mencakup seluruh Master Barang serta stok semua gudang. Satuan standar diusulkan dari satuan yang paling banyak dipakai pada data stok.</small></div>
@@ -508,7 +524,7 @@
       </div>
       
       <!-- TAB 1: JURNAL RINCIAN TRANSAKSI STOK -->
-      <div id="tabStokView" role="tabpanel" aria-labelledby="tabStokBtn">
+      <div id="tabStokView" role="region" aria-labelledby="tabStokBtn">
         
         <!-- KPI METRICS DASHBOARD -->
         <div class="erp-stats-grid">
@@ -603,7 +619,7 @@
       </div>
 
       <!-- TAB 2: MENU TRANSAKSI STOK -->
-      <div id="tabTransaksiView" role="tabpanel" aria-labelledby="tabTransaksiBtn" style="display: none;">
+      <div id="tabTransaksiView" role="region" aria-labelledby="tabTransaksiBtn" style="display: none;">
         <section id="stockFollowUp" class="stock-follow-up" hidden aria-label="Tindak lanjut stok">
           <h2>Tindak lanjut stok</h2>
           <div class="erp-filter-bar">
@@ -617,7 +633,7 @@
           <p id="followMessage" role="status">Muat antrean untuk melihat pekerjaan yang masih terbuka. Tanggal tiket memakai tanggal dibutuhkan; tanggal selisih memakai waktu pemeriksaan.</p>
           <div id="followResults" class="erp-table-responsive" style="display:block;margin:10px 0"></div>
           <div>
-            <button type="button" class="btn btn-outline" onclick="switchTab('history')">Riwayat mutasi</button>
+            <button type="button" class="btn btn-outline" onclick="switchTab('history')">Buka Mutasi</button>
             <button type="button" class="btn btn-outline" onclick="switchTab('stocktake')">Sesi stok opname</button>
             <button type="button" class="btn btn-outline" onclick="switchTab('reconciliation')">Periksa selisih stok</button>
             <button type="button" class="btn btn-outline" onclick="switchTab('koreksiHistory')">Riwayat koreksi</button>
@@ -634,16 +650,10 @@
             </div>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 25px;">
               <button onclick="bukaModalPenerimaan()" class="btn btn-success" style="padding: 20px; font-size: 13px; flex-direction: column; background:#047857; color:#fff;">
-                <i class="fa-solid fa-box-archive fa-2xl" style="margin-bottom: 8px;"></i> 1. Penerimaan Barang Masuk
+                <i class="fa-solid fa-box-archive fa-2xl" style="margin-bottom: 8px;"></i> Penerimaan Barang Masuk
               </button>
               <button onclick="bukaModalPemakaian()" class="btn btn-warning" style="padding: 20px; font-size: 13px; flex-direction: column;">
-                <i class="fa-solid fa-dolly fa-2xl" style="margin-bottom: 8px;"></i> 2. Pemakaian / Keluar Kandang
-              </button>
-              <button onclick="bukaModalTransferDirect()" class="btn btn-primary" style="padding: 20px; font-size: 13px; flex-direction: column;">
-                <i class="fa-solid fa-truck-ramp-box fa-2xl" style="margin-bottom: 8px;"></i> 3. Mutasi Inter-Farm
-              </button>
-              <button onclick="bukaModalMutasiGudang()" class="btn btn-outline" style="padding: 20px; font-size: 13px; flex-direction: column;">
-                <i class="fa-solid fa-right-left fa-2xl" style="margin-bottom: 8px;"></i> 4. Mutasi Antar Gudang (Satu Unit)
+                <i class="fa-solid fa-dolly fa-2xl" style="margin-bottom: 8px;"></i> Pemakaian / Keluar Kandang
               </button>
             </div>
 
@@ -652,7 +662,18 @@
       </div>
 
       <!-- TAB 3: MONITORING MUTASI -->
-      <div id="tabHistoryView" role="tabpanel" aria-labelledby="tabHistoryBtn" style="display: none;">
+      <div id="tabHistoryView" role="region" aria-labelledby="tabHistoryBtn" style="display: none;">
+        <section class="erp-card" style="margin-bottom:16px" aria-labelledby="transferActionsTitle">
+          <div class="erp-card-header"><div id="transferActionsTitle" class="erp-card-title"><i class="fa-solid fa-right-left" aria-hidden="true"></i> Buat Mutasi Barang</div></div>
+          <div class="erp-card-body stock-transfer-actions">
+              <button type="button" data-tx-skip onclick="bukaModalTransferDirect()" class="btn btn-primary" style="padding: 20px; font-size: 13px; flex-direction: column;">
+                <i class="fa-solid fa-truck-ramp-box fa-2xl" style="margin-bottom: 8px;"></i> Mutasi Inter-Farm
+              </button>
+              <button type="button" data-tx-skip onclick="bukaModalMutasiGudang()" class="btn btn-outline" style="padding: 20px; font-size: 13px; flex-direction: column;">
+                <i class="fa-solid fa-right-left fa-2xl" style="margin-bottom: 8px;"></i> Mutasi Antar Gudang (Satu Unit)
+              </button>
+          </div>
+        </section>
         <div class="erp-card" style="margin-bottom:16px;">
           <div class="erp-card-header">
             <div class="erp-card-title" style="color:#b45309;"><i class="fa-solid fa-clock-rotate-left"></i> Antrean Mutasi Menunggu Verifikasi & Konfirmasi</div>
@@ -675,7 +696,7 @@
         </div>
       </div>
 
-      <div id="tabAuditView" role="tabpanel" aria-labelledby="tabAuditBtn" style="display:none;">
+      <div id="tabAuditView" role="region" aria-labelledby="tabAuditBtn" style="display:none;">
         <div class="erp-card">
           <div class="erp-card-header"><div class="erp-card-title"><i class="fa-solid fa-clipboard-check"></i> Jejak Audit Stok</div></div>
           <div class="erp-card-body">
@@ -691,7 +712,7 @@
         </div>
       </div>
 
-      <div id="tabLihatStokView" role="tabpanel" aria-labelledby="tabLihatStokBtn" style="display:none;">
+      <div id="tabLihatStokView" role="region" aria-labelledby="tabLihatStokBtn" style="display:none;">
         <div class="erp-card">
           <div class="erp-card-header">
             <div class="erp-card-title"><i class="fa-solid fa-boxes-stacked"></i> Saldo Stok per Barang dan Lokasi</div>
@@ -717,7 +738,7 @@
         </div>
       </div>
 
-      <div id="tabReconciliationView" role="tabpanel" aria-labelledby="tabReconciliationBtn" style="display:none;">
+      <div id="tabReconciliationView" role="region" aria-labelledby="tabReconciliationBtn" style="display:none;">
         <div class="erp-card">
           <div class="erp-card-header"><div class="erp-card-title"><i class="fa-solid fa-scale-balanced"></i> Rekonsiliasi Stok</div><button type="button" class="btn btn-primary" onclick="muatRekonsiliasiStok(true)"><i class="fa-solid fa-arrows-rotate"></i> Periksa Sekarang</button></div>
           <div class="erp-card-body">
@@ -728,7 +749,7 @@
         </div>
       </div>
 
-      <div id="tabStocktakeView" role="tabpanel" aria-labelledby="tabStocktakeBtn" style="display:none;">
+      <div id="tabStocktakeView" role="region" aria-labelledby="tabStocktakeBtn" style="display:none;">
         <div class="erp-card">
           <div class="erp-card-header"><div><div class="erp-card-title"><i class="fa-solid fa-clipboard-list"></i> Stok Opname</div><small class="form-hint">Kontrol sesi, hasil hitung fisik, review selisih, dan berita acara.</small></div><button type="button" class="btn btn-outline" onclick="muatDaftarOpname(true)"><i class="fa-solid fa-arrows-rotate"></i> Muat Ulang</button></div>
           <div class="erp-card-body">
@@ -755,7 +776,7 @@
         </div>
       </div>
 
-      <div id="tabHistoryBarangView" role="tabpanel" aria-labelledby="tabHistoryBarangBtn" style="display:none;">
+      <div id="tabHistoryBarangView" role="region" aria-labelledby="tabHistoryBarangBtn" style="display:none;">
         <div class="erp-card">
           <div class="erp-card-header">
             <div class="erp-card-title"><i class="fa-solid fa-clock-rotate-left"></i> History Stok per Barang</div>
@@ -783,11 +804,14 @@
         </div>
       </div>
 
-      <div id="tabKoreksiView" role="tabpanel" aria-labelledby="tabKoreksiBtn" style="display:none;">
+      <div id="tabKoreksiView" role="region" aria-labelledby="tabKoreksiBtn" style="display:none;">
         <div class="erp-card">
           <div class="erp-card-header">
             <div class="erp-card-title" id="correctionCardTitle"><i class="fa-solid fa-scale-balanced"></i> Koreksi Saldo Stok</div>
-            <span class="badge badge-warning" id="correctionRoleBadge">Khusus Admin</span>
+            <div class="stock-inline-actions">
+              <span class="badge badge-warning" id="correctionRoleBadge">Khusus Admin</span>
+              <span id="koreksiHistoryMenuItem" hidden><button type="button" class="btn btn-outline" id="tabKoreksiHistoryBtn" aria-controls="tabKoreksiHistoryView" onclick="switchTab('koreksiHistory')"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Riwayat Koreksi</button></span>
+            </div>
           </div>
           <div class="erp-card-body">
             <div style="background:#fffbe6;border:1px solid #ffe58f;border-radius:8px;padding:12px 14px;margin-bottom:18px;color:#78520a;">
@@ -883,9 +907,10 @@
         </div>
       </div>
 
-      <div id="tabKoreksiHistoryView" role="tabpanel" aria-labelledby="tabKoreksiHistoryBtn" style="display:none;">
+      <div id="tabKoreksiHistoryView" role="region" aria-labelledby="tabKoreksiHistoryBtn" style="display:none;">
         <div class="erp-card" id="correctionHistoryCard">
-          <div class="erp-card-header"><div class="erp-card-title"><i class="fa-solid fa-clock-rotate-left"></i> Riwayat Koreksi Stok</div></div>
+          <div class="erp-card-header"><div class="erp-card-title"><i class="fa-solid fa-clock-rotate-left"></i> Riwayat Koreksi Stok</div>
+            <button type="button" class="btn btn-outline" onclick="switchTab('koreksi')"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Kembali ke Koreksi Stok</button></div>
           <div class="erp-card-body">
             <p class="form-hint" style="margin:0 0 12px;color:var(--erp-text-muted);font-size:11px;">Isi minimal satu filter tanggal atau kata kunci. Riwayat hanya menampilkan aksi koreksi stok.</p>
             <div class="erp-filter-bar" style="margin-bottom:12px;">
@@ -899,7 +924,7 @@
         </div>
       </div>
 
-      <div id="tabPemakaianKandangView" role="tabpanel" aria-labelledby="tabPemakaianKandangBtn" style="display:none;">
+      <div id="tabPemakaianKandangView" role="region" aria-labelledby="tabPemakaianKandangBtn" style="display:none;">
         <div class="erp-card">
           <div class="erp-card-header">
             <div class="erp-card-title"><i class="fa-solid fa-house-chimney-window"></i> Ringkasan Pemakaian per Lokasi</div>
@@ -920,7 +945,7 @@
         </div>
       </div>
 
-      <div id="tabDeleteTransactionsView" role="tabpanel" aria-labelledby="tabDeleteTransactionsBtn" style="display:none;">
+      <div id="tabDeleteTransactionsView" role="region" aria-labelledby="tabDeleteTransactionsBtn" style="display:none;">
         <div class="erp-card">
           <div class="erp-card-header"><div class="erp-card-title"><i class="fa-solid fa-ban"></i> Pembatalan Transaksi Stok</div><span class="badge badge-warning">Khusus Admin</span></div>
           <div class="erp-card-body">
@@ -1837,6 +1862,7 @@
     document.getElementById('masterKandangMenuItem').hidden = String(sesiUser.roleAccess || '').toUpperCase() !== 'ADMIN';
     document.getElementById('masterBarangAddButton').hidden = !sesiUser.isAdmin;
     document.getElementById('duplicateNamesMenuItem').hidden = !sesiUser.isAdmin;
+    document.getElementById('stockMasterGroup').hidden = !sesiUser.isAdmin;
     document.getElementById('stocktakeMenuItem').hidden = roleName !== 'ADMIN';
     document.getElementById('deleteStockTransactionsMenuItem').hidden = !sesiUser.isAdmin;
     if (openingOnlyStockRole) {
@@ -1873,7 +1899,7 @@
     muatModeTanggalTransaksi();
     muatMetaUnitsGudang(initialLocations);
     muatMasterStokBarang();
-    if (!sesiUser.isAdmin) switchTab('transaksi');
+    switchTab(sesiUser.isAdmin ? 'stok' : 'transaksi');
   }
 
   async function logoutSesi() {
@@ -2071,17 +2097,32 @@
     if (tab === 'koreksi' && !sesiUser.isAdmin && !bulkOpeningAccessEnabled) return showToast('Menu Saldo Awal Banyak Barang sedang dinonaktifkan oleh ADMIN.', 'error');
     if (tab === 'masterBarang' && !sesiUser.isAdmin) return showToast('Menu ini hanya tersedia untuk ADMIN.', 'error');
     if (tab === 'masterKandang' && roleName !== 'ADMIN') return showToast('Menu ini hanya tersedia untuk ADMIN.', 'error');
-    const tabs = {stok: ['tabStokBtn','tabStokView','Jurnal Stok & Mutasi'], transaksi: ['tabTransaksiBtn','tabTransaksiView','Pusat Transaksi Gudang'], history: ['tabHistoryBtn','tabHistoryView','Riwayat Mutasi'], audit: ['tabAuditBtn','tabAuditView','Jejak Audit Stok'], lihatStok: ['tabLihatStokBtn','tabLihatStokView','Lihat Saldo Stok'], reconciliation: ['tabReconciliationBtn','tabReconciliationView','Rekonsiliasi Stok'], stocktake: ['tabStocktakeBtn','tabStocktakeView','Stok Opname'], historyBarang: ['tabHistoryBarangBtn','tabHistoryBarangView','History Stok per Barang'], kandang: ['tabPemakaianKandangBtn','tabPemakaianKandangView','Pemakaian per Lokasi'], koreksi: ['tabKoreksiBtn','tabKoreksiView','Koreksi Stok'], koreksiHistory: ['tabKoreksiHistoryBtn','tabKoreksiHistoryView','Riwayat Koreksi Stok'], masterBarang: ['tabMasterBarangBtn','tabMasterBarangView','Master Barang'], duplicateNames: ['tabDuplicateNamesBtn','tabDuplicateNamesView','Nama Barang Ganda'], deleteTransactions: ['tabDeleteTransactionsBtn','tabDeleteTransactionsView','Pembatalan Transaksi']};
-    tabs.masterKandang = ['tabMasterKandangBtn', 'tabMasterKandangView', 'Master Kandang'];
+    const tabs = {stok: ['tabStokBtn','tabStokView','Jurnal Stok'], transaksi: ['tabTransaksiBtn','tabTransaksiView','Pusat Transaksi Gudang'], history: ['tabHistoryBtn','tabHistoryView','Mutasi Barang'], audit: ['tabAuditBtn','tabAuditView','Jejak Audit Stok'], lihatStok: ['tabLihatStokBtn','tabLihatStokView','Lihat Saldo Stok'], reconciliation: ['tabReconciliationBtn','tabReconciliationView','Rekonsiliasi Stok'], stocktake: ['tabStocktakeBtn','tabStocktakeView','Stok Opname'], historyBarang: ['tabHistoryBarangBtn','tabHistoryBarangView','Riwayat Stok per Barang'], kandang: ['tabPemakaianKandangBtn','tabPemakaianKandangView','Pemakaian per Lokasi'], koreksi: ['tabKoreksiBtn','tabKoreksiView','Koreksi Stok'], koreksiHistory: ['tabKoreksiHistoryBtn','tabKoreksiHistoryView','Riwayat Koreksi Stok'], masterBarang: ['tabMasterBarangBtn','tabMasterBarangView','Master Barang'], masterKandang: ['tabMasterKandangBtn','tabMasterKandangView','Master Kandang'], duplicateNames: ['tabDuplicateNamesBtn','tabDuplicateNamesView','Nama Barang Ganda'], deleteTransactions: ['tabDeleteTransactionsBtn','tabDeleteTransactionsView','Pembatalan Transaksi']};
     if (!tabs[tab]) return;
+    const group = ['masterBarang', 'masterKandang', 'duplicateNames'].includes(tab) ? 'master' :
+      ['transaksi', 'deleteTransactions'].includes(tab) ? 'transactions' : tab === 'history' ? 'transfers' : 'stock';
+    const menuGroups = {
+      stock: ['stockGroupButton', 'stockSubnav'],
+      master: ['stockMasterGroupButton', 'stockMasterSubnav'],
+      transactions: ['tabTransaksiBtn', 'stockTransactionSubnav'],
+      transfers: ['tabHistoryBtn', null]
+    };
     Object.keys(tabs).forEach(key => {
       const [buttonId, panelId] = tabs[key];
       const button = document.getElementById(buttonId);
       const panel = document.getElementById(panelId);
-      button.classList.toggle('active', tab === key);
-      button.setAttribute('aria-selected', tab === key ? 'true' : 'false');
-      button.tabIndex = tab === key ? 0 : -1;
-      panel.style.display = tab === key ? 'block' : 'none';
+      button.classList.toggle('active', key === tab || (key === 'koreksi' && tab === 'koreksiHistory'));
+      button.toggleAttribute('aria-current', key === tab || (key === 'koreksi' && tab === 'koreksiHistory'));
+      if (button.hasAttribute('aria-current')) button.setAttribute('aria-current', 'true');
+      panel.style.display = key === tab ? 'block' : 'none';
+    });
+    Object.entries(menuGroups).forEach(([key, [buttonId, subnavId]]) => {
+      const current = key === group;
+      const button = document.getElementById(buttonId);
+      button.classList.toggle('active', current);
+      if (current) button.setAttribute('aria-current', 'true');
+      else button.removeAttribute('aria-current');
+      if (subnavId) document.getElementById(subnavId).hidden = !current || (key === 'transactions' && !sesiUser.isAdmin);
     });
     document.getElementById('currentPageTitle').textContent = tab === 'koreksi' && openingOnlyStockRole ? 'Masukan Saldo Awal' : tabs[tab][2];
     if (tab === 'history') muatPendingTransfers();
@@ -2095,16 +2136,6 @@
     if (tab === 'stocktake') { populateStocktakeUnits(); muatDaftarOpname(true); muatRiwayatLaporanOpname(); muatMonitoringStok(); muatRiwayatBackupStok(); }
     if (tab === 'deleteTransactions') { deleteCandidatesLoaded = false; deletedHistoryLoaded = false; }
   }
-
-  document.querySelector('[role="tablist"]').addEventListener('keydown', function(event) {
-    const buttons = Array.from(this.querySelectorAll('[role="tab"]')).filter(button => !button.closest('li').hidden);
-    const current = buttons.indexOf(document.activeElement);
-    if (current < 0 || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
-    event.preventDefault();
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (current + (event.key === 'ArrowRight' ? 1 : buttons.length - 1)) % buttons.length;
-    buttons[next].focus();
-    buttons[next].click();
-  });
 
   async function muatMetaUnitsGudang(initialData) {
     setConnectionStatus('loading', 'Menghubungkan…');
