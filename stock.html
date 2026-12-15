@@ -44,6 +44,14 @@
     .erp-brand { padding: 20px 18px; font-size: 15px; font-weight: 700; color: #ffffff; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #142b1c; letter-spacing: 0.5px; }
     .erp-brand img { width: 32px; height: 32px; padding: 2px; border-radius: 5px; background: #fff; object-fit: contain; flex: none; }
     .erp-menu { list-style: none; padding: 15px 10px; flex: 1; }
+    .master-add-mode .master-entry-row { display:grid;grid-template-columns:minmax(180px,2fr) minmax(130px,1.25fr) minmax(78px,.65fr) minmax(120px,1fr) auto;gap:8px;align-items:start;padding:8px;margin:0 0 8px;border:1px solid var(--erp-border-light);border-radius:8px;min-width:0; }
+    .master-add-mode .master-entry-row .form-group { margin:0;min-width:0; }
+    .master-add-mode .master-entry-row label { display:block; }
+    .master-entry-remove { margin-top:22px; }
+    .master-entry-row [aria-invalid="true"] { border-color:var(--erp-danger); }
+    .master-entry-warning { display:block;color:var(--erp-danger);margin-top:4px;font-size:11px;line-height:1.4;overflow-wrap:anywhere; }
+    .master-entry-warning[hidden] { display:none; }
+    @media(max-width:720px){.master-add-mode .master-entry-row{grid-template-columns:repeat(2,minmax(0,1fr))}.master-entry-name{grid-column:1/-1}.master-entry-remove{margin-top:0}}
     .stock-section-nav { margin: 0 0 14px; padding: 7px; border: 1px solid var(--erp-border-light); border-radius: 10px; background: #fff; }
     .stock-section-nav[hidden], .stock-section-nav li[hidden] { display: none; }
     .stock-section-nav ul { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 0; }
@@ -1312,10 +1320,12 @@
     <div class="modal-header"><h3 id="masterBarangModalTitle" style="font-size:14px;font-weight:700;color:var(--erp-primary);"><i class="fa-solid fa-pen-to-square"></i> Edit Master Barang</h3><button type="button" aria-label="Tutup" onclick="tutupModal('modalMasterBarang')" style="background:none;border:0;cursor:pointer;font-size:16px;"><i class="fa-solid fa-xmark"></i></button></div>
     <form id="formMasterBarang" class="modal-body" onsubmit="simpanEditMasterBarang(event)">
       <input type="hidden" id="masterBarangCode">
-      <div class="form-group"><label for="masterBarangName">Nama barang</label><input id="masterBarangName" type="text" maxlength="200" required></div>
-      <div class="form-group"><label for="masterBarangCategory">Kategori</label><select id="masterBarangCategory" required></select></div>
-      <div class="form-group"><label for="masterBarangUnit">Satuan</label><input id="masterBarangUnit" type="text" maxlength="32" required></div>
-      <div class="form-group"><label for="masterBarangSupplier">Supplier</label><input id="masterBarangSupplier" type="text" maxlength="200"></div>
+      <div class="master-entry-row" id="masterBarangPrimaryRow">
+        <div class="form-group master-entry-name"><label for="masterBarangName">Nama barang</label><input id="masterBarangName" type="text" maxlength="200" required aria-describedby="masterBarangPrimaryWarning"><small id="masterBarangPrimaryWarning" class="master-entry-warning" aria-live="polite" hidden></small></div>
+        <div class="form-group"><label for="masterBarangCategory">Kategori</label><select id="masterBarangCategory" required></select></div>
+        <div class="form-group"><label for="masterBarangUnit">Satuan</label><input id="masterBarangUnit" type="text" maxlength="32" required></div>
+        <div class="form-group"><label for="masterBarangSupplier">Supplier</label><input id="masterBarangSupplier" type="text" maxlength="200" placeholder="Opsional"></div>
+      </div>
       <div id="masterBarangBatchTools" hidden>
         <div id="masterBarangExtraRows"></div>
         <button type="button" class="btn btn-outline" id="masterBarangAddRow" onclick="tambahBarisMasterBarang()"><i class="fa-solid fa-plus" aria-hidden="true"></i> Tambah baris barang</button>
@@ -3473,6 +3483,8 @@
     const item = masterBarangData[Number(index)];
     if (!item) return showToast('Data master barang tidak ditemukan.', 'error');
     masterBarangModalMode = 'edit';
+    document.getElementById('formMasterBarang').classList.remove('master-add-mode');
+    periksaNamaMasterBaru();
     document.getElementById('masterBarangBatchTools').hidden = true;
     document.getElementById('masterBarangExtraRows').replaceChildren();
     document.getElementById('masterBarangModalTitle').innerHTML = '<i class="fa-solid fa-pen-to-square"></i> Edit Master Barang';
@@ -3496,9 +3508,9 @@
   function bukaTambahMasterBarang() {
     if (!sesiUser.isAdmin) return showToast('Hanya ADMIN yang dapat menambahkan Master Barang.', 'error');
     masterBarangModalMode = 'add';
+    document.getElementById('formMasterBarang').classList.add('master-add-mode');
     document.getElementById('masterBarangBatchTools').hidden = false;
     document.getElementById('masterBarangExtraRows').replaceChildren();
-    perbaruiJumlahBarisMasterBarang();
     document.getElementById('masterBarangModalTitle').innerHTML = '<i class="fa-solid fa-box-open"></i> Tambah Barang Baru';
     document.getElementById('masterBarangCode').value = '';
     document.getElementById('masterBarangName').value = '';
@@ -3509,29 +3521,74 @@
     document.getElementById('masterBarangToggleButton').hidden = true;
     document.getElementById('masterBarangEditActions').style.display = 'none';
     document.getElementById('masterBarangSaveButton').innerHTML = '<i class="fa-solid fa-plus"></i> Simpan Barang';
-    document.getElementById('masterBarangFormHint').textContent = 'Nama yang mirip tetap dapat ditambahkan. Nama yang sama persis setelah dinormalisasi akan ditolak. Nama dan satuan disimpan dalam huruf kapital; kode dibuat otomatis.';
+    document.getElementById('masterBarangFormHint').textContent = 'Masukkan satu barang per baris. Kode MBR dibuat otomatis saat disimpan.';
     document.getElementById('modalMasterBarang').style.display = 'flex';
+    perbaruiJumlahBarisMasterBarang();
     document.getElementById('masterBarangName').focus();
   }
+
+  function periksaNamaMasterBaru() {
+    const primary = document.getElementById('masterBarangPrimaryRow');
+    const rows = [primary, ...document.querySelectorAll('#masterBarangExtraRows > fieldset')];
+    const registered = new Map();
+    if (masterBarangModalMode === 'add') {
+      masterBarangData.forEach(item => {
+        const key = normalizeMasterItemName(item.namaBarang);
+        if (key && !registered.has(key)) registered.set(key, item);
+      });
+    }
+    const seen = new Map();
+    let firstConflict = null;
+    rows.forEach((row, index) => {
+      const input = row.querySelector('input');
+      const key = normalizeMasterItemName(input.value);
+      const item = registered.get(key);
+      let warning = '';
+      if (masterBarangModalMode === 'add' && key) {
+        if (item) {
+          const status = String(item.statusBarang || 'AKTIF').toUpperCase();
+          warning = 'Sudah terdaftar · ' + item.namaBarang + ' · ' + (item.kodeBarang || 'tanpa kode') +
+            ' · ' + (item.satuan || 'tanpa satuan') + ' · ' + status + '. ' +
+            (status === 'DIHAPUS' ? 'Pulihkan dari arsip.' : 'Buka data barang yang sudah ada.');
+        } else if (seen.has(key)) warning = 'Nama sama dengan barang pada baris ' + seen.get(key) + '.';
+        if (!seen.has(key)) seen.set(key, index + 1);
+      }
+      const hint = row.querySelector('.master-entry-warning');
+      if (hint.textContent !== warning) hint.textContent = warning;
+      hint.hidden = !warning;
+      if (warning) {
+        input.setAttribute('aria-invalid', 'true');
+        if (!firstConflict) firstConflict = input;
+      } else input.removeAttribute('aria-invalid');
+    });
+    return firstConflict;
+  }
+
+  document.getElementById('formMasterBarang').addEventListener('input', event => {
+    if (event.target.matches('#masterBarangName, [data-master-field="namaBarang"]')) periksaNamaMasterBaru();
+  });
 
   function perbaruiJumlahBarisMasterBarang() {
     const rows = [...document.querySelectorAll('#masterBarangExtraRows > fieldset')];
     rows.forEach((row, index) => { row.querySelector('legend').textContent = 'Barang ' + (index + 2); });
     document.getElementById('masterBarangBatchCount').textContent = ' ' + (rows.length + 1) + ' dari 30 baris';
     document.getElementById('masterBarangAddRow').disabled = rows.length >= 29;
+    periksaNamaMasterBaru();
   }
 
+  let masterEntryWarningCounter = 0;
   function tambahBarisMasterBarang() {
     const host = document.getElementById('masterBarangExtraRows');
     if (host.childElementCount >= 29 || masterBarangModalMode !== 'add') return;
     const row = document.createElement('fieldset');
-    row.style.cssText = 'margin:14px 0;padding:12px;border:1px solid var(--erp-border-light);border-radius:8px;';
-    row.innerHTML = `<legend></legend>
-      <div class="form-group"><label>Nama barang<input data-master-field="namaBarang" type="text" maxlength="200" required></label></div>
+    row.className = 'master-entry-row';
+    const hintId = 'masterEntryWarning' + (++masterEntryWarningCounter);
+    row.innerHTML = `<legend class="form-hint"></legend>
+      <div class="form-group master-entry-name"><label>Nama barang<input data-master-field="namaBarang" type="text" maxlength="200" required aria-describedby="${hintId}"></label><small class="master-entry-warning" id="${hintId}" aria-live="polite" hidden></small></div>
       <div class="form-group"><label>Kategori<select data-master-field="kategori" required>${document.getElementById('masterBarangCategory').innerHTML}</select></label></div>
       <div class="form-group"><label>Satuan<input data-master-field="satuan" type="text" maxlength="32" required></label></div>
-      <div class="form-group"><label>Supplier<input data-master-field="supplier" type="text" maxlength="200"></label></div>
-      <button type="button" data-remove-master-row data-tx-skip class="btn btn-outline">Hapus baris</button>`;
+      <div class="form-group"><label>Supplier<input data-master-field="supplier" type="text" maxlength="200" placeholder="Opsional"></label></div>
+      <button type="button" data-remove-master-row data-tx-skip class="btn btn-outline master-entry-remove">Hapus</button>`;
     row.querySelector('select').value = '';
     row.querySelector('[data-remove-master-row]').addEventListener('click', () => {
       row.remove();
@@ -3551,6 +3608,11 @@
     if (!sesiUser.isAdmin) return showToast('Hanya ADMIN yang dapat mengubah master barang.', 'error');
     const button = document.getElementById('masterBarangSaveButton');
     const isNew = masterBarangModalMode === 'add';
+    const conflict = isNew && periksaNamaMasterBaru();
+    if (conflict) {
+      conflict.focus();
+      return showToast('Periksa nama barang yang ditandai sebelum menyimpan.', 'error');
+    }
     const payload = {action: isNew ? 'addMasterBarang' : 'updateMasterBarang', token: sesiUser.token, kodeBarang: document.getElementById('masterBarangCode').value, namaBarang: document.getElementById('masterBarangName').value.trim(), kategori: document.getElementById('masterBarangCategory').value, satuan: document.getElementById('masterBarangUnit').value.trim(), supplier: document.getElementById('masterBarangSupplier').value.trim()};
     if (isNew && document.getElementById('masterBarangExtraRows').childElementCount) {
       payload.action = 'addMasterBarangBulk';
@@ -3570,7 +3632,13 @@
         if (isNew && Number.isInteger(result.itemIndex)) {
           const invalid = result.itemIndex === 1 ? document.getElementById('masterBarangName') :
             document.querySelectorAll('#masterBarangExtraRows > fieldset')[result.itemIndex - 2]?.querySelector('input');
-          invalid?.focus();
+          if (invalid) {
+            const hint = invalid.closest('.master-entry-row').querySelector('.master-entry-warning');
+            hint.textContent = result.message;
+            hint.hidden = false;
+            invalid.setAttribute('aria-invalid', 'true');
+            invalid.focus();
+          }
         }
         throw new Error(result.message || (isNew ? 'Barang baru gagal ditambahkan.' : 'Perubahan master barang gagal disimpan.'));
       }
