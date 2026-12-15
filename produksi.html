@@ -103,12 +103,32 @@
             <section id="productionDaily" hidden style="margin-top:20px" aria-labelledby="productionDailyTitle">
               <h2 id="productionDailyTitle"></h2>
               <p id="productionDailyStatus" role="status"></p>
+              <section class="erp-card" style="padding:12px;margin:12px 0" aria-label="Pemeriksaan catatan produksi">
+                <div id="productionDailyChecks" aria-live="polite"></div>
+                <details id="productionChangeHistory" hidden>
+                  <summary>Riwayat perubahan laporan</summary>
+                  <button type="button" class="btn btn-outline" id="productionLoadChanges">Muat riwayat</button>
+                  <div id="productionChangeResults" class="erp-table-responsive" aria-live="polite"></div>
+                </details>
+                <div id="productionReviewControls" class="erp-filter-bar" hidden>
+                  <label for="productionReviewReason">Alasan buka kunci</label><input id="productionReviewReason" maxlength="500">
+                  <button id="productionReviewButton" type="button" class="btn btn-outline"></button>
+                </div>
+              </section>
               <form id="productionDailyForm">
                 <div class="erp-filter-bar">
                   <div class="erp-filter-group"><label for="productionDailyDate">Tanggal laporan</label><input id="productionDailyDate" type="date" required></div>
                   <div class="erp-filter-group"><strong id="productionDailyPhase"></strong></div>
                 </div>
                 <div id="productionDailyInputs"></div>
+                <details id="productionBatchDetails" hidden>
+                  <summary>Rincian pengiriman HE dan hasil hatchery per batch</summary>
+                  <p>Tambahkan satu baris per referensi. Rekap harian mengambil total dari rincian yang diisi. Tanggal yang dipilih menjadi tanggal catatan pengiriman atau hasil hatchery.</p>
+                  <div id="productionShipmentRows" class="erp-table-responsive"></div>
+                  <button type="button" class="btn btn-outline" id="productionAddShipment">Tambah pengiriman</button>
+                  <div id="productionHatcheryRows" class="erp-table-responsive"></div>
+                  <button type="button" class="btn btn-outline" id="productionAddHatchery">Tambah hasil hatchery</button>
+                </details>
                 <label for="productionDailyNotes">Catatan kegiatan</label>
                 <textarea id="productionDailyNotes" maxlength="1000" rows="3" style="width:100%;font:inherit"></textarea>
                 <button class="btn btn-primary" type="submit">Simpan Laporan Harian</button>
@@ -288,6 +308,7 @@
       } finally {
         busy = false;
         buttons.forEach(button => { button.disabled = false; });
+        if (dailyPeriod) renderProductionChecks();
         if (canManagePeriods()) updateCageChoices();
       }
     }
@@ -329,12 +350,86 @@
       });
     }
 
+
+    const batchFields = {
+      Shipment: [['reference','Referensi kirim'],['destination','Hatchery tujuan'],['quantity','HE dikirim',true]],
+      Hatchery: [['reference','Kode batch'],['eggsSet','Telur setting',true],['fertileEggs','Telur fertil',true],['hatchedChicks','DOC menetas',true],['saleableChicks','DOC layak jual',true]]
+    };
+    function collectBatches(type) {
+      return [...field(type + 'Rows').querySelectorAll('[data-batch-row]')].map(row =>
+        Object.fromEntries([...row.querySelectorAll('[data-batch-field]')].map(input =>
+          [input.dataset.batchField, input.type === 'number' ? (input.value === '' ? null : input.valueAsNumber) : input.value.trim()])));
+    }
+    function drawBatches(type, rows) {
+      const columns = batchFields[type], target = field(type + 'Rows');
+      target.innerHTML = rows.length ? `<table class="basic-grid"><thead><tr>${columns.map(([,label])=>`<th>${label}</th>`).join('')}<th>Aksi</th></tr></thead><tbody>${rows.map((row,index)=>
+        `<tr data-batch-row>${columns.map(([key,label,numeric])=>`<td><input aria-label="${label} ${index+1}" data-batch-field="${key}" ${numeric ? 'type="number" min="0" step="1"' : 'type="text" maxlength="150"'} value="${escapeHtml(row[key] ?? '')}" required></td>`).join('')}
+        <td><button type="button" class="btn btn-outline" data-remove-batch="${index}" data-tx-skip>Hapus baris</button></td></tr>`).join('')}</tbody></table>` : '<p>Belum ada rincian.</p>';
+      target.querySelectorAll('[data-remove-batch]').forEach(button => button.addEventListener('click', () =>
+        drawBatches(type, collectBatches(type).filter((_,i) => i !== Number(button.dataset.removeBatch)))));
+    }
+    for (const type of Object.keys(batchFields)) field('Add' + type).addEventListener('click', () => {
+      const rows = collectBatches(type);
+      if (rows.length < 30) drawBatches(type, [...rows, {}]);
+    });
+
+    function renderProductionChecks() {
+      const date = field('DailyDate').value;
+      const recorded = new Set(dailyRows.map(row => row.date));
+      const last = dailyPeriod.closed || todayJakarta();
+      const missing = [];
+      for (let t = Date.parse(dailyPeriod.chickIn), end = Date.parse(last); t <= end; t += 86400000) {
+        const day = new Date(t).toISOString().slice(0,10);
+        if (!recorded.has(day)) missing.push(day);
+      }
+      const row = dailyRows.find(entry => entry.date === date);
+      const v = row?.values;
+      const stock = stockUsage.filter(entry => entry.date === date && String(entry.category).trim().toUpperCase() === 'PAKAN');
+      const kg = stock.filter(entry => /^kg$/i.test(entry.unit)).reduce((sum,entry)=>sum+Number(entry.quantity),0);
+      const other = stock.filter(entry=>!/^kg$/i.test(entry.unit));
+      const entered = v && v.feedF != null && v.feedM != null ? Number(v.feedF) + Number(v.feedM) : null;
+      const ovk = stockUsage.filter(entry => entry.date === date && /OBAT|VAKSIN|VITAMIN|OVK|DISINFEKTAN/i.test(entry.category || ''));
+      const ovkNotes = v ? [v.medicine, v.vaccine, v.vitamin].filter(Boolean) : [];
+      const locked = v?.review?.status === 'LOCKED';
+      field('DailyChecks').innerHTML = `<b>Pemeriksaan laporan</b><p>${missing.length ? `${missing.length} tanggal belum tercatat · ${missing.slice(0,7).map(localDate).join(', ')}${missing.length > 7 ? ' …' : ''}` : 'Tanggal laporan lengkap.'}</p>
+        <p>Pakan ${escapeHtml(localDate(date))} · input betina + jantan: ${entered == null ? 'belum lengkap' : formatStandard(entered)+' kg'} · jurnal gudang: ${stock.length ? formatStandard(kg)+' kg' : 'belum ada catatan'} · selisih input − jurnal: ${entered != null && stock.length && !other.length ? formatStandard(entered-kg)+' kg' : 'belum dapat dihitung'}.
+        ${other.length ? 'Ada pakan dengan satuan selain KG. Periksa rincian pemakaian.' : ''}</p>
+        <p>OVK · ${ovkNotes.length} catatan kegiatan dan ${ovk.length} transaksi gudang.${ovk.length ? ' Referensi: ' + ovk.slice(0,5).map(entry => escapeHtml(entry.id)).join(', ') : ''}</p>
+        <p>Status tanggal ini: ${row ? locked ? 'Dikunci Admin' : 'Tersimpan, belum dikunci' : 'Belum diisi'}.</p>`;
+      field('ReviewControls').hidden = !canManagePeriods() || !row || Boolean(dailyPeriod.closed);
+      field('ReviewButton').textContent = locked ? 'Buka Kunci' : 'Tinjau dan Kunci';
+      field('ReviewReason').disabled = !locked;
+      const submit = field('DailyForm').querySelector('button[type="submit"]');
+      if (submit) submit.disabled = Boolean(locked);
+    }
+    field('LoadChanges').addEventListener('click', () => perform(async () => {
+      const result = await request('getProductionDaily', {id:dailyPeriod.id,cage:dailyPeriod.cage,changeHistory:true});
+      field('ChangeResults').innerHTML = reportTable(['Tanggal laporan','Waktu','Akun','Aksi','Alasan','Sebelum','Sesudah'],
+        (result.history || []).map(row => [localDate(row.date),new Date(row.time).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}),
+          row.user,row.action,row.reason,row.before,row.after]));
+    }));
+    field('ReviewButton').addEventListener('click', () => perform(async () => {
+      const date = field('DailyDate').value;
+      const locked = dailyRows.find(row => row.date === date)?.values.review?.status === 'LOCKED';
+      const result = await request('saveProductionDaily', {id:dailyPeriod.id, cage:dailyPeriod.cage, date,
+        reviewAction:locked ? 'UNLOCK' : 'LOCK', reason:field('ReviewReason').value.trim()});
+      dailyRows = result.data;
+      field('ReviewReason').value = '';
+      renderDailyForm();
+      renderDailyHistory();
+      renderProductionReports();
+    }));
+
     function renderDailyForm() {
       const date = field('DailyDate').value;
       field('UsageDate').value = date;
       renderStockUsage();
       const isLaying = dailyPeriod.laying && date >= dailyPeriod.laying;
       const existing = dailyRows.find(row => row.date === date);
+      field('BatchDetails').hidden = !isLaying;
+      drawBatches('Shipment', existing?.values.heShipments || []);
+      drawBatches('Hatchery', existing?.values.hatcheryResults || []);
+      renderProductionChecks();
       field('DailyPhase').textContent = isLaying ? 'Laying' : 'Growing';
       field('DailyNotes').value = existing?.notes || '';
       const groups = dailyBasicGroups(isLaying);
@@ -375,6 +470,7 @@
         const result = await request('getProductionDaily', {id: dailyPeriod.id, cage: dailyPeriod.cage});
         stockUsage = result.stockUsage || [];
         renderStockUsage();
+        renderProductionChecks();
         renderProductionReports();
       });
     });
@@ -597,6 +693,12 @@
             return [cageLabel(item), date(row), row.heOpening, v.he, v.heReceived, v.heSent, v.heRejected, row.heBalance, v.heDestination, v.heShipmentReference, v.heVehicle, v.heDriver, v.hatcheryBatch,
               v.eggsSet, v.fertileEggs, ratio(v.fertileEggs, v.eggsSet), v.hatchedChicks, ratio(v.hatchedChicks, v.eggsSet), v.saleableChicks];
           })));
+        const detail = reportRows.flatMap(item => item.rows.filter(row => row.phase === 'LAYING' && includes(row)).flatMap(row => [
+          ...(row.values.heShipments || []).map(batch => [cageLabel(item), date(row), 'Pengiriman', batch.reference, batch.destination, batch.quantity, null, null, null, null]),
+          ...(row.values.hatcheryResults || []).map(batch => [cageLabel(item), date(row), 'Hasil hatchery', batch.reference, null, null, batch.eggsSet, batch.fertileEggs, batch.hatchedChicks, batch.saleableChicks])
+        ]));
+        if (detail.length) target.insertAdjacentHTML('beforeend', '<h4>Rincian per batch</h4>' + reportTable(
+          ['Kandang','Tanggal','Jenis','Referensi','Tujuan','HE dikirim','Telur setting','Telur fertil','DOC menetas','DOC layak jual'], detail));
         target.insertAdjacentHTML('beforeend', '<p>Catat saldo awal HE terukur untuk memulai atau melanjutkan setelah tanggal yang kosong. Isi angka 0 jika HE produksi, kirim, atau keluar memang nihil.</p>');
       } else if (type === 'ovk') {
         const isOvk = row => /OBAT|VAKSIN|VITAMIN|OVK|DISINFEKTAN/i.test(row.category || '');
@@ -650,6 +752,8 @@
       perform(async () => {
         const result = await request('getProductionDaily', {id: row.id, cage: row.cage});
         dailyPeriod = row;
+        field('ChangeHistory').hidden = !canManagePeriods();
+        field('ChangeResults').replaceChildren();
         reportFarmRows = null;
         field('ReportPhase').value = '';
         field('ReportFrom').value = '';
@@ -661,7 +765,7 @@
         field('Daily').hidden = false;
         field('DailyStatus').textContent = row.closed ? 'Periode selesai. Riwayat tersedia untuk dilihat.' : 'Pemakaian gudang muncul otomatis di bawah. Isi pembagian pakan betina dan jantan berdasarkan penggunaan aktual.';
         field('DailyDate').min = row.chickIn;
-        field('DailyDate').max = field('DailyDate').value = todayJakarta();
+        field('DailyDate').max = field('DailyDate').value = row.closed || todayJakarta();
         renderDailyForm();
         if (row.closed) {
           field('UsageDate').value = row.closed;
@@ -680,12 +784,17 @@
         const {id, cage} = dailyPeriod;
         const values = Object.fromEntries(Array.from(field('DailyInputs').querySelectorAll('[data-daily-field]'),
           input => [input.dataset.dailyField, input.type === 'number' ? (input.value === '' ? null : input.valueAsNumber) : input.value.trim()]));
+        if (!field('BatchDetails').hidden) {
+          values.heShipments = collectBatches('Shipment');
+          values.hatcheryResults = collectBatches('Hatchery');
+        }
         const result = await request('saveProductionDaily', {id, cage, date: field('DailyDate').value, values, notes: field('DailyNotes').value});
         dailyRows = result.data;
         const currentReportCage = reportFarmRows?.find(item => item.period.cage === cage);
         if (currentReportCage) currentReportCage.rows = dailyRows;
         renderDailyHistory();
         renderProductionReports();
+        renderProductionChecks();
         field('DailyStatus').textContent = 'Laporan harian tersimpan.';
       });
     });
