@@ -2142,7 +2142,7 @@
     });
     document.getElementById('currentPageTitle').textContent = tab === 'koreksi' && openingOnlyStockRole ? 'Masukan Saldo Awal' : tabs[tab][2];
     if (tab === 'history') muatPendingTransfers();
-    if (tab === 'koreksi') muatMasterBarangKategori();
+    if (tab === 'koreksi') { populateBarangKoreksi(); muatMasterBarangKategori(); }
     if (tab === 'transaksi') { renderTindakLanjutStok(); muatModeTanggalTransaksi(); }
     if (tab === 'historyBarang') { populateStockItemHistoryUnits(); populateStockItemHistoryItems(); }
     if (tab === 'masterBarang') muatTabelMasterBarang();
@@ -4076,8 +4076,9 @@
       if (json.status === "success") { 
         rawStokList = json.data;
         updateStockKPIs();
-        populateBarangSelects(); 
-        populateBarangKoreksi();
+        if (document.getElementById('modalTransfer').style.display === 'flex') populateBarangSelects(false);
+        if (document.getElementById('modalMutasiGudang').style.display === 'flex') populateBarangSelects(true);
+        if (document.getElementById('tabKoreksiView').style.display === 'block') populateBarangKoreksi();
         populateFilterBarangDatalist();
         populateStockItemHistoryItems();
         performance.measure('Manajemen Stok: muat dan tampilkan data stok', {start: startedAt, end: performance.now()});
@@ -4085,24 +4086,21 @@
     } catch(e) { showToast('Gagal memuat stok terkini.', 'error'); }
   }
 
-  function populateBarangSelects() {
-    const trBarangAsal = document.getElementById('trBarangAsal');
-    let opts = '<option value="">-- Pilih Barang Stok --</option>' + rawStokList.filter(i => String(i.statusBarang || 'AKTIF').toUpperCase() === 'AKTIF').map(i => {
-      const locationValue = escapeHtml(JSON.stringify({kodeBarang: String(i.kodeBarang), kodeUnit: String(i.kodeUnit), kodeGudang: String(i.kodeGudang)}));
-      return `<option value="${locationValue}">${escapeHtml(i.namaBarang)} · ${escapeHtml(i.kodeUnit)}/${escapeHtml(i.kodeGudang)} · Tersedia ${formatNumber(i.sisaStok)} ${escapeHtml(i.satuan)}</option>`;
-    }).join('');
-    if(trBarangAsal) trBarangAsal.innerHTML = opts;
-    const intraSource = document.getElementById('intraStockSource');
-    if (intraSource) {
-      const availableRows = rawStokList.filter(i => String(i.statusBarang || 'AKTIF').toUpperCase() === 'AKTIF' && Number(i.sisaStok || 0) > 0);
-      intraSource.innerHTML = '<option value="">-- Pilih barang dari gudang asal --</option>' + availableRows.map(i => {
-        const locationValue = escapeHtml(JSON.stringify({kodeBarang:String(i.kodeBarang), kodeUnit:String(i.kodeUnit), kodeGudang:String(i.kodeGudang)}));
-        return `<option value="${locationValue}">${escapeHtml(i.namaBarang)} · ${escapeHtml(i.kodeUnit)}/${escapeHtml(i.kodeGudang)} · Tersedia ${formatNumber(i.sisaStok)} ${escapeHtml(i.satuan)}</option>`;
-      }).join('');
-      aktifkanPencarianSelectBarang();
-    }
-    updateSelectedStockHint('trBarangAsal', 'trSaldoTersedia');
-    updateMutasiGudangSource();
+  function populateBarangSelects(sameUnit) {
+    const select = document.getElementById(sameUnit ? 'intraStockSource' : 'trBarangAsal');
+    const previous = select.value;
+    const placeholder = sameUnit ? '-- Pilih barang dari gudang asal --' : '-- Pilih Barang Stok --';
+    const options = rawStokList.filter(item => String(item.statusBarang || 'AKTIF').toUpperCase() === 'AKTIF' &&
+      (!sameUnit || Number(item.sisaStok || 0) > 0)).map(item => {
+      const location = JSON.stringify({kodeBarang: String(item.kodeBarang), kodeUnit: String(item.kodeUnit), kodeGudang: String(item.kodeGudang)});
+      return `<option value="${escapeHtml(location)}">${escapeHtml(item.namaBarang)} · ${escapeHtml(item.kodeUnit)}/${escapeHtml(item.kodeGudang)} · Tersedia ${formatNumber(item.sisaStok)} ${escapeHtml(item.satuan)}</option>`;
+    });
+    select.innerHTML = `<option value="">${placeholder}</option>${options.join('')}`;
+    select.value = previous;
+    if (select.selectedIndex < 0) select.selectedIndex = 0;
+    aktifkanPencarianSelectBarang();
+    if (sameUnit) updateMutasiGudangSource();
+    else updateSelectedStockHint('trBarangAsal', 'trSaldoTersedia');
   }
 
   function populateFilterBarangDatalist() {
@@ -5688,7 +5686,8 @@
   document.getElementById('trBarangAsal').addEventListener('change', () => transferExtraContainer(false).replaceChildren());
   document.getElementById('intraStockSource').addEventListener('change', () => transferExtraContainer(true).replaceChildren());
 
-  function bukaModalTransferDirect() { 
+  function bukaModalTransferDirect() {
+    populateBarangSelects(false); 
     const isTechnician = String(sesiUser.roleAccess || '').toUpperCase() === 'ADMIN_TEKNISI';
     transferExtraContainer(false).replaceChildren();
     document.getElementById('interTransferAddItem').hidden = isTechnician;
@@ -5706,6 +5705,7 @@
   }
 
   function bukaModalMutasiGudang() {
+    populateBarangSelects(true);
     transferExtraContainer(true).replaceChildren();
     const source = document.getElementById('intraStockSource');
     if (source) source.value = '';

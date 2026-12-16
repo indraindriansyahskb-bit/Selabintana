@@ -187,10 +187,10 @@
         <div class="hero-photo" id="heroCarousel" role="region" aria-label="Foto operasional farm">
           <div class="hero-slides" aria-live="off">
             <figure class="hero-slide is-active"><img src="gambar-1.svg.png" alt="Gambar 1 — suasana kandang ayam modern" fetchpriority="high" decoding="async"></figure>
-            <figure class="hero-slide"><img src="gambar-2.svg.png" alt="Gambar 2 — area peternakan dan kandang" loading="lazy" decoding="async"></figure>
-            <figure class="hero-slide"><img src="gambar-3.svg.png" alt="Gambar 3 — gudang pakan dan persediaan" loading="lazy" decoding="async"></figure>
-            <figure class="hero-slide"><img src="gambar-4.svg.png" alt="Gambar 4 — kegiatan penanganan telur" loading="lazy" decoding="async"></figure>
-            <figure class="hero-slide"><img src="gambar-5.svg.png" alt="Gambar 5 — perawatan fasilitas farm" loading="lazy" decoding="async"></figure>
+            <figure class="hero-slide"><img data-slide-src="gambar-2.svg.png" alt="Gambar 2 — area peternakan dan kandang" loading="lazy" decoding="async"></figure>
+            <figure class="hero-slide"><img data-slide-src="gambar-3.svg.png" alt="Gambar 3 — gudang pakan dan persediaan" loading="lazy" decoding="async"></figure>
+            <figure class="hero-slide"><img data-slide-src="gambar-4.svg.png" alt="Gambar 4 — kegiatan penanganan telur" loading="lazy" decoding="async"></figure>
+            <figure class="hero-slide"><img data-slide-src="gambar-5.svg.png" alt="Gambar 5 — perawatan fasilitas farm" loading="lazy" decoding="async"></figure>
           </div>
           <div class="slide-controls" aria-label="Kontrol slideshow">
             <button class="slide-dot" type="button" aria-label="Tampilkan Gambar 1" aria-current="true" data-slide="0"></button>
@@ -907,8 +907,15 @@
       const pauseButton = carousel.querySelector('.slide-pause');
       const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       let active = 0, timer = null, paused = reduceMotion;
+      function loadSlide(index) {
+        const image = slides[index]?.querySelector('img[data-slide-src]');
+        if (!image) return;
+        image.src = image.dataset.slideSrc;
+        delete image.dataset.slideSrc;
+      }
       const show = index => {
         active = (index + slides.length) % slides.length;
+        loadSlide(active);
         slides.forEach((slide, i) => slide.classList.toggle('is-active', i === active));
         dots.forEach((dot, i) => dot.setAttribute('aria-current', i === active ? 'true' : 'false'));
         caption.textContent = `Gambar ${active + 1}`;
@@ -929,7 +936,12 @@
       carousel.addEventListener('focusout', event => { if (!carousel.contains(event.relatedTarget)) start(); });
       document.addEventListener('visibilitychange', () => document.hidden ? stop() : start());
       if (paused) { pauseButton.setAttribute('aria-label', 'Lanjutkan slideshow'); pauseButton.title = 'Lanjutkan slideshow'; pauseButton.querySelector('span').textContent = '▶'; }
-      else start();
+      else {
+        const preloadNext = () => { if (carousel.getClientRects().length) loadSlide(1); };
+        if (window.requestIdleCallback) window.requestIdleCallback(preloadNext, {timeout: 3500});
+        else window.setTimeout(preloadNext, 2200);
+        start();
+      }
     }
 
     window.addEventListener('DOMContentLoaded', () => { initHeroSlideshow(); restoreCentralSession(); });

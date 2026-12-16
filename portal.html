@@ -691,7 +691,7 @@
     }
   }
 
-  window.addEventListener('load', periksaSesiAktif);
+  document.addEventListener('DOMContentLoaded', periksaSesiAktif, {once: true});
   document.getElementById('containerItems').addEventListener('focusin', event => {
     if (event.target.matches('.it-nama') || event.target.matches('.it-kategori')) muatMasterBarang();
   });

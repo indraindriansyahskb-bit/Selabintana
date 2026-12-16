@@ -472,7 +472,7 @@
         stockUsage = result.stockUsage || [];
         renderStockUsage();
         renderProductionChecks();
-        renderProductionReports();
+        if (field('ReportType').value === 'ovk') renderProductionReports();
       });
     });
 
