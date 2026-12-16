@@ -134,6 +134,19 @@
     .module-shortcuts { display:flex; align-items:center; gap:5px; }
     .module-shortcuts a { display:inline-flex; align-items:center; gap:5px; padding:6px 8px; border:1px solid #386641; border-radius:7px; color:#fff; background:transparent; font-size:10px; font-weight:700; text-decoration:none; white-space:nowrap; }
     .module-shortcuts a:hover, .module-shortcuts a[aria-current="page"] { color:#fff; background:#234b32; }
+    .app-ui .erp-topbar .module-shortcuts a, .app-ui .erp-topbar .topbar-action {
+      color:#2c654b; background:#fff; border-color:#d9e5dc;
+    }
+    .app-ui .erp-topbar .module-shortcuts a:hover, .app-ui .erp-topbar .topbar-action:hover {
+      color:#244d38; background:#e7f1e9;
+    }
+    .app-ui .erp-topbar .module-shortcuts a[aria-current="page"] {
+      color:#244d38; background:#e7f1e9; border-color:#a9c5af;
+    }
+    .app-ui .erp-topbar .topbar-logout { color:#a43737; }
+    .portal-history-shortcut { width:100%; text-align:left; cursor:pointer; font:inherit; color:inherit; }
+    .portal-history-shortcut:hover, .portal-history-shortcut[aria-pressed="true"] { border-color:#7da48a; box-shadow:inset 0 -3px #508164; }
+    .portal-history-shortcut:focus-visible { outline:2px solid #508164; outline-offset:3px; }
     .module-shortcuts a[hidden] { display:none!important; }
     .erp-topbar .topbar-action { padding:6px 9px; color:#fff; border-color:#386641; background:transparent; white-space:nowrap; }
     .erp-topbar .topbar-action:hover { color:#fff; background:#234b32; }
@@ -295,10 +308,10 @@
       <section id="portalHistoryView" class="portal-view" role="region" aria-labelledby="menuHistoryBtn" hidden>
 <!-- KPI -->
     <div class="erp-stats-grid">
-      <div class="erp-stat-card"><div class="erp-stat-info"><div class="label">Total Tiket</div><div class="value" id="kpiTotal">0</div></div><div class="erp-stat-icon" style="background:#e6f0eb; color:var(--erp-primary);"><i class="fa-solid fa-layer-group"></i></div></div>
-      <div class="erp-stat-card"><div class="erp-stat-info"><div class="label" id="kpiPendingLabel">Pending</div><div class="value" id="kpiPending">0</div></div><div class="erp-stat-icon" style="background:#fff8e6; color:#b45309;"><i class="fa-solid fa-hourglass-half"></i></div></div>
-      <div class="erp-stat-card"><div class="erp-stat-info"><div class="label">Disetujui (ACC)</div><div class="value" id="kpiAcc">0</div></div><div class="erp-stat-icon" style="background:#e6f8f0; color:#047857;"><i class="fa-solid fa-circle-check"></i></div></div>
-      <div class="erp-stat-card"><div class="erp-stat-info"><div class="label">Ditolak / Revisi / Batal</div><div class="value" id="kpiReject">0</div></div><div class="erp-stat-icon" style="background:#fcebeb; color:#b91c1c;"><i class="fa-solid fa-circle-xmark"></i></div></div>
+      <button type="button" class="erp-stat-card portal-history-shortcut" data-history-shortcut="total" aria-pressed="false"><div class="erp-stat-info"><div class="label">Total Tiket</div><div class="value" id="kpiTotal">0</div></div><div class="erp-stat-icon" style="background:#e6f0eb; color:var(--erp-primary);"><i class="fa-solid fa-layer-group"></i></div></button>
+      <button type="button" class="erp-stat-card portal-history-shortcut" data-history-shortcut="pending" aria-pressed="false"><div class="erp-stat-info"><div class="label" id="kpiPendingLabel">Pending</div><div class="value" id="kpiPending">0</div></div><div class="erp-stat-icon" style="background:#fff8e6; color:#b45309;"><i class="fa-solid fa-hourglass-half"></i></div></button>
+      <button type="button" class="erp-stat-card portal-history-shortcut" data-history-shortcut="approved" aria-pressed="false"><div class="erp-stat-info"><div class="label">Disetujui (ACC)</div><div class="value" id="kpiAcc">0</div></div><div class="erp-stat-icon" style="background:#e6f8f0; color:#047857;"><i class="fa-solid fa-circle-check"></i></div></button>
+      <button type="button" class="erp-stat-card portal-history-shortcut" data-history-shortcut="attention" aria-pressed="false"><div class="erp-stat-info"><div class="label">Ditolak / Revisi / Batal</div><div class="value" id="kpiReject">0</div></div><div class="erp-stat-icon" style="background:#fcebeb; color:#b91c1c;"><i class="fa-solid fa-circle-xmark"></i></div></button>
     </div>
 <!-- TABLE RIWAYAT & FILTER EXPORT -->
     <div class="erp-card">
@@ -330,6 +343,9 @@
             <option value="">Semua Status</option><option value="PENDING">Menunggu ADMIN</option><option value="PENDING_TEKNISI">Menunggu Admin Teknisi</option><option value="PENDING_PURCHASING">Menunggu ADMIN</option><option value="REVISI">Perlu Revisi</option>
             <option value="APPROVED">Disetujui / Diproses</option><option value="ACC_SEBAGIAN">Disetujui Sebagian</option><option value="SEBAGIAN">Sebagian Terpenuhi</option>
             <option value="SELESAI">Selesai</option><option value="DITOLAK">Ditolak</option><option value="DIBATALKAN">Dibatalkan</option>
+            <option value="NEEDS_ATTENTION">Ditolak / Revisi / Batal</option>
+            <option value="ALL_PENDING">Semua yang Menunggu</option>
+            <option value="RECEIPT_PENDING">Menunggu Penerimaan Gudang</option>
           </select>
         </div>
         <div class="form-group" style="margin-bottom:0; flex:1; min-width:130px;">
@@ -787,7 +803,7 @@
     document.getElementById('menuRequestBtn').hidden = isPortalApprovalOnly();
     document.getElementById('userInfoHeader').innerHTML = `
       <div class="erp-avatar">${escapeHtml((sesiUser.nama || sesiUser.username || 'U').substring(0,2).toUpperCase())}</div>
-      <div style="line-height:1.2;color:#f8fafc;"><div style="font-weight:700;font-size:12px;color:var(--erp-accent-yellow);">${escapeHtml(sesiUser.nama || sesiUser.username)}</div><div style="font-size:10px;color:#c2d1c7;">${escapeHtml(sesiUser.roleAccess || sesiUser.jabatan || 'Pengguna')} | <b>${escapeHtml(sesiUser.isAdminDivisi ? `Divisi ${sesiUser.divisi || ''}` : sesiUser.scopeGudang === 'ALL' ? 'Semua Gudang' : sesiUser.isPicGudang ? sesiUser.scopeGudang : sesiUser.unitLokasi)}</b></div></div>`;
+      <div style="line-height:1.2;color:#25382e;"><div style="font-weight:700;font-size:12px;color:#244d38;">${escapeHtml(sesiUser.nama || sesiUser.username)}</div><div style="font-size:10px;color:#53685d;">${escapeHtml(sesiUser.roleAccess || sesiUser.jabatan || 'Pengguna')} | <b>${escapeHtml(sesiUser.isAdminDivisi ? `Divisi ${sesiUser.divisi || ''}` : sesiUser.scopeGudang === 'ALL' ? 'Semua Gudang' : sesiUser.isPicGudang ? sesiUser.scopeGudang : sesiUser.unitLokasi)}</b></div></div>`;
     const today = todayJakarta();
     document.getElementById('tglPermintaan').value = today;
     document.getElementById('tglDibutuhkan').min = today;
@@ -1153,9 +1169,29 @@
     if (nextPage !== adminQueuePage) muatDaftarPermintaanAdmin(nextPage);
   }
 
+  function historyShortcutStatus(key) {
+    if (key === 'pending') return sesiUser.isAdmin ? 'RECEIPT_PENDING' : 'ALL_PENDING';
+    return {total:'', approved:'APPROVED', attention:'NEEDS_ATTENTION'}[key];
+  }
+
+  document.querySelectorAll('[data-history-shortcut]').forEach(button => {
+    button.addEventListener('click', () => {
+      document.getElementById('filterStatus').value = historyShortcutStatus(button.dataset.historyShortcut);
+      if (document.getElementById('portalHistoryView').hidden) {
+        switchPortalView('history');
+        if (historyLoading && !historyLoaded) return;
+      }
+      applyFilters();
+    });
+  });
+
   async function muatRiwayatPermintaan(page = 1) {
     if (historyLoading) { historyPendingPage = page; return; }
     historyLoading = true;
+    const statusValue = document.getElementById('filterStatus').value;
+    document.querySelectorAll('[data-history-shortcut]').forEach(button => {
+      button.setAttribute('aria-pressed', String(historyShortcutStatus(button.dataset.historyShortcut) === statusValue));
+    });
     const requestedPage = Math.max(1, Number(page) || 1);
     const historyColspan = canViewReceiptProgress() ? 9 : 8;
     document.getElementById('bodyTabelRiwayat').innerHTML = `<tr><td colspan="${historyColspan}" style="text-align:center;padding:30px;"><i class="fa-solid fa-spinner fa-spin"></i> Mengambil data ERP...</td></tr>`;
@@ -2055,7 +2091,7 @@
 </script>
 
 
-  <script src="decision-notices.js?v=1"></script>
+  <script src="decision-notices.js?v=3"></script>
   <script src="transaction-confirm.js?v=3"></script>
 </body>
 </html>
