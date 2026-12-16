@@ -783,13 +783,7 @@
     refreshApplicantDecisions = window.mountDecisionNotices?.({
       account:sesiUser.username || '',
       fetchNotices:async()=> (await postPayload({action:'getApplicantDecisionNotices',module:'portal',token:sesiUser.token})).json(),
-      openTicket:async id => {
-        const result = await (await postPayload({action:'getPermintaan',token:sesiUser.token,q:id,page:1,pageSize:10})).json();
-        const ticket = kelompokkanItemTiket(result.data || []).find(row => row.kodeTiket === id);
-        if (!ticket) throw new Error('Tiket tidak ditemukan.');
-        groupedTickets = [ticket, ...groupedTickets.filter(row => row.kodeTiket !== id)];
-        await bukaDetailTiket(id);
-      }
+      openTicket: bukaDetailPermintaanTerbaru
     });
     const role = String(sesiUser.roleAccess || '').toUpperCase();
     const activeModules = sesiUser.customAccessConfigured ? (Array.isArray(sesiUser.modulesAccess) ? sesiUser.modulesAccess : []) : (role === 'PIC_GUDANG' ? ['stock'] : ['portal','stock','repair','proposal']);
@@ -1043,18 +1037,19 @@
       const json = await res.json();
       if (cekSesiBerakhir(json)) return;
       if (json.status === "success") {
-        showToast(`${json.message} Foto opsional dapat ditambahkan dari History Permintaan > Detail.`, 'success');
+        const savedTicket = String(json.kodeTiket || payload.kodeTiketEdit || '');
+        showToast(json.message || 'Tiket tersimpan.', 'success');
         submissionKey = null;
         const draftKey = requestDraftStorageKey();
         if (draftKey) sessionStorage.removeItem(draftKey);
         document.getElementById('requestDraftStatus').hidden = true;
         batalkanEdit();
         refreshApplicantDecisions?.(true);
-      if (canReviewRequestQueue()) {
-          adminQueueLoaded = false;
-          muatDaftarPermintaanAdmin(1);
-          if (historyLoaded) muatRiwayatPermintaan(1);
-        } else if (historyLoaded) muatRiwayatPermintaan(1);
+        if (canReviewRequestQueue()) adminQueueLoaded = false;
+        if (savedTicket) {
+          try { await bukaDetailPermintaanTerbaru(savedTicket, payload.action === 'editPermintaan'); }
+          catch (_) { showToast('Tiket ' + savedTicket + ' sudah tersimpan. Buka dari riwayat untuk mencetak dan mengunggah PDF.', 'error'); }
+        }
       } else showToast(json.message, 'error');
     } catch(err) { showToast("Koneksi terputus.", 'error'); } 
     finally { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Submit Tiket Ke Sistem'; }
@@ -1504,7 +1499,17 @@
     showToast("File Excel berhasil di-export dengan format rapi!", "success");
   }
 
-  async function bukaDetailTiket(kode) {
+  async function bukaDetailPermintaanTerbaru(kode, revisi = false) {
+    const response = await postPayload({action:'getPermintaan',token:sesiUser.token,q:kode,page:1,pageSize:10});
+    const result = await response.json();
+    if (cekSesiBerakhir(result)) return;
+    const ticket = kelompokkanItemTiket(result.data || []).find(row => row.kodeTiket === kode);
+    if (result.status !== 'success' || !ticket) throw new Error('Detail tiket belum dapat dimuat.');
+    groupedTickets = [ticket, ...groupedTickets.filter(row => row.kodeTiket !== kode)];
+    await bukaDetailTiket(kode, revisi);
+  }
+
+  async function bukaDetailTiket(kode, revisiBaru = false) {
     const t = groupedTickets.find(x => x.kodeTiket === kode) || adminQueueTickets.find(x => x.kodeTiket === kode);
     if(!t) return;
     activeTicketDetail = kode;
@@ -1615,12 +1620,12 @@
         <div style="border:1px solid var(--erp-border-light);background:#fff;border-radius:7px;padding:12px;">
           <b>1. Dokumen dari unit / farm</b><small style="display:block;color:#64748b;margin:4px 0 8px;">${sesiUser.isAdminDivisi ? 'Admin Divisi mengunggah sebagai dokumen Unit/Farm; nama pengunggah tetap tercatat sebagai Admin Divisi.' : 'Pemohon, Head Farm, dan General Manager'}</small>
           ${unitDocumentUrl ? `<p style="margin:0 0 8px;"><a href="${escapeHtml(unitDocumentUrl)}" target="_blank" rel="noopener noreferrer">Lihat PDF${t.dokumenNamaUnit ? ' · ' + escapeHtml(t.dokumenNamaUnit) : ''}</a></p>` : '<p style="margin:0 0 8px;color:#64748b;">Belum diunggah.</p>'}
-          ${canUploadUnitDocument ? `<div style="display:flex;gap:8px;align-items:center;margin-top:9px;flex-wrap:wrap;"><input type="file" id="filePdfInput_UNIT" accept="application/pdf" style="font-size:11px;flex:1;min-width:160px;"><button type="button" class="btn btn-primary btn-sm" onclick="uploadDokumenPdf(${inlineArg(t.kodeTiket)},'UNIT')"><i class="fa-solid fa-upload"></i> ${sesiUser.isAdminDivisi ? (unitDocumentUrl ? 'Ganti scan Unit/Farm' : 'Upload scan Unit/Farm') : (unitDocumentUrl ? 'Ganti scan' : 'Upload scan')}</button>${unitDocumentUrl ? `<button type="button" class="btn btn-outline btn-sm" onclick="hapusDokumenPdf(${inlineArg(t.kodeTiket)},'UNIT')"><i class="fa-solid fa-trash"></i> Hapus scan</button>` : ''}</div>` : ''}
+          ${canUploadUnitDocument ? `<div style="display:flex;gap:8px;align-items:center;margin-top:9px;flex-wrap:wrap;"><input type="file" id="filePdfInput_UNIT" accept="application/pdf" style="font-size:11px;flex:1;min-width:160px;"><button type="button" class="btn btn-primary btn-sm" onclick="uploadDokumenPdf(${inlineArg(t.kodeTiket)},'UNIT')"><i class="fa-solid fa-upload"></i> ${sesiUser.isAdminDivisi ? (unitDocumentUrl ? 'Ganti PDF Unit/Farm' : 'Unggah PDF Unit/Farm') : (unitDocumentUrl ? 'Ganti PDF' : 'Unggah PDF')}</button>${unitDocumentUrl ? `<button type="button" class="btn btn-outline btn-sm" onclick="hapusDokumenPdf(${inlineArg(t.kodeTiket)},'UNIT')"><i class="fa-solid fa-trash"></i> Hapus scan</button>` : ''}</div>` : ''}
         </div>
         ${isTechTarget ? `<div style="border:1px solid var(--erp-border-light);background:#fff;border-radius:7px;padding:12px;">
           <b>2. Dokumen setelah tanda tangan Kepala Teknisi</b><small style="display:block;color:#64748b;margin:4px 0 8px;">Diunggah Admin Teknisi setelah keputusan ACC</small>
           ${technicianDocumentUrl ? `<p style="margin:0 0 8px;"><a href="${escapeHtml(technicianDocumentUrl)}" target="_blank" rel="noopener noreferrer">Lihat PDF${t.dokumenNamaTeknisi ? ' · ' + escapeHtml(t.dokumenNamaTeknisi) : ''}</a></p>` : '<p style="margin:0 0 8px;color:#64748b;">Belum diunggah.</p>'}
-          ${canUploadTechnicianDocument ? `<div style="display:flex;gap:8px;align-items:center;margin-top:9px;flex-wrap:wrap;"><input type="file" id="filePdfInput_TEKNISI" accept="application/pdf" style="font-size:11px;flex:1;min-width:160px;"><button type="button" class="btn btn-primary btn-sm" onclick="uploadDokumenPdf(${inlineArg(t.kodeTiket)},'TEKNISI')"><i class="fa-solid fa-upload"></i> ${technicianDocumentUrl ? 'Ganti scan' : 'Upload scan'}</button>${technicianDocumentUrl ? `<button type="button" class="btn btn-outline btn-sm" onclick="hapusDokumenPdf(${inlineArg(t.kodeTiket)},'TEKNISI')"><i class="fa-solid fa-trash"></i> Hapus scan</button>` : ''}</div>` : ''}
+          ${canUploadTechnicianDocument ? `<div style="display:flex;gap:8px;align-items:center;margin-top:9px;flex-wrap:wrap;"><input type="file" id="filePdfInput_TEKNISI" accept="application/pdf" style="font-size:11px;flex:1;min-width:160px;"><button type="button" class="btn btn-primary btn-sm" onclick="uploadDokumenPdf(${inlineArg(t.kodeTiket)},'TEKNISI')"><i class="fa-solid fa-upload"></i> ${technicianDocumentUrl ? 'Ganti PDF' : 'Unggah PDF'}</button>${technicianDocumentUrl ? `<button type="button" class="btn btn-outline btn-sm" onclick="hapusDokumenPdf(${inlineArg(t.kodeTiket)},'TEKNISI')"><i class="fa-solid fa-trash"></i> Hapus scan</button>` : ''}</div>` : ''}
         </div>` : ''}
       </div>
       <small style="display:block;color:#64748b;margin-top:9px;">PDF maksimal 10 MB. Dokumen setiap tahap disimpan sebagai riwayat terpisah.</small>
@@ -1639,7 +1644,25 @@
     </div>`;
     html += `<div id="ticketAudit" style="margin-top:15px; background:#f8fafc; padding:15px; border-radius:8px;"><b>Riwayat Keputusan</b><div style="margin-top:8px; color:#64748b;">Memuat audit...</div></div>`;
 
+    const needsRevision = st === 'REVISI';
+    const documentText = /^(DITOLAK|DIBATALKAN)/.test(st) ? 'Tiket ditutup. Dokumen yang tersedia dapat dilihat pada detail ini.' : needsRevision ? 'Tiket perlu direvisi. Simpan revisi, lalu cetak dan unggah PDF terbaru.' :
+      revisiBaru ? 'Revisi tersimpan pada tiket yang sama. Cetak formulir terbaru dan unggah setelah ditandatangani.' :
+      !unitDocumentUrl ? 'Menunggu PDF bertanda tangan dari Unit / Farm.' :
+      isTechTarget && !technicianDocumentUrl ? (canUploadTechnicianDocument ? 'Menunggu PDF bertanda tangan Kepala Teknisi.' :
+        'PDF Unit / Farm tersedia. Dokumen Kepala Teknisi diunggah setelah ACC Teknisi.') :
+      'PDF bertanda tangan tersedia pada tahap yang diperlukan.';
+    const documentStage = canUploadTechnicianDocument ? 'TEKNISI' : canUploadUnitDocument && !needsRevision ? 'UNIT' : '';
+    html = `<section class="erp-filter-bar" aria-label="Status dokumen"><div><b>Dokumen Tiket</b><p>${escapeHtml(documentText)}</p></div>
+      <div><button type="button" class="btn btn-outline" onclick="cetakStruk(${inlineArg(t.kodeTiket)})"><i class="fa-solid fa-print"></i> Cetak Formulir${revisiBaru ? ' Terbaru' : ''}</button>
+      ${documentStage ? `<button type="button" class="btn btn-primary" data-tx-skip onclick="document.getElementById('filePdfInput_${documentStage}').click()">Pilih PDF Bertanda Tangan</button>` : ''}</div></section>` + html;
     document.getElementById('mdlBody').innerHTML = html;
+    document.querySelectorAll('#mdlBody input[type="file"][id^="filePdfInput_"]').forEach(input => {
+      input.addEventListener('change', () => {
+        const file = input.files[0];
+        if (file) showToast('PDF dipilih · ' + file.name + ' · ' + (file.size / 1048576).toFixed(2) + ' MB. Klik Unggah PDF untuk menyimpan.');
+        input.parentElement.scrollIntoView({block:'nearest'});
+      });
+    });
 
     let footerHtml = `<button class="btn btn-outline" onclick="cetakStruk(${inlineArg(t.kodeTiket)})"><i class="fa-solid fa-print"></i> Cetak Bukti PDF</button>`;
     if(canEdit) {
