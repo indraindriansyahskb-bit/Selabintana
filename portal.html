@@ -221,7 +221,12 @@
     </header>
     <div class="erp-content">
       <section class="portal-intro" aria-labelledby="portalIntroTitle"><span class="eyebrow">Portal Permintaan · CV. Selabintana</span><h1 id="portalIntroTitle">Permintaan Barang</h1><p>Ajukan permintaan barang, pantau antrean persetujuan, dan lihat riwayat permintaan di sini.</p></section>
-      <nav class="portal-tabs" aria-label="Menu Permintaan Barang">
+      <section id="decisionNotices" class="erp-card card" style="margin:12px 0;padding:12px" hidden aria-label="Notifikasi keputusan">
+ <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong>Catatan untuk Permintaan Anda</strong>
+ <button type="button" class="btn btn-outline" data-decision-refresh>Muat Ulang</button></div>
+ <div data-decision-items aria-live="polite"></div>
+</section>
+<nav class="portal-tabs" aria-label="Menu Permintaan Barang">
         <button type="button" id="menuRequestBtn" class="portal-tab active" aria-current="page" aria-controls="portalRequestView" onclick="switchPortalView('request')"><i class="fa-solid fa-file-circle-plus" aria-hidden="true"></i> Buat Permintaan</button>
         <button type="button" id="menuQueueBtn" class="portal-tab" aria-controls="portalQueueView" onclick="switchPortalView('queue')" hidden><i class="fa-solid fa-inbox" aria-hidden="true"></i> Daftar Permintaan</button>
         <button type="button" id="menuHistoryBtn" class="portal-tab" aria-controls="portalHistoryView" onclick="switchPortalView('history')"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> History Permintaan</button>
@@ -756,8 +761,20 @@
     }
   }
 
+  let refreshApplicantDecisions;
   async function tampilkanDashboard() {
     document.getElementById('mainPanel').style.display = 'flex';
+    refreshApplicantDecisions = window.mountDecisionNotices?.({
+      account:sesiUser.username || '',
+      fetchNotices:async()=> (await postPayload({action:'getApplicantDecisionNotices',module:'portal',token:sesiUser.token})).json(),
+      openTicket:async id => {
+        const result = await (await postPayload({action:'getPermintaan',token:sesiUser.token,q:id,page:1,pageSize:10})).json();
+        const ticket = kelompokkanItemTiket(result.data || []).find(row => row.kodeTiket === id);
+        if (!ticket) throw new Error('Tiket tidak ditemukan.');
+        groupedTickets = [ticket, ...groupedTickets.filter(row => row.kodeTiket !== id)];
+        await bukaDetailTiket(id);
+      }
+    });
     const role = String(sesiUser.roleAccess || '').toUpperCase();
     const activeModules = sesiUser.customAccessConfigured ? (Array.isArray(sesiUser.modulesAccess) ? sesiUser.modulesAccess : []) : (role === 'PIC_GUDANG' ? ['stock'] : ['portal','stock','repair','proposal']);
     document.getElementById('moduleStockLink').hidden = activeModules.indexOf('stock') < 0;
@@ -1016,6 +1033,7 @@
         if (draftKey) sessionStorage.removeItem(draftKey);
         document.getElementById('requestDraftStatus').hidden = true;
         batalkanEdit();
+        refreshApplicantDecisions?.(true);
       if (canReviewRequestQueue()) {
           adminQueueLoaded = false;
           muatDaftarPermintaanAdmin(1);
@@ -1157,6 +1175,7 @@
       if (cekSesiBerakhir(json)) return;
       if (json.status !== 'success') throw new Error(json.message || 'Gagal memuat riwayat permintaan.');
       groupedTickets = kelompokkanItemTiket(json.data || []);
+      refreshApplicantDecisions?.();
       filteredTickets = groupedTickets;
       currentPage = Number(json.page || requestedPage);
       historyTotalTickets = Number(json.totalTickets || 0);
@@ -2036,6 +2055,7 @@
 </script>
 
 
+  <script src="decision-notices.js?v=1"></script>
   <script src="transaction-confirm.js?v=3"></script>
 </body>
 </html>
