@@ -4901,6 +4901,7 @@
   }
 
   function invalidateStockAuditResults() {
+    stockAuditRequest++;
     stockAuditLoaded = false;
     document.getElementById('containerStockAudit').innerHTML = '<p style="padding:16px;text-align:center;color:var(--erp-text-muted);">Filter berubah. Pilih Cari Audit untuk menampilkan hasil.</p>';
   }
@@ -4909,26 +4910,43 @@
     document.getElementById('containerKoreksiHistory').innerHTML = '<p style="padding:16px;text-align:center;color:var(--erp-text-muted);">Filter berubah. Pilih Cari Riwayat untuk menampilkan hasil.</p>';
   }
 
-  async function muatStockAudit(force = false) {
+  let stockAuditRequest = 0;
+  async function muatStockAudit(force = false, page = 1) {
     if (!force && !stockAuditLoaded) return false;
     const container = document.getElementById('containerStockAudit');
     const tglAwal = document.getElementById('auditFilterStart').value;
     const tglAkhir = document.getElementById('auditFilterEnd').value;
     const q = document.getElementById('auditFilterSearch').value.trim();
     if (!tglAwal && !tglAkhir && !q) { showToast('Isi minimal satu filter tanggal atau kata kunci audit.', 'error'); return false; }
+    const version = ++stockAuditRequest;
     container.innerHTML = '<p style="padding:16px;text-align:center;color:var(--erp-text-muted);">Memuat jejak audit stok…</p>';
     try {
       const res = await postPayload({
         action: 'getStockAudit', token: sesiUser.token,
-        tglAwal, tglAkhir, q
+        tglAwal, tglAkhir, q, page
       });
       const json = await res.json();
+      if (version !== stockAuditRequest) return false;
       if (cekSesiBerakhir(json)) return;
       if (json.status !== 'success') throw new Error(json.message || 'Gagal memuat audit stok.');
       stockAuditLoaded = true;
       renderStockAuditRows(container, json.data || [], 'Tidak ada catatan audit untuk filter ini.');
+      if (json.totalPages > 1) {
+        const nav = document.createElement('div');
+        nav.className = 'erp-filter-bar';
+        for (const [label, next] of [['Sebelumnya', json.page - 1], ['Berikutnya', json.page + 1]]) {
+          const button = document.createElement('button');
+          button.type = 'button'; button.className = 'btn btn-outline'; button.textContent = label;
+          button.disabled = next < 1 || next > json.totalPages;
+          button.addEventListener('click', () => muatStockAudit(true, next));
+          nav.appendChild(button);
+        }
+        nav.append('Halaman ' + json.page + ' dari ' + json.totalPages + ' · ' + json.total + ' catatan');
+        container.appendChild(nav);
+      }
       return true;
     } catch (error) {
+      if (version !== stockAuditRequest) return false;
       container.innerHTML = `<p style="padding:16px;text-align:center;color:var(--erp-danger);">${escapeHtml(error.message || 'Gagal memuat audit stok.')}</p>`;
       return false;
     }
@@ -5997,6 +6015,6 @@
 </script>
 
 
-  <script src="transaction-confirm.js?v=3"></script>
+  <script src="transaction-confirm.js?v=4"></script>
 </body>
 </html>

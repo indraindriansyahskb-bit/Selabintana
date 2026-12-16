@@ -296,7 +296,7 @@
       }, 180);
     }
 
-    function notify(state, label, detail) {
+    function notify(state, label, detail, lookup) {
       showInActiveLayer();
       if (state === 'success') {
         // Keep sequential uploads and compound saves from stacking success messages.
@@ -314,6 +314,33 @@
       let timer;
       const dismiss = () => { clearTimeout(timer); card.remove(); outcomes.delete(card); };
       close.addEventListener('click', dismiss);
+      if (state === 'unknown' && lookup) {
+        const check = document.createElement('button');
+        check.type = 'button';
+        check.className = 'btn btn-outline';
+        check.dataset.txConfirmControl = '1';
+        check.textContent = 'Cek Status';
+        card.querySelector('div').appendChild(check);
+        check.addEventListener('click', async () => {
+          check.disabled = true;
+          const details = card.querySelector('small');
+          details.textContent = 'Memeriksa ID ' + lookup.id;
+          try {
+            const response = await originalFetch.call(window, lookup.input, {
+              method:'POST', headers:{'Content-Type':'text/plain;charset=UTF-8'},
+              body:JSON.stringify({action:'getStockTransactionStatus', idTransaksi:lookup.id, token:lookup.token})
+            });
+            const data = await response.json();
+            if (data.status !== 'success') throw new Error(data.message || 'Status gagal diperiksa.');
+            const audit = Number(data.audit || 0), journal = Number(data.journal || 0);
+            details.textContent = lookup.id + ' · ' + (audit || journal ?
+              'Catatan ditemukan. ' + audit + ' audit, ' + journal + ' jurnal yang dapat diakses. Cocokkan dengan transaksi Anda.' :
+              'Belum ditemukan catatan yang dapat diakses. Cek kembali sebelum mengulang.');
+          } catch (error) {
+            details.textContent = lookup.id + ' · ' + (error.message || 'Status belum dapat diperiksa.');
+          } finally { check.disabled = false; }
+        });
+      }
       card.appendChild(close);
       outcomes.add(card);
       stack.insertBefore(card, busyCard || null);
@@ -347,7 +374,14 @@
       const settle = (state, detail) => {
         pending.delete(operation);
         updateBusy();
-        notify(state, label, detail);
+        let lookup;
+        if (state === 'unknown' && /^(?:\/stock(?:\.html)?\/?$)/.test(location.pathname)) {
+          try {
+            const payload = JSON.parse(init.body);
+            if (payload.idTransaksi && payload.token) lookup = {input, id:payload.idTransaksi, token:payload.token};
+          } catch (_) {}
+        }
+        notify(state, label, lookup ? lookup.id + ' · ' + detail : detail, lookup);
       };
       const unknown = 'Periksa daftar atau riwayat transaksi sebelum mengulang.';
       return originalFetch.call(window, input, init).then(response => {
