@@ -354,6 +354,20 @@
             <option value="">Semua Urgensi</option><option value="REGULER">Reguler</option><option value="URGENT">Urgent</option><option value="TOP URGENT">Top Urgent</option>
           </select>
         </div>
+        <div id="historyFarmFilterGroup" class="form-group" style="display:none; margin-bottom:0; flex:1; min-width:180px;">
+          <label for="filterFarm">Unit / Farm</label>
+          <select id="filterFarm" onchange="applyFilters()" style="padding:6px 10px; font-size:11px;"><option value="">Semua Unit / Farm</option></select>
+        </div>
+        <div id="historyReceiptFilterGroup" class="form-group" style="display:none; margin-bottom:0; flex:1; min-width:180px;">
+          <label for="filterFarmReceipt">Penerimaan Farm</label>
+          <select id="filterFarmReceipt" onchange="applyFilters()" style="padding:6px 10px; font-size:11px;">
+            <option value="">Semua Penerimaan</option>
+            <option value="BELUM DITERIMA">Belum diterima</option>
+            <option value="DITERIMA SEBAGIAN">Diterima sebagian</option>
+            <option value="DITERIMA LENGKAP">Diterima lengkap</option>
+            <option value="BELUM DISETUJUI">Tidak ada item ACC</option>
+          </select>
+        </div>
         <div>
           <button onclick="exportToExcel()" class="btn btn-success" style="padding:7px 14px; background:#047857; color:#fff; font-size:11px; font-weight:700;"><i class="fa-solid fa-file-excel"></i> Export Excel (.xls)</button>
         </div>
@@ -1183,6 +1197,8 @@
   async function muatRiwayatPermintaan(page = 1) {
     if (historyLoading) { historyPendingPage = page; return; }
     historyLoading = true;
+    document.getElementById('historyFarmFilterGroup').style.display = sesiUser.isAdmin ? '' : 'none';
+    document.getElementById('historyReceiptFilterGroup').style.display = sesiUser.isAdmin ? '' : 'none';
     const statusValue = document.getElementById('filterStatus').value;
     document.querySelectorAll('[data-history-shortcut]').forEach(button => {
       button.setAttribute('aria-pressed', String(historyShortcutStatus(button.dataset.historyShortcut) === statusValue));
@@ -1199,12 +1215,21 @@
         qBarang: document.getElementById('filterNamaBarang').value.trim(),
         statusFilter: document.getElementById('filterStatus').value,
         urgensiFilter: document.getElementById('filterUrgensi').value,
+        farmFilter: sesiUser.isAdmin ? document.getElementById('filterFarm').value : '',
+        farmReceiptFilter: sesiUser.isAdmin ? document.getElementById('filterFarmReceipt').value : '',
         adminBucket: canReviewRequestQueue() ? 'DECIDED' : '',
         page: requestedPage, pageSize: itemsPerPage
       });
       const json = await res.json();
       if (cekSesiBerakhir(json)) return;
       if (json.status !== 'success') throw new Error(json.message || 'Gagal memuat riwayat permintaan.');
+      if (sesiUser.isAdmin && Array.isArray(json.farmOptions)) {
+        const farmSelect = document.getElementById('filterFarm');
+        const selectedFarm = farmSelect.value;
+        farmSelect.replaceChildren(new Option('Semua Unit / Farm', ''));
+        json.farmOptions.forEach(farm => farmSelect.add(new Option(farm, farm)));
+        if (selectedFarm) farmSelect.value = selectedFarm;
+      }
       groupedTickets = kelompokkanItemTiket(json.data || []);
       refreshApplicantDecisions?.();
       filteredTickets = groupedTickets;
@@ -1353,6 +1378,8 @@
         qBarang: document.getElementById('filterNamaBarang').value.trim(),
         statusFilter: document.getElementById('filterStatus').value,
         urgensiFilter: document.getElementById('filterUrgensi').value,
+        farmFilter: sesiUser.isAdmin ? document.getElementById('filterFarm').value : '',
+        farmReceiptFilter: sesiUser.isAdmin ? document.getElementById('filterFarmReceipt').value : '',
         adminBucket: canReviewRequestQueue() ? 'DECIDED' : '',
         exportAll: true
       });
