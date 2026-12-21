@@ -188,8 +188,18 @@
     .stocktake-report-grid .form-group { margin:0; }
     .stocktake-report-grid textarea { width:100%; min-height:82px; padding:9px 12px; border:1px solid var(--erp-border); border-radius:6px; font:inherit; resize:vertical; }
     @media (max-width:640px) { .stocktake-report-grid { grid-template-columns:1fr; } .stocktake-table-wrap { max-height:65vh; } }
+    .stocktake-count-sheet .count-table { table-layout:fixed; }
+    .stocktake-count-sheet .count-table td { height:36px; vertical-align:middle; overflow-wrap:anywhere; }
+    .stocktake-count-sheet .count-signatures { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; margin-top:20px; text-align:center; break-inside:avoid; }
+    .stocktake-count-sheet .count-signature { padding:4px 0; }
+    .stocktake-count-sheet .count-signature span { display:block; height:56px; border-bottom:1px solid #47534a; }
     @media print {
       @page { size: A4 landscape; margin: 12mm; }
+      @page stocktake-count { size: A4 portrait; margin: 12mm; }
+      body.printing-voucher #modalPrintVoucher:has(.stocktake-count-sheet) { position:static !important; page:stocktake-count; }
+      body.printing-voucher .stocktake-count-sheet .count-table thead { display:table-header-group; }
+      body.printing-voucher .stocktake-count-sheet .count-table td { height:9mm; }
+      body.printing-voucher .stocktake-count-sheet .count-signatures { break-inside:avoid; }
       body.printing-voucher > :not(#modalPrintVoucher) { display: none !important; }
       body.printing-voucher * { visibility: hidden !important; }
       body.printing-voucher #modalPrintVoucher, body.printing-voucher #modalPrintVoucher * { visibility: visible !important; }
@@ -4645,7 +4655,7 @@
       const state = String(session.status || 'DRAFT').toUpperCase();
       const badge = state === 'DISETUJUI' ? 'badge-success' : state === 'DIAJUKAN' ? 'badge-info' : state === 'DIBATALKAN' ? 'badge-danger' : 'badge-warning';
       const total = Number(session.jumlahBarang || 0), remaining = Number(session.jumlahBelumDihitung || 0);
-      return `<tr><td class="mono">${escapeHtml(session.idOpname)}</td><td><b>${escapeHtml(session.kodeUnit)}</b><br><small>${escapeHtml(session.kodeGudang)}</small></td><td>${escapeHtml(session.dibuatPada || '-')}</td><td>${escapeHtml(session.waktuClosing || '-')} WIB</td><td><span class="badge ${badge}">${escapeHtml(statusLabels[state] || state)}</span></td><td>${formatNumber(Math.max(0, total - remaining))} / ${formatNumber(total)}<br><small>${formatNumber(remaining)} belum dihitung</small></td><td><b>${formatNumber(session.jumlahSelisih || 0)}</b> barang</td><td><button type="button" class="btn btn-outline btn-sm" onclick="bukaSesiOpname(${inlineArg(session.idOpname)})"><i class="fa-solid fa-arrow-right"></i> Buka sesi</button></td></tr>`;
+      return `<tr><td class="mono">${escapeHtml(session.idOpname)}</td><td><b>${escapeHtml(session.kodeUnit)}</b><br><small>${escapeHtml(session.kodeGudang)}</small></td><td>${escapeHtml(session.dibuatPada || '-')}</td><td>${escapeHtml(session.waktuClosing || '-')} WIB</td><td><span class="badge ${badge}">${escapeHtml(statusLabels[state] || state)}</span></td><td>${formatNumber(Math.max(0, total - remaining))} / ${formatNumber(total)}<br><small>${formatNumber(remaining)} belum dihitung</small></td><td><b>${formatNumber(session.jumlahSelisih || 0)}</b> barang</td><td><button type="button" class="btn btn-outline btn-sm" onclick="bukaSesiOpname(${inlineArg(session.idOpname)})"><i class="fa-solid fa-arrow-right"></i> Buka sesi</button> ${state === 'DIBATALKAN' ? '' : `<button type="button" class="btn btn-outline btn-sm" onclick="cetakFormHitungOpname(${inlineArg(session.idOpname)})"><i class="fa-solid fa-print"></i> Form hitung</button>`}</td></tr>`;
     }).join('')}</tbody></table>`;
   }
 
@@ -4662,6 +4672,7 @@
     const statusLabels = {DRAFT: 'Draft hitung', DIAJUKAN: 'Menunggu persetujuan', DISETUJUI: 'Selesai', DIBATALKAN: 'Dibatalkan'};
     container.innerHTML = `<div class="erp-card"><div class="erp-card-header"><div><div class="erp-card-title">Sesi ${escapeHtml(session.idOpname)}</div><small class="form-hint">${escapeHtml(session.kodeUnit)} / ${escapeHtml(session.kodeGudang)} · Dibuat ${escapeHtml(session.dibuatPada || '-')} · Closing ${escapeHtml(session.waktuClosing || '-')} WIB</small></div><span class="badge ${session.status === 'DISETUJUI' ? 'badge-success' : session.status === 'DIAJUKAN' ? 'badge-info' : 'badge-warning'}">${escapeHtml(statusLabels[session.status] || session.status)}</span></div><div class="erp-card-body">
       <div class="stocktake-kpis"><div class="stocktake-kpi"><span>Total barang</span><b>${formatNumber(session.items.length)}</b></div><div class="stocktake-kpi"><span>Sudah dihitung</span><b id="stocktakeCountedMetric">${formatNumber(counted)}</b></div><div class="stocktake-kpi"><span>Surplus</span><b id="stocktakeSurplusMetric">${formatNumber(surplus)}</b></div><div class="stocktake-kpi"><span>Kurang</span><b id="stocktakeShortageMetric">${formatNumber(shortage)}</b></div></div>
+      ${session.status === 'DIBATALKAN' ? '' : `<div style="display:flex;justify-content:flex-end;margin-bottom:12px;"><button type="button" class="btn btn-outline" onclick="cetakFormHitungOpname(${inlineArg(session.idOpname)})"><i class="fa-solid fa-print"></i> Cetak Form Hitung Fisik</button></div>`}
       <p style="margin:0 0 10px;color:var(--erp-text-muted);font-size:12px;">${editable ? 'Hitung fisik per barang berdasarkan waktu closing sesi. Selisih diperbarui langsung saat angka dimasukkan. Simpan setelah seluruh barang selesai dihitung.' : 'Hasil hitung telah dikunci untuk review. Saldo sistem pembanding berasal dari waktu closing sesi.'}</p>
       <div class="erp-table-responsive stocktake-table-wrap"><table class="erp-table"><thead><tr><th>No.</th><th>Barang</th><th>Saldo sistem</th><th>Saldo fisik</th><th>Selisih fisik − sistem</th><th>Hasil</th></tr></thead><tbody>${session.items.map((item, index) => `<tr><td>${index + 1}</td><td><b>${escapeHtml(item.namaBarang)}</b><br><small class="mono">${escapeHtml(item.kodeBarang)}</small></td><td class="mono">${formatNumber(item.saldoSistem)} ${escapeHtml(item.satuan)}</td><td>${editable ? `<input class="stocktake-physical" data-index="${index}" type="number" min="0" max="1000000000" step="any" inputmode="decimal" value="${item.saldoFisik == null ? '' : Number(item.saldoFisik)}" aria-label="Saldo fisik ${escapeHtml(item.namaBarang)}">` : `<span class="mono">${item.saldoFisik == null ? 'Belum dihitung' : `${formatNumber(item.saldoFisik)} ${escapeHtml(item.satuan)}`}</span>`}</td><td class="mono stocktake-variance" data-variance-index="${index}">${item.selisih == null ? '—' : `${Number(item.selisih) > 0 ? '+' : ''}${formatNumber(item.selisih)} ${escapeHtml(item.satuan)}`}</td><td data-result-index="${index}">${item.selisih == null ? '<span class="badge badge-warning">Belum dihitung</span>' : Math.abs(Number(item.selisih)) <= 0.000001 ? '<span class="badge badge-success">Sesuai</span>' : Number(item.selisih) > 0 ? '<span class="badge badge-info">Surplus</span>' : '<span class="badge badge-danger">Kurang</span>'}</td></tr>`).join('')}</tbody></table></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px;">${editable ? `<button type="button" class="btn btn-primary" onclick="simpanHasilOpname(${inlineArg(session.idOpname)})"><i class="fa-solid fa-floppy-disk"></i> Simpan & Ajukan Review</button>` : ''}${approvable ? `<button type="button" class="btn btn-success" onclick="setujuiHasilOpname(${inlineArg(session.idOpname)})"><i class="fa-solid fa-check"></i> Setujui & Terapkan Koreksi</button>` : ''}${['DRAFT', 'DIAJUKAN'].includes(session.status) ? `<button type="button" class="btn btn-outline" style="color:var(--erp-danger);border-color:#f3c3c3;" onclick="hapusSesiOpname(${inlineArg(session.idOpname)})"><i class="fa-solid fa-trash-can"></i> Hapus sesi</button>` : ''}</div>
@@ -4679,6 +4690,23 @@
         if (next) next.focus();
       });
     });
+  }
+
+  function cetakFormHitungOpname(id) {
+    if (String(sesiUser.roleAccess || '').toUpperCase() !== 'ADMIN') return showToast('Form hitung fisik hanya tersedia untuk ADMIN.', 'error');
+    const session = stocktakeSessions.find(item => String(item.idOpname) === String(id));
+    if (!session || session.status === 'DIBATALKAN' || !Array.isArray(session.items) || !session.items.length) return showToast('Sesi aktif dengan daftar barang tidak ditemukan.', 'error');
+    const rows = session.items.map((item, index) => `<tr><td style="text-align:center">${index + 1}</td><td>${escapeHtml(item.kodeBarang)}</td><td>${escapeHtml(item.namaBarang)}</td><td>${escapeHtml(item.satuan)}</td><td></td><td></td></tr>`).join('');
+    document.getElementById('printVoucherTitle').textContent = 'Form Hitung Fisik Stok Opname';
+    document.getElementById('printVoucherContent').innerHTML = `<article class="stocktake-count-sheet">
+      <header style="text-align:center;border-bottom:2px solid #1b3a26;padding-bottom:10px;"><div style="font-weight:700;">CV. SELABINTANA</div><h1>Form Hitung Fisik Stok Opname</h1></header>
+      <section class="voucher-meta"><div><b>Unit / Farm:</b> ${escapeHtml(session.kodeUnit)}</div><div><b>Gudang:</b> ${escapeHtml(session.kodeGudang)}</div><div style="grid-column:1/-1;overflow-wrap:anywhere;"><b>Nomor sesi:</b> ${escapeHtml(session.idOpname)}</div><div><b>Closing:</b> ${escapeHtml(session.waktuClosing || '-')} WIB</div><div><b>Total barang:</b> ${formatNumber(session.items.length)}</div><div><b>Tanggal hitung:</b> ____________________</div><div><b>Jam hitung:</b> ____________________</div></section>
+      <p>Hitung seluruh barang di lokasi sesuai satuan yang tercantum. Isi angka 0 jika barang tidak tersedia. Catat kondisi, batch, atau temuan lain pada kolom keterangan. Laporkan barang yang belum tercantum kepada PIC Stock Opname.</p>
+      <table class="count-table"><colgroup><col style="width:6%"><col style="width:16%"><col style="width:34%"><col style="width:10%"><col style="width:14%"><col style="width:20%"></colgroup><thead><tr><th>No.</th><th>Kode barang</th><th>Nama barang</th><th>Satuan</th><th>Jumlah fisik</th><th>Keterangan</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="count-signatures">${['PIC Gudang','Farm Head','PIC Stock Opname'].map(label => `<div class="count-signature"><b>${label}</b><span></span>Nama terang</div>`).join('')}</div>
+      <footer style="margin-top:12px;font-size:10px;color:#5e6e64;text-align:right;">Dicetak ${escapeHtml(new Date().toLocaleString('id-ID', {timeZone:'Asia/Jakarta'}))} WIB</footer>
+    </article>`;
+    document.getElementById('modalPrintVoucher').style.display = 'flex';
   }
 
   function perbaruiSelisihOpname(session, input) {
