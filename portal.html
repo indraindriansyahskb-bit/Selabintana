@@ -1020,7 +1020,7 @@
     const btn = document.getElementById('btnSubmit');
     btn.disabled = true; btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> Memproses...";
     const requestUnit = getRequestWarehouseUnit();
-    if (!requestUnit) { showToast('Akun belum terdaftar pada unit/farm. Hubungi ADMIN untuk melengkapi data akun.', 'error'); btn.disabled = false; btn.innerHTML = idTiketEdit ? '<i class="fa-solid fa-save"></i> Simpan Revisi Tiket' : '<i class="fa-solid fa-paper-plane"></i> Submit Tiket Ke Sistem'; return; }
+    if (!requestUnit) { showToast('Akun belum terdaftar pada unit/farm. Hubungi ADMIN untuk melengkapi data akun.', 'error'); btn.disabled = false; btn.innerHTML = idTiketEdit ? '<i class="fa-solid fa-save"></i> Simpan &amp; Kirim Ulang Revisi' : '<i class="fa-solid fa-paper-plane"></i> Submit Tiket Ke Sistem'; return; }
 
     let itemsArr = [];
     document.querySelectorAll('.item-box').forEach(box => {
@@ -1076,7 +1076,7 @@
     const map = Object.create(null);
     (rows || []).forEach(item => {
       if (!map[item.kodeTiket]) map[item.kodeTiket] = {
-        kodeTiket: item.kodeTiket, tglPermintaan: item.tglPermintaan, tglDibutuhkan: item.tglDibutuhkan,
+        kodeTiket: item.kodeTiket, tglPermintaan: item.tglPermintaan, waktuKirimUlangRevisi: item.waktuKirimUlangRevisi || '', tglDibutuhkan: item.tglDibutuhkan,
         pemohon: item.pemohon, unitLokasi: item.unitLokasi, kodeGudang: item.kodeGudang || '', urgensi: item.urgensi,
         keterangan: item.keterangan, statusPermintaan: item.statusPermintaan, catatanAdmin: item.catatanAdmin,
         namaHeadFarm: item.namaHeadFarm || '', namaFarmManager: item.namaFarmManager || '', namaDokterHewan: item.namaDokterHewan || '',
@@ -1134,6 +1134,11 @@
     }
   }
 
+  function revisionResendBadge(ticket) {
+    if (!ticket.waktuKirimUlangRevisi || !['PENDING','PENDING_TEKNISI','PENDING_PURCHASING'].includes(String(ticket.statusPermintaan || '').toUpperCase())) return '';
+    return `<div style="margin-top:6px"><span class="badge badge-revisi">REVISI DIKIRIM ULANG UNIT</span><br><small>${escapeHtml(ticket.waktuKirimUlangRevisi)}</small></div>`;
+  }
+
   function renderDaftarPermintaanAdmin() {
     const tbody = document.getElementById('bodyTabelAdminQueue');
     if (!adminQueueTotalTickets) {
@@ -1159,7 +1164,7 @@
         <td><small class="mono">${escapeHtml(ticket.tglDibutuhkan || '-')}</small></td>
         <td><b>${ticket.items.length} Barang</b></td>
         <td><small style="color:${String(ticket.urgensi).includes('URGENT')?'#b91c1c':''};font-weight:600;">${escapeHtml(ticket.urgensi)}</small></td>
-        <td>${badgeDoc}</td><td><span class="badge badge-pending">${escapeHtml(queueStatus)}</span></td>
+        <td>${badgeDoc}</td><td><span class="badge badge-pending">${escapeHtml(queueStatus)}</span>${revisionResendBadge(ticket)}</td>
         <td><button type="button" class="btn btn-outline btn-sm" onclick="bukaDetailTiket(${inlineArg(ticket.kodeTiket)})"><i class="fa-solid fa-eye"></i> Tinjau</button></td>
       </tr>`;
     }).join('');
@@ -1329,7 +1334,7 @@
         <td><b>${t.items.length} Barang</b></td>
         <td><small style="color:${String(t.urgensi).includes('URGENT')?'red':''}; font-weight:600;">${escapeHtml(t.urgensi)}</small></td>
         <td>${badgeDoc}</td>
-        <td>${badge}<br><small style="color:var(--erp-text-muted);">Tujuan: ${t.tujuanPermintaan === 'TEKNISI' ? 'Admin Teknisi → ADMIN' : 'ADMIN'}</small></td>
+        <td>${badge}${revisionResendBadge(t)}<br><small style="color:var(--erp-text-muted);">Tujuan: ${t.tujuanPermintaan === 'TEKNISI' ? 'Admin Teknisi → ADMIN' : 'ADMIN'}</small></td>
         ${receiptSummary}
         <td>
           <div class="history-row-actions"><button class="btn btn-outline btn-sm" onclick="bukaDetailTiket(${inlineArg(t.kodeTiket)})"><i class="fa-solid fa-eye"></i> Detail</button>${pendingActions}${cancelAction}</div>
@@ -1389,7 +1394,7 @@
       const exportMap = Object.create(null);
       (json.data || []).forEach(item => {
         if (!exportMap[item.kodeTiket]) exportMap[item.kodeTiket] = {
-          kodeTiket: item.kodeTiket, tglPermintaan: item.tglPermintaan, tglDibutuhkan: item.tglDibutuhkan,
+          kodeTiket: item.kodeTiket, tglPermintaan: item.tglPermintaan, waktuKirimUlangRevisi: item.waktuKirimUlangRevisi || '', tglDibutuhkan: item.tglDibutuhkan,
           pemohon: item.pemohon, unitLokasi: item.unitLokasi, kodeGudang: item.kodeGudang || '', urgensi: item.urgensi,
           keterangan: item.keterangan, statusPermintaan: item.statusPermintaan, catatanAdmin: item.catatanAdmin,
           tujuanPermintaan: item.tujuanPermintaan || 'PURCHASING', statusTeknisi: item.statusTeknisi || '',
@@ -2119,7 +2124,7 @@
     document.getElementById('containerItems').innerHTML = ""; itemCounter = 0;
     t.items.forEach(it => tambahItemForm(it));
     updateOvkSignatureVisibility();
-    document.getElementById('btnSubmit').innerHTML = `<i class="fa-solid fa-save"></i> Simpan Revisi Tiket`;
+    document.getElementById('btnSubmit').innerHTML = `<i class="fa-solid fa-save"></i> Simpan &amp; Kirim Ulang Revisi`;
     document.getElementById('btnBatalEdit').style.display = 'block';
     window.scrollTo({ top: 0, behavior: 'smooth' });
     showToast("Silakan edit rincian barang pada form di atas.", "success");
