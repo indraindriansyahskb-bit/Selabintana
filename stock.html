@@ -5145,10 +5145,46 @@
     renderWaybillHistory();
   }
 
-  let centralDispatchData=null, centralDispatchLoading=false;
+  let centralDispatchData=null, centralDispatchLoading=null, centralDispatchLoadedAt=0, centralDispatchGeneration=0;
   const dispatchField=name=>document.getElementById('centralDispatch'+name);
   function replaceDispatchOptions(select,items,placeholder){const old=select.value;select.replaceChildren(new Option(placeholder,''),...items.map(item=>new Option(item.label,item.value)));if([...select.options].some(o=>o.value===old))select.value=old;}
-  async function loadCentralDispatchOptions(open=false){if(centralDispatchLoading)return;centralDispatchLoading=true;try{const response=await postPayload({action:'getCentralDispatchOptions',token:sesiUser.token});const result=await response.json();if(cekSesiBerakhir(result))return;if(result.status!=='success')throw Error(result.message||'Gagal memuat pengiriman');centralDispatchData=result.data;dispatchField('Button').hidden=!centralDispatchData.origins.length;if(open&&centralDispatchData.origins.length){showMutationSection('dispatch');replaceDispatchOptions(dispatchField('Origin'),centralDispatchData.origins.map(o=>({value:JSON.stringify([o.unit,o.warehouse]),label:o.unit+' / '+o.name})),'Pilih gudang asal');if(!dispatchField('Origin').value&&centralDispatchData.origins.length===1)dispatchField('Origin').selectedIndex=1;renderCentralDispatchFarms();}else if(open)showToast('Akun tidak memiliki akses ke Gudang Teknik Sukajaya atau SPF.','error');}catch(error){if(open)showToast(error.message,'error');}finally{centralDispatchLoading=false;}}
+  window.addEventListener('erp:transaction-saved', () => { centralDispatchLoadedAt=0; centralDispatchGeneration++; });
+  async function loadCentralDispatchOptions(open=false){
+    if(open){
+      showMutationSection('dispatch');
+      dispatchField('Submit').disabled=true;
+      dispatchField('ReviewButton').disabled=true;
+      ['Origin','Farm','Ticket','Destination'].forEach(name=>dispatchField(name).disabled=true);
+      dispatchField('Items').replaceChildren();
+      dispatchField('Hint').textContent='Memuat tiket dan stok pengiriman...';
+    }
+    try {
+      if(!centralDispatchData || Date.now()-centralDispatchLoadedAt>20000){
+        if(!centralDispatchLoading){
+          const generation=centralDispatchGeneration;
+          centralDispatchLoading=(async()=>{
+            const response=await postPayload({action:'getCentralDispatchOptions',token:sesiUser.token});
+            const result=await response.json();
+            if(cekSesiBerakhir(result))throw Error('Sesi berakhir.');
+            if(result.status!=='success')throw Error(result.message||'Gagal memuat pengiriman');
+            centralDispatchData=result.data;
+            centralDispatchLoadedAt=generation===centralDispatchGeneration?Date.now():0;
+            dispatchField('Button').hidden=!centralDispatchData.origins.length;
+          })().finally(()=>{centralDispatchLoading=null;});
+        }
+        await centralDispatchLoading;
+      }
+      if(!open || dispatchField('Panel').hidden)return;
+      if(!centralDispatchData.origins.length){showToast('Akun tidak memiliki akses ke Gudang Teknik Sukajaya atau SPF.','error');return;}
+      replaceDispatchOptions(dispatchField('Origin'),centralDispatchData.origins.map(o=>({value:JSON.stringify([o.unit,o.warehouse]),label:o.unit+' / '+o.name})),'Pilih gudang asal');
+      if(!dispatchField('Origin').value&&centralDispatchData.origins.length===1)dispatchField('Origin').selectedIndex=1;
+      ['Origin','Farm','Ticket','Destination'].forEach(name=>dispatchField(name).disabled=false);
+      renderCentralDispatchFarms();
+      dispatchField('ReviewButton').disabled=false;
+    }catch(error){
+      if(open){dispatchField('Hint').textContent='Gagal memuat pilihan. Klik menu untuk mencoba lagi.';showToast(error.message,'error');}
+    }
+  }
   function showMutationSection(section) {
     const sections={
       dispatch:['centralDispatchButton','centralDispatchPanel'],
@@ -5174,7 +5210,7 @@
   function renderCentralDispatchTickets(){const farm=dispatchField('Farm').value;replaceDispatchOptions(dispatchField('Ticket'),dispatchTickets().filter(t=>t.farm===farm).map(t=>({value:t.ticket,label:t.ticket+' · '+t.applicant})),'Pilih tiket ACC');const req=centralDispatchData?.tickets?.find(t=>t.ticket===dispatchField('Ticket').value);replaceDispatchOptions(dispatchField('Destination'),(centralDispatchData?.destinations||[]).filter(d=>d.unit===farm&&(!req||req.items.some(i=>i.sources.some(dispatchOriginMatches)&&(!i.warehouse||i.warehouse===d.warehouse)))).map(d=>({value:d.warehouse,label:d.name+' ('+d.warehouse+')'})),'Pilih gudang farm');renderCentralDispatchItems();}
   function renderCentralDispatchItems(){document.getElementById('centralDispatchDraftReview').hidden=true;const request=centralDispatchData?.tickets?.find(t=>t.ticket===dispatchField('Ticket').value),destination=dispatchField('Destination').value;const items=request&&destination?request.items.filter(i=>i.sources.some(dispatchOriginMatches)&&(!i.warehouse||i.warehouse===destination)):[];dispatchField('Items').innerHTML=items.length?`<table class="erp-table"><thead><tr><th>Item tiket</th><th>Barang</th><th>ACC</th><th>Diterima farm</th><th>Dalam perjalanan</th><th>Sisa kirim</th><th>Stok asal bebas</th><th>Jumlah dikirim</th><th>Batch</th><th>Kedaluwarsa</th></tr></thead><tbody>${items.map(item=>{const sources=item.sources.filter(dispatchOriginMatches),max=Math.min(item.remaining,sources[0].available);return `<tr data-dispatch-item="${item.no}"><td>${item.no}</td><td><b>${escapeHtml(item.name)}</b><br><small>${escapeHtml(item.unit)}</small><select data-dispatch-sku>${sources.map(s=>`<option value="${escapeHtml(s.sku)}" data-available="${s.available}">${escapeHtml(s.sku)}</option>`).join('')}</select></td><td>${formatNumber(item.approved)}</td><td>${formatNumber(item.received)}</td><td>${formatNumber(item.inTransit)}</td><td>${formatNumber(item.remaining)}</td><td data-dispatch-available>${formatNumber(sources[0].available)}</td><td><input data-dispatch-qty type="number" min="0" max="${max}" step="any" placeholder="0" style="width:100px"></td><td><input data-dispatch-batch maxlength="120" placeholder="Opsional" style="min-width:100px"></td><td><input data-dispatch-expiry type="date" style="min-width:145px"></td></tr>`;}).join('')}</tbody></table>`:'<p style="padding:10px;color:var(--erp-text-muted)">Pilih gudang, farm, tiket dan gudang tujuan untuk menampilkan barang tersedia.</p>';dispatchField('Items').querySelectorAll('[data-dispatch-sku]').forEach(select=>select.addEventListener('change',()=>{const tr=select.closest('tr'),item=items.find(i=>String(i.no)===tr.dataset.dispatchItem),available=Number(select.selectedOptions[0].dataset.available);tr.querySelector('[data-dispatch-available]').textContent=formatNumber(available);tr.querySelector('[data-dispatch-qty]').max=Math.min(item.remaining,available);}));dispatchField('Submit').disabled=!items.length;dispatchField('Hint').textContent=items.length?'Isi jumlah untuk barang yang dikirim. Biarkan kosong untuk barang yang belum siap.':'Pilih tiket yang memiliki sisa pengiriman dan stok tersedia.';}
   dispatchField('Origin').addEventListener('change',renderCentralDispatchFarms);dispatchField('Farm').addEventListener('change',renderCentralDispatchTickets);dispatchField('Ticket').addEventListener('change',renderCentralDispatchTickets);dispatchField('Destination').addEventListener('change',renderCentralDispatchItems);
-  dispatchField('Form').addEventListener('submit',async event=>{event.preventDefault();if(!dispatchField('Origin').value)return;const [originUnit,originWarehouse]=JSON.parse(dispatchField('Origin').value),items=[...dispatchField('Items').querySelectorAll('[data-dispatch-item]')].map(tr=>({no:Number(tr.dataset.dispatchItem),sku:tr.querySelector('[data-dispatch-sku]').value,quantity:Number(tr.querySelector('[data-dispatch-qty]').value),batch:tr.querySelector('[data-dispatch-batch]').value.trim(),expiry:tr.querySelector('[data-dispatch-expiry]').value})).filter(i=>i.quantity>0);if(!items.length)return showToast('Isi jumlah barang yang akan dikirim.','error');const payload={action:'createCentralDispatch',ticket:dispatchField('Ticket').value,originUnit,originWarehouse,destinationWarehouse:dispatchField('Destination').value,driver:dispatchField('Driver').value.trim(),vehicle:dispatchField('Vehicle').value.trim(),note:dispatchField('Note').value.trim(),items},key='central-dispatch-'+sesiUser.username,signature=JSON.stringify(payload);let previous;try{previous=JSON.parse(sessionStorage.getItem(key)||'null');}catch(_){}if(previous&&previous.signature!==signature)return showToast('Pengiriman sebelumnya belum dipastikan. Periksa riwayat surat jalan dan ulangi rincian yang sama.','error');if(!confirm('Simpan surat jalan dan potong stok gudang asal sekarang?'))return;payload.operationId=previous?.id||(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2));sessionStorage.setItem(key,JSON.stringify({signature,id:payload.operationId}));dispatchField('Submit').disabled=true;try{const response=await postPayload({...payload,token:sesiUser.token});const result=await response.json();if(cekSesiBerakhir(result))return;if(result.status!=='success'){if(result.code==='VALIDATION')sessionStorage.removeItem(key);throw Error(result.message);}sessionStorage.removeItem(key);document.getElementById('centralDispatchDraftReview').hidden=true;showToast(result.message);await muatPendingTransfers();reviewSuratJalanPusat(result.suratJalan);void Promise.allSettled([muatMasterStokBarang(),muatJurnalTransaksiBarang(),loadCentralDispatchOptions(false)]);}catch(error){showToast(error.message||'Pengiriman belum dapat dipastikan. Jangan kirim ulang dengan rincian berbeda.','error');}finally{dispatchField('Submit').disabled=false;}});
+  dispatchField('Form').addEventListener('submit',async event=>{event.preventDefault();if(!dispatchField('Origin').value)return;const [originUnit,originWarehouse]=JSON.parse(dispatchField('Origin').value),items=[...dispatchField('Items').querySelectorAll('[data-dispatch-item]')].map(tr=>({no:Number(tr.dataset.dispatchItem),sku:tr.querySelector('[data-dispatch-sku]').value,quantity:Number(tr.querySelector('[data-dispatch-qty]').value),batch:tr.querySelector('[data-dispatch-batch]').value.trim(),expiry:tr.querySelector('[data-dispatch-expiry]').value})).filter(i=>i.quantity>0);if(!items.length)return showToast('Isi jumlah barang yang akan dikirim.','error');const payload={action:'createCentralDispatch',ticket:dispatchField('Ticket').value,originUnit,originWarehouse,destinationWarehouse:dispatchField('Destination').value,driver:dispatchField('Driver').value.trim(),vehicle:dispatchField('Vehicle').value.trim(),note:dispatchField('Note').value.trim(),items},key='central-dispatch-'+sesiUser.username,signature=JSON.stringify(payload);let previous;try{previous=JSON.parse(sessionStorage.getItem(key)||'null');}catch(_){}if(previous&&previous.signature!==signature)return showToast('Pengiriman sebelumnya belum dipastikan. Periksa riwayat surat jalan dan ulangi rincian yang sama.','error');if(!confirm('Simpan surat jalan dan potong stok gudang asal sekarang?'))return;payload.operationId=previous?.id||(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2));sessionStorage.setItem(key,JSON.stringify({signature,id:payload.operationId}));dispatchField('Submit').disabled=true;try{const response=await postPayload({...payload,token:sesiUser.token});const result=await response.json();if(cekSesiBerakhir(result))return;if(result.status!=='success'){if(result.code==='VALIDATION')sessionStorage.removeItem(key);throw Error(result.message);}sessionStorage.removeItem(key);centralDispatchLoadedAt=0;centralDispatchGeneration++;document.getElementById('centralDispatchDraftReview').hidden=true;showToast(result.message);await muatPendingTransfers();reviewSuratJalanPusat(result.suratJalan);void Promise.allSettled([muatMasterStokBarang(),muatJurnalTransaksiBarang(),loadCentralDispatchOptions(false)]);}catch(error){showToast(error.message||'Pengiriman belum dapat dipastikan. Jangan kirim ulang dengan rincian berbeda.','error');}finally{dispatchField('Submit').disabled=false;}});
   function voucherMetaLine(label,value) {
     return '<div class="voucher-meta-line"><b>'+escapeHtml(label)+'</b><span>:</span><span>'+escapeHtml(value||'-')+'</span></div>';
   }
@@ -6158,6 +6194,6 @@
 </script>
 
 
-  <script src="transaction-confirm.js?v=6"></script>
+  <script src="transaction-confirm.js?v=7"></script>
 </body>
 </html>

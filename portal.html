@@ -1081,7 +1081,7 @@
         keterangan: item.keterangan, statusPermintaan: item.statusPermintaan, catatanAdmin: item.catatanAdmin,
         namaHeadFarm: item.namaHeadFarm || '', namaFarmManager: item.namaFarmManager || '', namaDokterHewan: item.namaDokterHewan || '',
         tujuanPermintaan: item.tujuanPermintaan || 'PURCHASING', statusTeknisi: item.statusTeknisi || '',
-        catatanTeknisi: item.catatanTeknisi || '', namaTeknisi: item.namaTeknisi || '', jabatanTeknisi: item.jabatanTeknisi || '', waktuAccTeknisi: item.waktuAccTeknisi || '',
+        catatanTeknisi: item.catatanTeknisi || '', namaTeknisi: item.namaTeknisi || '', jabatanTeknisi: item.jabatanTeknisi || '', waktuAccTeknisi: item.waktuAccTeknisi || '', usernameAdminAcc: item.usernameAdminAcc || '', waktuAccAdmin: item.waktuAccAdmin || '',
         versiDokumen: item.versiDokumen || [], dokumenPdf: item.dokumenPdf || '', dokumenUnitUrl: item.dokumenUnitUrl || '', dokumenTeknisiUrl: item.dokumenTeknisiUrl || '',
         canEdit: Boolean(item.canEdit),
         canUploadUnitDocument: Boolean(item.canUploadUnitDocument), items: []
@@ -1398,7 +1398,7 @@
           pemohon: item.pemohon, unitLokasi: item.unitLokasi, kodeGudang: item.kodeGudang || '', urgensi: item.urgensi,
           keterangan: item.keterangan, statusPermintaan: item.statusPermintaan, catatanAdmin: item.catatanAdmin,
           tujuanPermintaan: item.tujuanPermintaan || 'PURCHASING', statusTeknisi: item.statusTeknisi || '',
-          namaTeknisi: item.namaTeknisi || '', waktuAccTeknisi: item.waktuAccTeknisi || '', items: []
+          namaTeknisi: item.namaTeknisi || '', waktuAccTeknisi: item.waktuAccTeknisi || '', usernameAdminAcc: item.usernameAdminAcc || '', waktuAccAdmin: item.waktuAccAdmin || '', items: []
         };
         exportMap[item.kodeTiket].items.push(item);
       });
@@ -1982,8 +1982,8 @@
     const isTechTarget = String(t.tujuanPermintaan || 'PURCHASING').toUpperCase() === 'TEKNISI';
     const isOvkTicket = (t.items || []).some(item => isOvkCategory(item.kategori, item.namaBarang));
     const techSigned = isTechTarget && String(t.statusTeknisi || '').toUpperCase() === 'ACC';
-    const techSignature = isTechTarget ? `<td class="sig-cell"><div class="sig-title">KEPALA TEKNISI</div>${techSigned ? `<div class="sig-status">ACC · ${escapeHtml(t.waktuAccTeknisi || '')}</div>` : ''}<div class="sig-line"></div><div class="sig-name">( A Silvado )</div></td>` : '';
-    const vetSignature = isOvkTicket ? `<td class="sig-cell"><div class="sig-title">DOKTER HEWAN</div><div class="sig-line"></div><div class="sig-name">(${escapeHtml(t.namaDokterHewan || '.......................')})</div></td>` : '';
+    const techSignature = isTechTarget ? `<td class="sig-cell"><div class="sig-title">KEPALA TEKNISI</div>${techSigned ? `<div class="sig-status">ACC · ${escapeHtml(t.waktuAccTeknisi || '')}</div>` : ''}<div class="sig-line"></div><div class="sig-name">(${escapeHtml(t.namaTeknisi || 'A Silvado')})</div>${techSigned?documentStampHtml(t.kodeTiket+'-ACC-TEKNISI',t.namaTeknisi,t.waktuAccTeknisi):documentStampHtml('','','','Menunggu ACC')}</td>` : '';
+    const vetSignature = isOvkTicket ? `<td class="sig-cell"><div class="sig-title">DOKTER HEWAN</div><div class="sig-line"></div><div class="sig-name">(${escapeHtml(t.namaDokterHewan || '.......................')})</div>${documentStampHtml('','','','Tanda tangan manual')}</td>` : '';
     let printWin = window.open('', '_blank');
     if (!printWin) return showToast('Izinkan pop-up untuk mencetak formulir permintaan.', 'error');
     printWin.document.write('<!DOCTYPE html><html lang="id"><meta charset="UTF-8"><title>Menyiapkan cetakan</title><body style="font:14px Arial;padding:32px;color:#334155">Menyiapkan formulir dan lampiran foto untuk dicetak…</body></html>');
@@ -2054,12 +2054,12 @@
          <div class="info-box"><div class="info-col"><div class="info-row"><div class="info-label">Pemohon</div><div class="info-val">: ${escapeHtml(t.pemohon)}</div></div><div class="info-row"><div class="info-label">Unit / Farm</div><div class="info-val">: ${escapeHtml(t.unitLokasi)}</div></div><div class="info-row"><div class="info-label">Urgensi</div><div class="info-val">: ${escapeHtml(t.urgensi)}</div></div></div><div class="info-col"><div class="info-row"><div class="info-label">Tgl Diminta</div><div class="info-val">: ${escapeHtml(t.tglPermintaan.split(' ')[0])}</div></div><div class="info-row"><div class="info-label">Dibutuhkan</div><div class="info-val">: ${escapeHtml(t.tglDibutuhkan)}</div></div></div></div>
         <table><thead><tr><th>KODE BARANG</th><th>NAMA BARANG</th><th>JUMLAH</th><th>SUPPLIER</th><th>KETERANGAN</th></tr></thead><tbody>${htmlItems}</tbody></table>
         <table class="sig-table"><tr>
-          <td class="sig-cell"><div class="sig-title">PEMOHON</div><div class="sig-line"></div><div class="sig-name">(${escapeHtml(t.pemohon)})</div></td>
+          <td class="sig-cell"><div class="sig-title">PEMOHON</div><div class="sig-line"></div><div class="sig-name">(${escapeHtml(t.pemohon)})</div>${documentStampHtml(t.kodeTiket+'-PEMOHON',t.pemohon,t.waktuKirimUlangRevisi||t.tglPermintaan)}</td>
           ${vetSignature}
-          <td class="sig-cell"><div class="sig-title">HEAD FARM</div><div class="sig-line"></div><div class="sig-name">(${escapeHtml(t.namaHeadFarm || '.......................')})</div></td>
-          <td class="sig-cell"><div class="sig-title">FARM MANAGER</div><div class="sig-line"></div><div class="sig-name">(${escapeHtml(t.namaFarmManager || '.......................')})</div></td>
+          <td class="sig-cell"><div class="sig-title">HEAD FARM</div><div class="sig-line"></div><div class="sig-name">(${escapeHtml(t.namaHeadFarm || '.......................')})</div>${documentStampHtml('','','','Tanda tangan manual')}</td>
+          <td class="sig-cell"><div class="sig-title">FARM MANAGER</div><div class="sig-line"></div><div class="sig-name">(${escapeHtml(t.namaFarmManager || '.......................')})</div>${documentStampHtml('','','','Tanda tangan manual')}</td>
           ${techSignature}
-          <td class="sig-cell"><div class="sig-title">GENERAL MANAGER</div><div class="sig-line"></div><div class="sig-name">( Drh. Titin Idayati )</div></td>
+          <td class="sig-cell"><div class="sig-title">GENERAL MANAGER</div><div class="sig-line"></div><div class="sig-name">( Drh. Titin Idayati )</div>${t.waktuAccAdmin&&['ACC','ACC_SEBAGIAN','DIPROSES','SEBAGIAN_TERPENUHI','SELESAI'].includes(String(t.statusPermintaan).toUpperCase())?documentStampHtml(t.kodeTiket+'-ACC-ADMIN',t.usernameAdminAcc,t.waktuAccAdmin):documentStampHtml('','','','Menunggu ACC')}</td>
         </tr></table>
         </main>
         ${printPhotos ? `<section class="print-page photo-page"><h2>Lampiran Foto Barang — ${escapeHtml(t.kodeTiket)}</h2><div class="photo-grid">${printPhotos}</div></section>` : ''}
@@ -2148,6 +2148,6 @@
 
 
   <script src="decision-notices.js?v=3"></script>
-  <script src="transaction-confirm.js?v=5"></script>
+  <script src="transaction-confirm.js?v=7"></script>
 </body>
 </html>

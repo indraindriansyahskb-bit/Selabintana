@@ -224,6 +224,7 @@
   function installTransactionFeedback() {
     const originalFetch = window.fetch;
     if (typeof originalFetch !== 'function') return;
+    const readLabels = {getCentralDispatchOptions: 'Memuat tiket dan stok pengiriman', getPendingTransfers: 'Memuat antrean mutasi', getStokBarang: 'Memuat data stok', getMasterBarang: 'Memuat master barang', getRiwayat: 'Memuat riwayat permintaan'};
     const excluded = /^(get|validate|login|logout|check|list|load|search|refresh|verify|export|download)/i;
     const actionLabels = {
       prosesPenerimaanBarang: 'Penerimaan barang', prosesPemakaianBarang: 'Pemakaian barang',
@@ -294,7 +295,7 @@
         busyCard = makeCard('busy', 'Sedang diproses', [...pending.values()][0]);
         stack.appendChild(busyCard);
         updateBusy();
-      }, 180);
+      }, 60);
     }
 
     function notify(state, label, detail, lookup) {
@@ -356,25 +357,28 @@
     }
 
     function transactionAction(input, init) {
-      if (!init || String(init.method || '').toUpperCase() !== 'POST' || typeof init.body !== 'string') return '';
+      
       try {
         const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url, location.href);
         if (url.hostname !== 'script.google.com' || !url.pathname.startsWith('/macros/s/')) return '';
-        const match = init.body.match(/"action"\s*:\s*"([A-Za-z][A-Za-z0-9_]*)"/);
-        return match && !excluded.test(match[1]) ? match[1] : '';
+        const match = typeof init?.body === 'string' && init.body.match(/"action"\s*:\s*"([A-Za-z][A-Za-z0-9_]*)"/);
+        return match ? match[1] : url.searchParams.get('action') || '';
       } catch (_) { return ''; }
     }
 
     window.fetch = function (input, init) {
       const action = transactionAction(input, init);
       if (!action) return originalFetch.call(window, input, init);
-      const label = actionLabels[action] || 'Transaksi';
+      const readOnly = excluded.test(action);
+      const label = readOnly ? (readLabels[action] || 'Memuat data, mohon tunggu') : (actionLabels[action] || 'Transaksi');
       const operation = Symbol(action);
       pending.set(operation, label);
       updateBusy();
       const settle = (state, detail) => {
         pending.delete(operation);
         updateBusy();
+        if (readOnly) return;
+        if (state === 'success') window.dispatchEvent(new CustomEvent('erp:transaction-saved', {detail: {action}}));
         let lookup;
         if (state === 'unknown' && /^(?:\/stock(?:\.html)?\/?$)/.test(location.pathname)) {
           try {
@@ -387,6 +391,16 @@
       const unknown = 'Periksa daftar atau riwayat transaksi sebelum mengulang.';
       return originalFetch.call(window, input, init).then(response => {
         try {
+          if (readOnly) {
+            const parseJson = response.json.bind(response);
+            const parseText = response.text.bind(response);
+            const finish = () => { if (pending.delete(operation)) updateBusy(); };
+            response.json = () => parseJson().finally(finish);
+            response.text = () => parseText().finally(finish);
+            // A caller that does not consume the response must not leave a permanent indicator.
+            setTimeout(finish, 15000);
+            return response;
+          }
           response.clone().json().then(result => {
             if (response.ok && result?.status === 'success') settle('success', result.message);
             else if (result?.status === 'error') settle('error', result.message || 'Periksa isian formulir.');
@@ -399,8 +413,28 @@
         throw error;
       });
     };
+    let navigationOperation;
+    document.addEventListener('click', event => {
+      const link = event.target.closest?.('a[href]');
+      if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.download || (link.target && link.target !== '_self')) return;
+      const target = new URL(link.href, location.href);
+      if (target.origin !== location.origin || target.pathname === location.pathname) return;
+      if (navigationOperation) pending.delete(navigationOperation);
+      const operation = navigationOperation = Symbol('navigation');
+      pending.set(operation, 'Membuka halaman');
+      updateBusy();
+      setTimeout(() => { if (pending.delete(operation)) updateBusy(); }, 15000);
+    });
+    window.addEventListener('pageshow', () => { if (navigationOperation) pending.delete(navigationOperation); updateBusy(); });
     window.transactionFeedbackInstalled = true;
   }
 
   installTransactionFeedback();
 })();
+
+// Shared document evidence rendered from a persisted transaction or decision.
+window.documentStampHtml = function(id, actor, time, pendingLabel) {
+  const escape = value => String(value == null ? '' : value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  if (!id || !time) return '<div style="font:10px/1.35 Arial,sans-serif;color:#64748b;margin-top:4px">'+escape(pendingLabel||'Belum tercatat di sistem')+'</div>';
+  return '<div style="font:10px/1.35 Arial,sans-serif;color:#24583d;margin-top:4px;overflow-wrap:anywhere"><b>ID: '+escape(id)+'</b><br>'+escape(actor||'-')+'<br>'+escape(time)+' WIB</div>';
+};

@@ -72,7 +72,7 @@
   async function start(){try{const raw=sessionStorage.getItem(SESSION_KEY);session=raw?JSON.parse(raw):null;if(!session||!session.token){location.replace('index.html');return}const token=session.token;const check=await get('validateSession');if(check.status!=='success'||!check.userData){sessionStorage.removeItem(SESSION_KEY);location.replace('index.html');return}session={...check.userData,token};if(String(session.roleAccess||'').toUpperCase()!=='ADMIN'&&!session.isAdmin){location.replace('index.html');return}$('userInfo').textContent=`${session.nama||session.username} · ADMIN`;renderFields();await loadHistory()}catch(error){toast(error.message||'Sesi admin tidak dapat diperiksa.',true)}}
   start();
 </script>
-  <script src="transaction-confirm.js?v=5"></script>
+  <script src="transaction-confirm.js?v=7"></script>
 </body>
 </html>
 
