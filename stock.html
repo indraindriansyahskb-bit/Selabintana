@@ -507,10 +507,11 @@
                 <select id="masterKandangFarm" required onchange="renderMasterKandang()"><option value="">Pilih Farm</option></select>
               </div>
               <div class="erp-filter-group" style="flex:1;min-width:180px;">
-                <label for="masterKandangName">Nama kandang</label>
-                <input id="masterKandangName" type="text" maxlength="120" placeholder="Contoh: Kandang A1" required>
+                <label for="masterKandangName">Nama kandang (satu nama per baris)</label>
+                <textarea id="masterKandangName" rows="4" maxlength="6050" placeholder="HH 01&#10;HH 02&#10;HH 03" required aria-describedby="masterKandangHint" style="width:100%;min-height:90px;resize:vertical;padding:10px;border:1px solid #b9ccbf;border-radius:6px;font:inherit"></textarea>
+                <small id="masterKandangHint" aria-live="polite">Masukkan hingga 50 kandang sekaligus, satu nama setiap baris.</small>
               </div>
-              <button type="submit" id="masterKandangSave" class="btn btn-primary" disabled><i class="fa-solid fa-plus"></i> Tambah Kandang</button>
+              <button type="submit" id="masterKandangSave" class="btn btn-primary" disabled><i class="fa-solid fa-plus"></i> Simpan Kandang</button>
             </form>
             <div id="masterKandangList" class="erp-table-responsive" aria-live="polite"></div>
           </div>
@@ -2363,7 +2364,32 @@
     }
   }
 
+  function masterKandangInputNames() {
+    return document.getElementById('masterKandangName').value.split(/\r?\n/).map(name=>name.trim().replace(/\s+/g,' ')).filter(Boolean);
+  }
+  function masterKandangInputError(names, farm) {
+    if(!names.length)return 'Isi minimal satu nama kandang.';
+    if(names.length>50)return 'Maksimal 50 kandang dalam sekali simpan.';
+    if(names.some(name=>name.length>120))return 'Setiap nama kandang maksimal 120 karakter.';
+    const existing=new Set(masterKandangRows.filter(row=>row.kodeUnit===farm).map(row=>row.namaKandang.trim().replace(/\s+/g,' ').toUpperCase()));
+    const seen=new Set(), duplicates=new Set();
+    names.forEach(name=>{
+      const key=name.toUpperCase();
+      if(existing.has(key)||seen.has(key))duplicates.add(name);
+      seen.add(key);
+    });
+    return duplicates.size?'Nama kandang sudah ada atau berulang: '+[...duplicates].join(', '):'';
+  }
+  function updateMasterKandangHint() {
+    const names=masterKandangInputNames(), farm=document.getElementById('masterKandangFarm').value;
+    const hint=document.getElementById('masterKandangHint');
+    const error=names.length?masterKandangInputError(names,farm):'';
+    hint.textContent=error||(names.length?names.length+' kandang siap ditambahkan.':'Masukkan hingga 50 kandang sekaligus, satu nama setiap baris.');
+    hint.style.color=error?'#a52d2d':'';
+  }
+  document.getElementById('masterKandangName').addEventListener('input',updateMasterKandangHint);
   function renderMasterKandang() {
+    updateMasterKandangHint();
     const farm = document.getElementById('masterKandangFarm').value;
     const list = document.getElementById('masterKandangList');
     const rows = masterKandangRows.filter(row => row.kodeUnit === farm)
@@ -2413,18 +2439,19 @@
     const save = document.getElementById('masterKandangSave');
     const reload = document.getElementById('masterKandangReload');
     if (save.disabled) return;
-    const namaKandang = name.value.trim();
-    if (!namaKandang) return showToast('Isi nama kandang.', 'error');
+    const namaKandangList = masterKandangInputNames();
+    const validationError = masterKandangInputError(namaKandangList, farm.value);
+    if (validationError) return showToast(validationError, 'error');
     farm.disabled = name.disabled = save.disabled = reload.disabled = true;
     try {
-      const res = await postPayload({action: 'addMasterKandang', token: sesiUser.token, kodeUnit: farm.value, namaKandang});
+      const res = await postPayload({action: 'addMasterKandang', token: sesiUser.token, kodeUnit: farm.value, namaKandangList});
       const json = await res.json();
       if (cekSesiBerakhir(json)) return;
       if (json.status !== 'success') throw new Error(json.message || 'Gagal menyimpan kandang.');
       masterKandangRows = json.data;
       name.value = '';
       renderMasterKandang();
-      showToast('Kandang ditambahkan.', 'success');
+      showToast(json.message || namaKandangList.length+' kandang ditambahkan.', 'success');
     } catch (error) {
       showToast(error.message || 'Gagal menyimpan kandang.', 'error');
     } finally {
