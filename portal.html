@@ -423,6 +423,7 @@
   </div>
 </div>
 
+<script src="monthly-request-recap.js?v=1"></script>
 <script>
   const GAS_URL = "https://script.google.com/macros/s/AKfycbx_tuIlCd-_n3PMtmv-_hPP4QrbGfPVYzk4tN33WinGtA8fyhe19uwXg6oS7v9jnm9yZw/exec";
 
@@ -712,6 +713,7 @@
         return;
       }
       sesiUser = Object.assign({}, saved, result.userData, {token: saved.token, expiresAt: saved.expiresAt});
+      window.monthlyRequestRecap = mountMonthlyRequestRecap({role:sesiUser.roleAccess,module:'Barang',nav:'.portal-tabs',panels:['portalRequestView', 'portalQueueView', 'portalHistoryView'],request:async payload => (await postPayload({...payload, token:sesiUser.token})).json(),buttonClass:'portal-tab',onOpen:()=>switchPortalView('recap')});
       sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(sesiUser));
       if (sesiUser.customAccessConfigured && (!Array.isArray(sesiUser.modulesAccess) || sesiUser.modulesAccess.indexOf('portal') < 0)) { location.replace('index.html'); return; }
       if (sesiUser.isPicGudang || sesiUser.roleAccess === 'PIC_GUDANG') {
@@ -751,6 +753,8 @@
   document.addEventListener('pointerdown',event=>{if(event.target!==itemSuggestInput&&!itemSuggestPopup.contains(event.target))tutupSaranNamaBarang();});window.addEventListener('resize',posisikanSaranNamaBarang);window.addEventListener('scroll',posisikanSaranNamaBarang,true);
 
   function switchPortalView(view) { tutupModal();
+    if(view==='recap' && window.monthlyRequestRecap?.open()){document.getElementById('portalPageTitle').textContent='Rekap Bulanan Permintaan Barang';return;}
+    window.monthlyRequestRecap?.close();
     if (view === 'queue' && !canReviewRequestQueue()) view = isPortalApprovalOnly() ? 'history' : 'request';
     if (view === 'request' && isPortalApprovalOnly()) view = 'history';
     const showHistory = view === 'history';
