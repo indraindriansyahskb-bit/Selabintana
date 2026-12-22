@@ -115,3 +115,50 @@
 @media print {
   .app-ui :is(#toast, #toastWrap, #toast-container, #transactionProgress, .tx-feedback-stack, .tx-confirm-overlay) { display: none !important; }
 }
+
+/* Navigation and form controls shared by every operational module. */
+@media screen {
+  .app-ui :is(.stock-section-nav,.portal-tabs,.tabs,.admin-management-tabs,.report-tabs,.module-submenu) {
+    display:flex;align-items:center;flex-wrap:wrap;gap:4px;
+    width:100%;max-width:100%;margin:0 0 14px;padding:7px;
+    border:1px solid var(--ui-border);border-radius:10px;background:#fff;
+    box-sizing:border-box;box-shadow:none;
+  }
+  .app-ui .stock-section-nav ul {
+    display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin:0;padding:0;width:100%;list-style:none;
+  }
+  .app-ui :is(.stock-section-nav,.portal-tabs,.tabs,.admin-management-tabs,.report-tabs,.module-submenu) button {
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;
+    flex:0 0 auto;min-height:36px;width:auto;padding:7px 10px;margin:0;
+    border:1px solid #d1e0d5;border-radius:6px;background:#fff;color:var(--ui-primary);
+    font:600 12px/1.4 var(--ui-font);text-align:left;white-space:nowrap;box-shadow:none;cursor:pointer;
+  }
+  .app-ui :is(.stock-section-nav,.portal-tabs,.tabs,.admin-management-tabs,.report-tabs,.module-submenu) button i {
+    font-size:12px;margin:0;line-height:1;
+  }
+  .app-ui :is(.stock-section-nav,.portal-tabs,.tabs,.admin-management-tabs,.report-tabs,.module-submenu) button:hover {
+    background:#f1f7f1;border-color:#bed4c3;color:#244d38;
+  }
+  .app-ui :is(.stock-section-nav,.portal-tabs,.tabs,.admin-management-tabs,.report-tabs,.module-submenu) button:is(.active,[aria-selected="true"],[aria-current="true"],[aria-current="page"],[aria-pressed="true"]) {
+    background:var(--ui-active);border-color:#cbded0;color:#244d38;box-shadow:inset 0 -2px 0 #5d8e71;
+  }
+  .app-ui #correctionModeControls button.btn-primary {
+    background:var(--ui-active);border-color:#cbded0;color:#244d38;box-shadow:inset 0 -2px 0 #5d8e71;
+  }
+  .app-ui :is(.erp-filter-group,.form-group,.field) > :is(input:not([type]),input[type="text"],input[type="search"],input[type="number"],input[type="date"],input[type="datetime-local"],select),
+  .app-ui #centralDispatchItems :is(input,select) {
+    box-sizing:border-box;width:100%;min-height:38px;padding:8px 11px;
+    border:1px solid #c4d7ca;border-radius:6px;background:#fff;color:var(--ui-ink);
+    font:400 12px/1.4 var(--ui-font);
+  }
+  .app-ui :is(.erp-filter-group,.form-group,.field) > :is(input,select):disabled { background:#f3f6f4;color:#66776c; }
+  .app-ui #centralDispatchItems select { min-width:130px; }
+  .app-ui #centralDispatchItems input[data-dispatch-qty] { width:100px; }
+  .app-ui #centralDispatchItems input[data-dispatch-batch] { min-width:130px; }
+  .app-ui #centralDispatchItems input[data-dispatch-expiry] { min-width:145px; }
+  @media(max-width:620px) {
+    .app-ui :is(.stock-section-nav,.portal-tabs,.tabs,.admin-management-tabs,.report-tabs,.module-submenu),
+    .app-ui .stock-section-nav ul { flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin; }
+    .app-ui .stock-section-nav ul { min-width:0; }
+  }
+}
