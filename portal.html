@@ -1082,7 +1082,7 @@
         namaHeadFarm: item.namaHeadFarm || '', namaFarmManager: item.namaFarmManager || '', namaDokterHewan: item.namaDokterHewan || '',
         tujuanPermintaan: item.tujuanPermintaan || 'PURCHASING', statusTeknisi: item.statusTeknisi || '',
         catatanTeknisi: item.catatanTeknisi || '', namaTeknisi: item.namaTeknisi || '', jabatanTeknisi: item.jabatanTeknisi || '', waktuAccTeknisi: item.waktuAccTeknisi || '',
-        dokumenPdf: item.dokumenPdf || '', dokumenUnitUrl: item.dokumenUnitUrl || '', dokumenTeknisiUrl: item.dokumenTeknisiUrl || '',
+        versiDokumen: item.versiDokumen || [], dokumenPdf: item.dokumenPdf || '', dokumenUnitUrl: item.dokumenUnitUrl || '', dokumenTeknisiUrl: item.dokumenTeknisiUrl || '',
         canEdit: Boolean(item.canEdit),
         canUploadUnitDocument: Boolean(item.canUploadUnitDocument), items: []
       };
@@ -1687,6 +1687,7 @@
     html = `<section class="erp-filter-bar" aria-label="Status dokumen"><div><b>Dokumen Tiket</b><p>${escapeHtml(documentText)}</p></div>
       <div><button type="button" class="btn btn-outline" onclick="cetakStruk(${inlineArg(t.kodeTiket)})"><i class="fa-solid fa-print"></i> Cetak Formulir${revisiBaru ? ' Terbaru' : ''}</button>
       ${documentStage ? `<button type="button" class="btn btn-primary" data-tx-skip onclick="document.getElementById('filePdfInput_${documentStage}').click()">Pilih PDF Bertanda Tangan</button>` : ''}</div></section>` + html;
+    if(t.versiDokumen?.length)html+=`<details style="margin:12px 0;padding:12px;border:1px solid var(--erp-border-light)"><summary><b>Riwayat versi dokumen (${t.versiDokumen.length})</b></summary><table class="erp-table"><thead><tr><th>Versi</th><th>Tahap</th><th>Dokumen</th><th>Waktu</th><th>Status</th></tr></thead><tbody>${t.versiDokumen.map(v=>`<tr><td>${escapeHtml(v.versi)}</td><td>${escapeHtml(v.tahap)}</td><td>${safePdfUrl(v.url)?`<a href="${escapeHtml(safePdfUrl(v.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(v.nama)}</a>`:escapeHtml(v.nama)}<br><small>${escapeHtml(v.pengunggah)}</small></td><td>${escapeHtml(v.waktu)}</td><td>${escapeHtml(v.status)}</td></tr>`).join('')}</tbody></table></details>`;
     document.getElementById('mdlBody').innerHTML = html;
     document.querySelectorAll('#mdlBody input[type="file"][id^="filePdfInput_"]').forEach(input => {
       input.addEventListener('change', () => {

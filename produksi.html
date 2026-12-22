@@ -51,22 +51,151 @@
   .basic-grid td input:focus-visible { outline-offset: -3px; background: white; }
   small { color: #4b6356; }
   #productionAlert { color: #a02222; }
+  .breeder-dashboard { margin:0 0 22px; border:1px solid #d8e4da;border-radius:12px;background:#fff;padding:16px; }
+  .breeder-dashboard h2 { margin:0;font-size:20px; } .breeder-dashboard h3 { margin:22px 0 8px;font-size:15px; }
+  .breeder-kpis { display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0; }
+  .breeder-kpi { border:1px solid #dce7df;border-radius:9px;padding:12px;background:#f8fbf9; }
+  .breeder-kpi small { display:block; } .breeder-kpi b { font-size:23px;display:block;color:#1c4732; }
+  .breeder-badge { display:inline-block;border-radius:6px;font-size:11px;font-weight:700;padding:3px 7px;background:#e5f1e9;color:#226140; }
+  .breeder-badge.warning { color:#91520b;background:#fff2d8; } .breeder-badge.danger { color:#a02222;background:#fce9e7; }
+  .breeder-progress { height:6px;border-radius:4px;background:#dce7df;overflow:hidden;min-width:60px;margin-top:5px; }
+  .breeder-progress span { display:block;height:100%;background:#397a56; }
+  .breeder-alert-list { display:grid;gap:8px;max-height:310px;overflow:auto; }
+  .breeder-alert { border:1px solid #e5dbbe;border-left:4px solid #c68b25;border-radius:6px;padding:9px 12px;background:#fffaf0; }
+  .breeder-alert.danger { border-left-color:#b54a40;background:#fff6f5; }
+  .breeder-compare td { vertical-align:top; } .breeder-compare small { display:block;white-space:nowrap; }
+  .breeder-compare th,.breeder-compare td { padding:9px; }
   @media(max-width: 600px) { main { padding: 0 10px; } header, .erp-card-header, .erp-card-body { padding: 12px; } }
 </style>
   <link rel="stylesheet" href="app-ui.css?v=1">
+<style>
+  .app-ui.production-shell { --sidebar-width:244px; --top-height:68px; --brand:#204b35; --line:#dce7df; background:#f2f5f2; color:#20382c; font:14px/1.5 "Segoe UI",system-ui,sans-serif; }
+  .production-shell > header.production-topbar { position:sticky;top:0;z-index:30;min-height:var(--top-height);padding:10px 25px 10px calc(var(--sidebar-width) + 24px);display:flex;align-items:center;flex-wrap:nowrap;background:#fff;border-bottom:1px solid #e0e9e1;box-shadow:0 3px 12px #15351f06;color:#20382c; }
+  .production-topbar .topbar-title { display:block;font-weight:750;font-size:18px;line-height:1.3; }
+  .production-topbar .topbar-subtitle { font-size:11px;color:#52685a; }
+  .production-topbar .topbar-user { display:flex;gap:9px;align-items:center;white-space:nowrap; }
+  .production-topbar #productionUserAvatar { display:grid;place-items:center;width:37px;height:37px;background:#e3eee5;border-radius:50%;color:#24593a;font-weight:800; }
+  .production-topbar #productionCurrentUser { font-weight:700;line-height:1.25; }
+  .production-topbar #productionCurrentRole { color:#617568;font-size:11px; }
+  .production-topbar nav { display:flex;gap:7px;align-items:center; }
+  .production-topbar nav a { padding:7px 12px;border:1px solid #dce7df;border-radius:7px;text-decoration:none;font-weight:600;font-size:12px; }
+  .production-sidebar { position:fixed;z-index:40;inset:0 auto 0 0;width:var(--sidebar-width);background:#183a29;color:#edf5ee;display:flex;flex-direction:column; }
+  .production-brand { display:flex;align-items:center;gap:10px;padding:19px 17px 17px;border-bottom:1px solid #ffffff18;min-height:var(--top-height); }
+  .production-brand img { width:38px;height:38px;object-fit:contain;border-radius:8px;background:#fff;padding:3px; }
+  .production-brand strong { display:block;font-size:14px;color:#fff;letter-spacing:.02em; }
+  .production-brand small { display:block;color:#b4c9b9;font-size:11px;margin-top:2px; }
+  .production-menu { padding:17px 12px;overflow:auto; }
+  .production-menu .menu-label { font-size:10px;font-weight:700;letter-spacing:.08em;color:#a9c2af;text-transform:uppercase;padding:10px 10px 6px; }
+  .production-menu button { display:flex;align-items:center;gap:9px;width:100%;padding:10px 11px;margin:3px 0;border:0;border-left:3px solid transparent;border-radius:7px;background:transparent;text-align:left;color:#dceade;font-weight:600;font-size:13px;cursor:pointer; }
+  .production-menu button:hover { background:#2d5039; } .production-menu button[aria-current="page"] { background:#335d42;border-left-color:#e3cb75;color:#fff; }
+  .production-menu button i { width:17px;display:inline-flex;justify-content:center;align-items:center;font-size:13px; }
+  .production-sidebar .sidebar-foot { margin-top:auto;padding:16px 18px;background:#122f21;font-size:11px;color:#bcd2c0; }
+  .production-sidebar .sidebar-foot span { display:inline-block;width:7px;height:7px;border-radius:50%;background:#94d6a0;margin-right:6px; }
+  .production-shell #productionView { max-width:none;margin:0 0 0 var(--sidebar-width);padding:22px 24px 36px; }
+  .production-shell #productionAccess { margin:24px auto;max-width:720px; }
+  .production-shell #productionView > .erp-card { border:0;background:transparent;box-shadow:none; }
+  .production-shell #productionView > .erp-card > .erp-card-header { padding:0 0 16px;background:transparent;border:0; }
+  .production-shell #productionView > .erp-card > .erp-card-body { padding:0; }
+  .production-shell #productionView h1 { font-size:25px;letter-spacing:-.02em;color:#254733; }
+  .workspace-hidden { display:none!important; }
+  .production-shell .breeder-dashboard,.production-work-panel { background:#fff;padding:18px;border:1px solid var(--line);border-radius:12px;margin:0 0 16px;box-shadow:0 3px 12px #22412e07; }
+  .production-shell .breeder-dashboard h2 { font-size:19px;color:#214c34; }
+  .production-shell .breeder-dashboard h3,.production-shell .production-work-panel h3 { font-size:16px;font-weight:750;color:#244b36;margin:0 0 9px; }
+  .production-shell .erp-filter-bar { gap:10px;padding:13px;margin:14px 0;background:#f5f8f5;border:1px solid #e0e9e0; }
+  .production-shell .erp-filter-group { flex:1 1 138px; } .production-shell label { color:#50675a;font-size:12px;font-weight:650; }
+  .production-shell input:not([type=checkbox]),.production-shell select,.production-shell textarea { font-size:13px;min-height:39px;border:1px solid #c5d6c8;border-radius:7px;background:#fff;color:#20382c; }
+  .production-shell input:focus,.production-shell select:focus,.production-shell textarea:focus { outline:2px solid #7ba587;outline-offset:1px; }
+  .production-shell .btn { min-height:36px;border-radius:7px;padding:8px 12px;white-space:nowrap;font-size:12px; }
+  .production-shell .btn-primary { background:#2a6242;border-color:#2a6242;color:white; }
+  .production-shell .btn:hover { filter:brightness(.96); }
+  .production-shell .breeder-kpis { grid-template-columns:repeat(3,minmax(120px,1fr));gap:12px;margin:16px 0; }
+  .production-shell .breeder-kpi { position:relative;border:1px solid #dce7df;background:#fff;padding:14px 16px;text-align:left;min-height:100px;box-shadow:0 2px 5px #173e2310;cursor:pointer;border-radius:10px; }
+  .production-shell .breeder-kpi:hover,.production-shell .breeder-kpi[aria-pressed="true"] { border-color:#7ca58b;background:#f0f7f1; }
+  .production-shell .breeder-kpi small { color:#536c5a;font-size:11px;text-transform:uppercase;letter-spacing:.025em; }
+  .production-shell .breeder-kpi b { font-size:27px;font-variant-numeric:tabular-nums;line-height:1.4; }
+  .production-shell .breeder-kpi .kpi-icon { display:grid;place-items:center;position:absolute;right:12px;top:13px;width:33px;height:33px;border-radius:8px;background:#e5f1e7;color:#39724e; }
+  .production-shell .breeder-kpi.warning .kpi-icon { background:#fbefd5;color:#936113; }
+  .production-shell .breeder-kpi .kpi-detail { color:#617766;font-size:11px; }
+  .dashboard-overview-grid { display:grid;grid-template-columns:minmax(260px,1fr) minmax(260px,1fr);gap:14px; }
+  .dashboard-overview-card { border:1px solid #dce7df;border-radius:10px;padding:14px;min-width:0;background:#fff; }
+  .dashboard-overview-card h3 { margin-bottom:12px!important; }
+  .production-chart-item { padding:9px 0;border-bottom:1px solid #e8eee7; }
+  .production-chart-item:last-child { border:0; }
+  .production-chart-item .chart-title { display:flex;justify-content:space-between;gap:8px;font-size:12px;margin-bottom:6px; }
+  .chart-bar { position:relative;height:13px;background:#edf2ed;border-radius:4px;overflow:hidden;margin:4px 0; }
+  .chart-bar span { display:block;height:100%;background:#41845a;border-radius:4px; } .chart-bar span.below { background:#d6aa53; }
+  .chart-bar .chart-target { position:absolute;top:0;height:100%;width:2px;background:#354b39; }
+  .production-shell .breeder-alert-list { max-height:350px;gap:7px; }
+  .production-shell .breeder-alert { border-radius:7px;line-height:1.45;font-size:12px; }
+  .production-shell .breeder-alert button { float:right;margin-left:8px;min-height:27px;padding:3px 7px; }
+  .production-shell .erp-table-responsive { border:1px solid #dce7df;border-radius:8px;max-width:100%;overflow:auto; }
+  .production-shell .erp-table-responsive table { width:100%;font-size:12px; }
+  .production-shell .erp-table-responsive th { background:#e9f1eb;color:#375844;position:sticky;top:0;font-size:11px; }
+  .production-shell .erp-table-responsive td { padding:10px;vertical-align:middle;border-bottom:1px solid #e4ece5; }
+  .production-shell .erp-table-responsive tr:nth-child(even) td { background:#fafcf9; }
+  .production-shell .breeder-compare th:first-child,.production-shell .breeder-compare td:first-child { position:sticky;left:0;z-index:2;background:#f6faf5;min-width:155px;box-shadow:3px 0 7px #1e3a2220; }
+  .production-shell .breeder-compare th:first-child { z-index:3;background:#e9f1eb; }
+  .production-shell .breeder-compare td small { color:#617766;font-size:11px;display:block;white-space:nowrap; }
+  .production-shell .basic-scroll { border-color:#c4d7c8; max-height:68vh; }
+  .production-shell #productionDailyInputs .basic-grid thead tr:first-child th { background:#35684a;color:#fff;top:0; }
+  .production-shell #productionDailyInputs .basic-grid thead tr:nth-child(2) th { background:#e7f0e8;top:34px; }
+  .production-shell #productionDailyInputs .basic-grid td { background:#fffdf1;padding:0; }
+  .production-shell #productionDailyInputs .basic-grid td input { padding:7px 9px;min-height:42px;border:0;border-radius:0;background:transparent; }
+  .production-shell #productionDailyInputs .basic-grid td input:focus { background:#fff;outline:2px solid #5d916d;outline-offset:-2px; }
+  .production-shell #productionDailyInputs .basic-context { background:#e6f0e7;z-index:4; }
+  .production-shell #productionDailyInputs .basic-grid thead th.basic-context { z-index:5; }
+  .production-shell #productionDaily .daily-section { padding:16px;border:1px solid #dce7df;border-radius:10px;background:#fff;margin:12px 0; }
+  .production-shell #productionDailyTitle { font-size:19px;color:#22523a;margin:0; }
+  .production-shell #productionDailyStatus { color:#5b7062;font-size:12px;margin:4px 0 14px; }
+  .production-shell #productionDailyForm > button[type="submit"] { margin-top:12px;min-height:42px; }
+  .production-shell textarea { padding:10px;min-height:78px; }
+  .production-shell #productionStatus { margin:0 0 10px;color:#326442;font-size:12px; }
+  .production-shell #productionAlert { padding:12px;background:#fff0ee;border:1px solid #e4b7b0;border-radius:8px; }
+  .production-shell .phase-chip { display:inline-block;padding:4px 9px;border-radius:6px;font-weight:700;font-size:11px;background:#e5f1e8;color:#2a6242; }
+  .production-shell .phase-chip.laying { background:#fff1d6;color:#865b15; } .production-shell .phase-chip.done { background:#e9edf0;color:#4c616c; }
+  .production-shell .period-summary { display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px; }
+  .production-shell .workspace-subhead { display:flex;justify-content:space-between;gap:10px;align-items:center;margin:0 0 12px; }
+  @media(min-width:1450px){.production-shell .breeder-kpis{grid-template-columns:repeat(6,minmax(120px,1fr));}}
+  @media(max-width:1050px){.production-shell {--sidebar-width:210px;}.production-shell #productionView{padding:18px 15px}.dashboard-overview-grid{grid-template-columns:1fr}.production-topbar .topbar-subtitle{display:none}}
+  @media(max-width:760px){.production-shell {--sidebar-width:0px;--top-height:55px}.production-shell > header.production-topbar{padding:9px 12px;flex-wrap:wrap}.production-topbar .topbar-title{font-size:16px}.production-topbar .topbar-user{display:none}.production-sidebar{position:sticky;top:var(--top-height);width:100%;height:auto;inset:auto;z-index:25}.production-brand,.production-sidebar .sidebar-foot,.production-menu .menu-label{display:none}.production-menu{display:flex;gap:4px;overflow-x:auto;padding:6px 8px}.production-menu button{width:auto;min-width:max-content;white-space:nowrap;margin:0;padding:8px 10px;border-left:0;border-bottom:2px solid transparent}.production-menu button[aria-current="page"]{border-bottom-color:#e3cb75}.production-shell #productionView{margin:0;padding:14px 10px}.production-shell .breeder-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.production-shell .breeder-kpi{min-height:90px;padding:10px}.production-shell .breeder-kpi b{font-size:23px}.production-shell .breeder-kpi .kpi-icon{width:27px;height:27px;right:8px;top:8px}.production-shell .breeder-dashboard,.production-work-panel{padding:12px}.production-shell #productionView h1{font-size:20px}.production-shell .erp-filter-group{flex-basis:125px}.production-shell .breeder-compare td:first-child{min-width:125px}}
+  @media print{.production-sidebar,.production-topbar,.production-shell #productionStatus,.production-shell #productionAlert{display:none!important}.production-shell #productionView{margin:0;padding:0;max-width:none}.production-shell .erp-table-responsive{overflow:visible;max-height:none}.production-shell .breeder-dashboard{box-shadow:none}}
+</style>
 </head>
-<body class="app-ui" data-tx-explicit>
-<header><div><img src="logo.png" alt=""><strong>CV. Selabintana · Laporan Produksi</strong></div><nav><a href="index.html">Beranda</a></nav></header>
+<body class="app-ui production-shell" data-tx-explicit>
+<header class="production-topbar"><div><div class="topbar-title" id="productionTopTitle">Laporan Produksi</div><div class="topbar-subtitle">CV. Selabintana · Breeding Farm</div></div><div><div class="topbar-user"><span id="productionUserAvatar">—</span><div><div id="productionCurrentUser"></div><div id="productionCurrentRole"></div></div></div><nav><a href="stock.html">Stok</a><a href="index.html">Beranda</a></nav></div></header>
+<aside class="production-sidebar" id="productionSidebar" aria-label="Navigasi Laporan Produksi" hidden><div class="production-brand"><img src="logo.png" alt=""><div><strong>CV. SELABINTANA</strong><small>Breeding Farm</small></div></div><nav class="production-menu" id="productionMenu"><div class="menu-label">Monitoring</div><button type="button" data-production-nav="dashboard" aria-current="page"><i aria-hidden="true">▦</i> Dashboard</button><button type="button" data-production-nav="benchmark"><i aria-hidden="true">▤</i> Benchmarking</button><button type="button" data-production-nav="grading"><i aria-hidden="true">◉</i> Grading & Efisiensi</button><button type="button" data-production-nav="health"><i aria-hidden="true">✚</i> Jadwal Kesehatan</button><button type="button" data-production-nav="forecast"><i aria-hidden="true">↗</i> Forecasting</button><div class="menu-label">Operasional</div><button type="button" data-production-nav="periods"><i aria-hidden="true">▣</i> Periode & Kandang</button><button type="button" data-production-nav="daily"><i aria-hidden="true">▥</i> Input Laporan Harian</button><button type="button" data-production-nav="reports"><i aria-hidden="true">▧</i> Report & Grafik</button><div class="menu-label" data-production-admin>Administrasi</div><button type="button" data-production-nav="settings" data-production-admin><i aria-hidden="true">⚙</i> Master & Pengaturan</button></nav><div class="sidebar-foot"><span></span>Modul Produksi</div></aside>
 <p id="productionAccess" role="status">Memeriksa sesi pengguna…</p>
       <main id="productionView" hidden>
         <section class="erp-card">
           <div class="erp-card-header">
-            <h1>Periode Pemeliharaan</h1>
+            <h1 id="productionWorkspaceTitle">Dashboard Produksi</h1>
             <button type="button" class="btn btn-outline" id="productionReload">Muat Ulang</button>
           </div>
           <div class="erp-card-body">
             <p id="productionStatus" role="status"></p>
             <p id="productionAlert" role="alert" hidden></p>
+            <section class="breeder-dashboard" data-workspace-pane="dashboard" aria-labelledby="productionDashboardTitle">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2 id="productionDashboardTitle">Dashboard Performa Breeding Farm</h2><small>Evaluasi aktual terhadap standar strain, kondisi flock dan proyeksi kebutuhan.</small></div><button id="productionDashboardReload" type="button" class="btn btn-primary">Muat Dashboard</button></div>
+              <div class="erp-filter-bar">
+                <div class="erp-filter-group"><label for="productionDashboardDate">Tanggal acuan</label><input id="productionDashboardDate" type="date"></div>
+                <div class="erp-filter-group"><label for="productionDashboardFarm">Farm</label><select id="productionDashboardFarm"><option value="">Semua Farm</option></select></div>
+                <div class="erp-filter-group"><label for="productionDashboardPhase">Fase</label><select id="productionDashboardPhase"><option value="">Semua fase</option><option value="GROWING">Growing</option><option value="LAYING">Laying</option></select></div>
+                <div class="erp-filter-group"><label for="productionDashboardStrain">Strain</label><select id="productionDashboardStrain"><option value="">Semua strain</option></select></div>
+                <div class="erp-filter-group"><label for="productionDashboardScope">Periode</label><select id="productionDashboardScope"><option value="ACTIVE">Aktif pada tanggal acuan</option><option value="CLOSED">Riwayat selesai</option><option value="ALL">Semua periode</option></select></div>
+                <div class="erp-filter-group"><label for="productionDashboardHorizon">Proyeksi</label><select id="productionDashboardHorizon"><option value="7">7 hari</option><option value="30">30 hari</option></select></div>
+              </div>
+              <div id="productionDashboardStatus" role="status"></div>
+              <div data-dashboard-pane="dashboard"><div id="productionDashboardKpis" class="breeder-kpis"></div><div class="dashboard-overview-grid"><section class="dashboard-overview-card"><h3>Performa Aktual vs Standar</h3><div id="productionDashboardChart"></div></section><section class="dashboard-overview-card"><h3>Peringatan dini <button type="button" class="btn" style="float:right" data-production-nav="benchmark">Lihat semua</button></h3><div id="productionDashboardAlerts" class="breeder-alert-list"></div></section></div></div>
+              <section data-dashboard-pane="settings" hidden>
+              <details id="productionDashboardThresholds" hidden><summary class="btn">Pengaturan batas peringatan & harga pakan</summary><form id="productionDashboardSettingsForm"><p><small>Gunakan batas evaluasi sesuai kebijakan perusahaan. Harga pakan Rp/kg digunakan hanya untuk estimasi kebutuhan biaya pakan.</small></p><div class="erp-filter-bar" id="productionDashboardSettingsInputs"></div><button class="btn btn-primary" type="submit">Simpan pengaturan</button></form></details>
+              <div id="productionMasterSlot"></div></section>
+              <section data-dashboard-pane="benchmark" hidden><h3>Benchmark per kandang</h3><div class="erp-filter-bar"><div class="erp-filter-group"><label for="productionDashboardSort">Urutkan berdasarkan</label><select id="productionDashboardSort"><option value="alert">Paling perlu ditinjau</option><option value="ep">Deviasi produksi telur</option><option value="weight">Deviasi bobot betina absolut</option><option value="farm">Farm / kandang</option></select></div><button id="productionDashboardExport" type="button" class="btn">Ekspor CSV</button></div><div id="productionDashboardBenchmark" class="erp-table-responsive"></div></section>
+              <section data-dashboard-pane="grading" hidden><h3>Grading telur dan efisiensi pakan</h3><div id="productionDashboardEggGrades" class="erp-table-responsive"></div></section>
+              <section data-dashboard-pane="health" hidden><h3>Jadwal kesehatan & vaksinasi</h3>
+              <details id="productionHealthMaster" hidden><summary class="btn">Kelola jadwal kesehatan</summary><form id="productionHealthScheduleForm" class="erp-filter-bar"><div class="erp-filter-group"><label>Fase<select id="productionHealthPhase"><option value="GROWING">Growing</option><option value="LAYING">Laying</option></select></label></div><div class="erp-filter-group"><label>Strain<input id="productionHealthStrain" maxlength="80" placeholder="Kosong = semua strain"></label></div><div class="erp-filter-group"><label>Umur sejak chick-in (hari)<input id="productionHealthAge" type="number" min="1" max="730" step="1" required></label></div><div class="erp-filter-group"><label>Nama kegiatan / vaksin<input id="productionHealthActivity" maxlength="150" required></label></div><div class="erp-filter-group"><label>Dosis per ekor<input id="productionHealthDose" type="number" min="0" max="100" step="any" value="0" required></label></div><div class="erp-filter-group"><label>Target<select id="productionHealthTarget"><option value="ALL">Semua ayam</option><option value="F">Betina</option><option value="M">Jantan</option></select></label></div><button class="btn btn-primary" type="submit">Tambahkan jadwal</button></form><div id="productionHealthMasterRows" class="erp-table-responsive"></div></details>
+              <div id="productionHealthTasks" class="erp-table-responsive"></div></section>
+              <section data-dashboard-pane="forecast" hidden><h3>Proyeksi pakan dan produksi</h3><p><small>Perhitungan berdasarkan standar umur/strain dan populasi akhir pada tanggal acuan. Populasi dianggap tetap selama proyeksi, fase tidak dipindahkan otomatis. Data yang belum lengkap ditandai.</small></p><div id="productionDashboardForecast" class="erp-table-responsive"></div></section>
+            </section>
             <details id="productionStandards" hidden>
               <summary class="btn">Master Standar Produksi</summary>
               <div class="erp-filter-bar">
@@ -76,6 +205,7 @@
               </div>
               <div id="productionStandardTable" class="erp-table-responsive" aria-live="polite"></div>
             </details>
+            <section class="production-work-panel workspace-hidden" data-workspace-pane="periods"><div class="workspace-subhead"><div><h3>Periode Pemeliharaan</h3><small>Kelola flock Growing dan Laying berdasarkan farm dan kandang.</small></div></div><div id="productionPeriodMetrics" class="period-summary"></div>
             <details id="productionCreate" hidden>
               <summary class="btn btn-primary">Tambah Periode</summary>
               <form id="productionCreateForm" style="margin-top:12px">
@@ -100,11 +230,11 @@
               <div class="erp-filter-group"><label for="productionPhase">Fase</label><select id="productionPhase"><option value="">Semua fase</option><option value="GROWING">Growing</option><option value="LAYING">Laying</option><option value="SELESAI">Selesai</option></select></div>
               <div class="erp-filter-group"><label for="productionSearch">Cari periode atau kandang</label><input type="search" id="productionSearch"></div>
             </div>
-            <div id="productionHistory" class="erp-table-responsive"></div>
-            <section id="productionDaily" hidden style="margin-top:20px" aria-labelledby="productionDailyTitle">
+            <div id="productionHistory" class="erp-table-responsive"></div><div id="productionPhaseSlot"></div></section>
+            <section id="productionDaily" class="production-work-panel workspace-hidden" data-workspace-pane="daily" hidden style="margin-top:20px" aria-labelledby="productionDailyTitle">
               <h2 id="productionDailyTitle"></h2>
               <p id="productionDailyStatus" role="status"></p>
-              <section class="erp-card" style="padding:12px;margin:12px 0" aria-label="Pemeriksaan catatan produksi">
+              <div class="daily-section" data-daily-pane="daily"><section class="erp-card" style="padding:12px;margin:12px 0" aria-label="Pemeriksaan catatan produksi">
                 <div id="productionDailyChecks" aria-live="polite"></div>
                 <details id="productionChangeHistory" hidden>
                   <summary>Riwayat perubahan laporan</summary>
@@ -122,6 +252,7 @@
                   <div class="erp-filter-group"><strong id="productionDailyPhase"></strong></div>
                 </div>
                 <div id="productionDailyInputs"></div>
+                <div id="productionDailyHealth" style="margin:12px 0"></div>
                 <details id="productionBatchDetails" hidden>
                   <summary>Rincian pengiriman HE dan hasil hatchery per batch</summary>
                   <p>Tambahkan satu baris per referensi. Rekap harian mengambil total dari rincian yang diisi. Tanggal yang dipilih menjadi tanggal catatan pengiriman atau hasil hatchery.</p>
@@ -143,8 +274,8 @@
                 <div id="productionUsageTable" class="erp-table-responsive" aria-live="polite"></div>
               </section>
               <h3>Riwayat Harian</h3>
-              <div id="productionDailyHistory" class="erp-table-responsive"></div>
-              <section style="margin-top:24px" aria-labelledby="productionReportsTitle">
+              <div id="productionDailyHistory" class="erp-table-responsive"></div></div>
+              <section class="daily-section" data-daily-pane="reports" hidden aria-labelledby="productionReportsTitle">
                 <h3 id="productionReportsTitle">Laporan Produksi</h3>
                 <button id="productionReportFarm" type="button" class="btn btn-outline" hidden>Tampilkan semua kandang periode ini</button>
                 <div class="erp-filter-bar">
@@ -214,6 +345,35 @@
     let stockUsage = [];
     let standards = null;
     let reportFarmRows = null;
+    let workspacePage='dashboard',dashboardMetricFilter='';
+    const workspaceTitles={dashboard:'Dashboard Produksi',benchmark:'Benchmarking Farm & Kandang',grading:'Grading & Efisiensi Pakan',health:'Jadwal Kesehatan',forecast:'Forecasting Produksi',periods:'Periode Pemeliharaan',daily:'Input Laporan Harian',reports:'Report & Grafik Produksi',settings:'Master Data & Pengaturan'};
+    function showWorkspace(page,{keepMetric=false,scroll=true}={}) {
+      if(page==='settings'&&!canManagePeriods())return;
+      if(['daily','reports'].includes(page)&&(!dailyPeriod||field('Daily').hidden)){
+        page='periods';field('Status').textContent='Pilih farm dan kandang, kemudian klik Laporan Harian.';
+      }
+      const isDash=['dashboard','benchmark','grading','health','forecast','settings'].includes(page);
+      workspacePage=page;if(!keepMetric)dashboardMetricFilter='';
+      document.querySelectorAll('[data-workspace-pane]').forEach(node=>node.classList.toggle('workspace-hidden',node.dataset.workspacePane!==(isDash?'dashboard':page==='periods'?'periods':'daily')));
+      document.querySelectorAll('[data-dashboard-pane]').forEach(node=>node.hidden=node.dataset.dashboardPane!==page);
+      document.querySelectorAll('[data-daily-pane]').forEach(node=>node.hidden=node.dataset.dailyPane!==page);
+      document.querySelectorAll('#productionMenu [data-production-nav]').forEach(button=>button.getAttribute('data-production-nav')===page?button.setAttribute('aria-current','page'):button.removeAttribute('aria-current'));
+      field('WorkspaceTitle').textContent=workspaceTitles[page];field('TopTitle').textContent=workspaceTitles[page];
+      field('DashboardTitle').textContent=page==='dashboard'?'Dashboard Performa Breeding Farm':workspaceTitles[page];
+      if(isDash&&dashboardData)renderDashboard();
+      if(page==='settings'){field('Standards').open=true;if(!standards)loadStandards();}
+      if(scroll)window.scrollTo({top:0,behavior:'smooth'});
+    }
+    function setupProductionWorkspace(){
+      field('MasterSlot').append(field('Standards'));
+      field('PhaseSlot').append(field('PhaseForm'));
+      field('Sidebar').hidden=false;
+      document.querySelectorAll('[data-production-admin]').forEach(node=>node.hidden=!canManagePeriods());
+      document.querySelectorAll('[data-production-nav]').forEach(button=>button.addEventListener('click',()=>showWorkspace(button.dataset.productionNav)));
+      const name=String(sesiUser.nama||sesiUser.username||'Pengguna');field('CurrentUser').textContent=name;field('CurrentRole').textContent=String(sesiUser.roleAccess||'')+' · '+String(sesiUser.unitLokasi||sesiUser.scopeGudang||'Semua farm');field('UserAvatar').textContent=name.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase();
+      showWorkspace('dashboard',{scroll:false});
+    }
+    let dailyHealthTasks = [];
     function dailyBasicGroups(laying) {
       return [
         ...[['F', 'Betina'], ['M', 'Jantan']].map(([sex, label]) => [
@@ -226,11 +386,13 @@
           'Pakan · ' + label, [...(laying ? [] : [['feedType'+sex,'Jenis pakan','text']]), ['feed'+sex,'Jumlah (kg)','decimal']]
         ]),
         ...[['F', 'Betina'], ['M', 'Jantan']].map(([sex, label]) => [
-          'Bobot · ' + label, [['weight'+sex,'BW (g)','decimal'], ...(laying ? [] : [['uniform'+sex,'Unif (%)','decimal',100]])]
+          'Bobot · ' + label, [['weight'+sex,'BW (g)','decimal'], ['uniform'+sex,'Unif (%)','decimal',100], ['cv'+sex,'CV (%)','decimal',100]]
         ]),
         ['Air & lampu', [['water','Air (L)','decimal'],['light','Jam lampu','decimal',24]]],
         ['OVK', [['medicine','Obat','text'],['vaccine','Vaksin','text'],['vitamin','Vitamin','text']]],
         ['Suhu (°C)', [['temperatureMin','Min','decimal'],['temperatureMax','Maks','decimal'], ...(!laying ? [['weather','Cuaca','text']] : [])]],
+        ['Kelembapan (%)', [['humidityMin','Min','decimal',100],['humidityMax','Maks','decimal',100]]],
+        ...(laying ? [['Spiking (termasuk mutasi jantan)', [['spikingM','Spiking masuk'],['intraSpikingInM','Intra-spiking masuk'],['intraSpikingOutM','Intra-spiking keluar']]]] : []),
         ...(laying ? [['Produksi telur', [['he','HE'],['junior','Junior'],['jumbo','Jumbo'],['cracked','Retak'],['abnormal','Abnormal'],['thin','Cangkang tipis'],['dirty','Kotor'],['floor','Telur lantai'],['eggWeight','Bobot telur (g)','decimal']]],
             ['Stok HE', [['heOpening','Saldo awal terukur'],['heReceived','HE masuk tambahan'],['heSent','HE dikirim'],['heRejected','HE dikeluarkan lainnya'],['heDestination','Tujuan hatchery','text'],['heShipmentReference','Referensi kirim','text'],['heVehicle','No. polisi','text'],['heDriver','Pengemudi','text']]],
             ['Hatchery', [['eggsSet','Telur setting'],['fertileEggs','Telur fertil'],['hatchedChicks','DOC menetas'],['saleableChicks','DOC layak jual'],['hatcheryBatch','Kode batch hatchery','text']]]] : [])
@@ -314,6 +476,57 @@
       }
     }
 
+    let dashboardData=null,dashboardLoading=false,dashboardSerial=0,dashboardStale=true;
+    const dashboardSettingLabels={weightPct:'Toleransi bobot (%)',feedPct:'Toleransi pakan (%)',eggPoints:'Toleransi EP (poin %)',hePoints:'Toleransi HE (poin %)',depletionPoints:'Toleransi deplesi (poin %)',mortalityPct:'Batas mortalitas harian (%)',uniformityMin:'Minimum uniformity (%)',feedPrice:'Harga pakan (Rp/kg)'};
+    const dashNumber=(value,digits=2)=>value==null||!Number.isFinite(Number(value))?'—':Number(value).toLocaleString('id-ID',{maximumFractionDigits:digits});
+    function dashboardRows(){
+      const farm=field('DashboardFarm').value,selectedPhase=field('DashboardPhase').value,strain=field('DashboardStrain').value,scope=field('DashboardScope').value;
+      return (dashboardData?.data||[]).filter(r=>(!farm||r.period.farm===farm)&&(!selectedPhase||r.phase===selectedPhase)&&(!strain||r.period.strain===strain)&&(scope==='ALL'||(scope==='CLOSED'?r.closed:!r.closed)));
+    }
+    function dashboardName(r){return [title(farms,r.period.farm,'kodeUnit')?.namaUnit||r.period.farm,title(cages,r.period.cage,'kodeKandang')?.namaKandang||r.period.cage];}
+    function markDashboardStale(){dashboardStale=true;if(dashboardData)field('DashboardStatus').textContent='Ada perubahan laporan. Klik Muat Dashboard untuk memperbarui ringkasan.';}
+    async function loadDashboard(){
+      if(dashboardLoading){dashboardStale=true;return;}const date=field('DashboardDate').value,horizon=Number(field('DashboardHorizon').value);if(!date)return;
+      const serial=++dashboardSerial;dashboardLoading=true;field('DashboardReload').disabled=true;field('DashboardStatus').textContent='Memuat data seluruh kandang sesuai akses akun…';
+      try{const result=await request('getProductionDashboard',{date,horizon});if(serial!==dashboardSerial)return;dashboardData=result;dashboardStale=false;const select=field('DashboardStrain'),selected=select.value;select.replaceChildren(new Option('Semua strain',''),...[...new Set(result.data.map(r=>r.period.strain).filter(Boolean))].sort().map(s=>new Option(s,s)));if([...select.options].some(o=>o.value===selected))select.value=selected;field('DashboardThresholds').hidden=!canManagePeriods();field('DashboardSettingsInputs').innerHTML=Object.entries(dashboardSettingLabels).map(([key,label])=>`<div class="erp-filter-group"><label for="dash-setting-${key}">${label}</label><input id="dash-setting-${key}" data-dashboard-setting="${key}" type="number" min="0" max="${key==='feedPrice'?100000000:100}" step="any" required value="${result.settings[key]}"></div>`).join('');renderDashboard();}
+      catch(error){field('DashboardStatus').textContent=error.message||'Dashboard gagal dimuat.';}finally{dashboardLoading=false;field('DashboardReload').disabled=false;if(field('DashboardDate').value!==date||Number(field('DashboardHorizon').value)!==horizon)loadDashboard();}
+    }
+    function renderDashboard(){
+      if(!dashboardData)return;const rows=dashboardRows(),eligible=rows.filter(r=>r.qualityOk&&r.lastDate===r.cutoff),sameDate=eligible.filter(r=>r.cutoff===dashboardData.date),laying=sameDate.filter(r=>r.phase==='LAYING'&&r.metrics.eggs!=null&&r.metrics.epRate!=null),population=sameDate.reduce((sum,r)=>sum+Number(r.metrics.populationF||0)+Number(r.metrics.populationM||0),0),eggs=laying.reduce((sum,r)=>sum+Number(r.metrics.eggs),0),he=laying.reduce((sum,r)=>sum+Number(r.metrics.he||0),0);
+      const henDays=laying.reduce((sum,r)=>sum+Number(r.metrics.openingF||0),0),heBase=laying.reduce((sum,r)=>sum+Number(r.metrics.eggs),0);
+      const cards=[['Kandang dalam pilihan',rows.length,'▣','Semua kandang','all'],['Data lengkap',eligible.length,'✓','Catatan fase lengkap','complete'],['Perlu ditinjau',rows.filter(r=>r.alerts.length).length,'!','Peringatan aktif','alert'],['Populasi tanggal acuan',sameDate.length?population:null,'◉','Betina dan jantan',''],['Hen Day (%)',henDays?eggs/henDays*100:null,'▥','Rata-rata tertimbang',''],['HE (%)',heBase?he/heBase*100:null,'●','Dari total telur','']];
+      field('DashboardKpis').innerHTML=cards.map(([label,value,icon,detail,filter])=>`<${filter?'button type="button" data-metric-filter="'+filter+'"':'div'} class="breeder-kpi ${filter==='alert'?'warning':''}" ${filter?`aria-pressed="${dashboardMetricFilter===filter}"`:''}><small>${label}</small><span class="kpi-icon" aria-hidden="true">${icon}</span><b>${dashNumber(value)}</b><span class="kpi-detail">${detail}</span></${filter?'button':'div'}>`).join('');
+      field('DashboardKpis').querySelectorAll('[data-metric-filter]').forEach(button=>button.addEventListener('click',()=>{dashboardMetricFilter=button.dataset.metricFilter;showWorkspace('benchmark',{keepMetric:true});}));
+      const chart=rows.filter(r=>r.lastDate&&r.qualityOk&&r.standard&&(r.phase==='LAYING'?r.metrics.epRate!=null&&r.standard.epRate>0:r.metrics.weightF!=null&&r.standard.weightF>0)).map(r=>{const key=r.phase==='LAYING'?'epRate':'weightF';return {r,key,actual:Number(r.metrics[key]),target:Number(r.standard[key]),ratio:Number(r.metrics[key])/Number(r.standard[key])*100};}).sort((a,b)=>Math.abs(100-b.ratio)-Math.abs(100-a.ratio)).slice(0,8);
+      field('DashboardChart').innerHTML=chart.length?`<small>EP Laying / BW betina Growing · garis = standar</small>${chart.map(({r,key,actual,target,ratio})=>{const max=Math.max(120,ratio);return `<div class="production-chart-item"><div class="chart-title"><b>${escapeHtml(dashboardName(r).join(' / '))}</b><span>${dashNumber(ratio)}% STD</span></div><div class="chart-bar" role="img" aria-label="${escapeHtml(String(dashNumber(ratio))+' persen standar')}"><span class="${ratio<100?'below':''}" style="width:${Math.min(100,ratio/max*100)}%"></span><i class="chart-target" style="left:${100/max*100}%"></i></div><small>${key==='epRate'?'EP':'BW betina'} ${dashNumber(actual)} ${key==='epRate'?'%':'g'} · STD ${dashNumber(target)}</small></div>`;}).join('')}`:'<p><small>Belum ada data aktual dan standar yang lengkap untuk grafik.</small></p>';
+      field('DashboardStatus').textContent=`Tanggal acuan ${localDate(dashboardData.date)} · ${rows.length} kandang · ${eligible.length} data lengkap. ${dashboardStale?'Ringkasan perlu dimuat ulang.':''}`;
+      const alerts=rows.flatMap(r=>r.alerts.map(a=>({r,a}))).sort((a,b)=>Number(b.a.kind==='danger')-Number(a.a.kind==='danger'));
+      const attention=rows.filter(r=>r.alerts.length).sort((a,b)=>Number(b.alerts.some(x=>x.kind==='danger'))-Number(a.alerts.some(x=>x.kind==='danger'))||b.alerts.length-a.alerts.length);
+      field('DashboardAlerts').innerHTML=attention.length?attention.map((r,i)=>`<div class="breeder-alert ${r.alerts.some(a=>a.kind==='danger')?'danger':''}"><button type="button" class="btn" data-attention-row="${i}">Tinjau</button><b>${escapeHtml(dashboardName(r).join(' / '))}</b><br>${r.alerts.slice(0,2).map(a=>escapeHtml(a.text)).join('<br>')}${r.alerts.length>2?`<br><small>+${r.alerts.length-2} peringatan lain</small>`:''}</div>`).join(''):'<p><small>Tidak ada peringatan pada pilihan ini.</small></p>';
+      field('DashboardAlerts').querySelectorAll('[data-attention-row]').forEach(button=>button.addEventListener('click',()=>{const r=attention[Number(button.dataset.attentionRow)];openDaily({...r.period,farmName:dashboardName(r)[0],cageName:dashboardName(r)[1]},r.cutoff);}));
+      const benchmarkRows=rows.filter(r=>dashboardMetricFilter==='complete'?r.qualityOk&&r.lastDate===r.cutoff:dashboardMetricFilter==='alert'?r.alerts.length:true);
+      const sort=field('DashboardSort').value;rows.sort((a,b)=>sort==='ep'?(a.deviations.epRate??Infinity)-(b.deviations.epRate??Infinity):sort==='weight'?Math.abs(b.deviations.weightF??0)-Math.abs(a.deviations.weightF??0):sort==='farm'?dashboardName(a).join('/').localeCompare(dashboardName(b).join('/')):b.alerts.length-a.alerts.length||dashboardName(a).join('/').localeCompare(dashboardName(b).join('/')));
+      const metric=(r,key)=>`${dashNumber(r.metrics[key])}<small>STD ${dashNumber(r.standard?.[key])}${r.deviations[key]==null?'':` · ${r.deviations[key]>0?'+':''}${dashNumber(r.deviations[key])}${['weightF','weightM','feedF','feedM'].includes(key)?'%':' pp'}`}</small>`;
+      benchmarkRows.sort((a,b)=>rows.indexOf(a)-rows.indexOf(b));
+      field('DashboardBenchmark').innerHTML=benchmarkRows.length?`<table class="breeder-compare"><thead><tr><th>Farm / kandang</th><th>Periode / strain</th><th>Data terakhir</th><th>Populasi B/J</th><th>BW B (g)</th><th>BW J (g)</th><th>Pakan B (g/e)</th><th>Pakan J (g/e)</th><th>Pakan jurnal (kg)</th><th>EP (%)</th><th>HE (%)</th><th>Deplesi B/J (%)</th><th>Uniformity B/J</th><th>EP/HH · HE/HH</th><th>Air/pakan (L/kg)</th><th>Aksi</th></tr></thead><tbody>${benchmarkRows.map((r,i)=>`<tr><td><b>${escapeHtml(dashboardName(r)[0])}</b><br><small>${escapeHtml(dashboardName(r)[1])}</small></td><td>${escapeHtml(r.period.name)}<small>${escapeHtml(r.period.strain)} · ${phaseLabel[r.phase]} · Mg ${dashNumber(r.week,0)}</small></td><td>${escapeHtml(localDate(r.lastDate))}<br><span class="breeder-badge ${r.qualityOk?'':'warning'}">${r.qualityOk?'Lengkap':r.missing+' hari kosong · '+r.requiredIncomplete+' belum lengkap'}</span></td><td>${dashNumber(r.metrics.populationF,0)} / ${dashNumber(r.metrics.populationM,0)}</td><td>${metric(r,'weightF')}</td><td>${metric(r,'weightM')}</td><td>${metric(r,'feedF')}</td><td>${metric(r,'feedM')}</td><td>${dashNumber(r.metrics.journalFeedKg)}<small>Selisih ${dashNumber(r.metrics.feedDifference)} kg</small></td><td>${metric(r,'epRate')}</td><td>${metric(r,'heRate')}</td><td>${metric(r,'depletionF')}${metric(r,'depletionM')}</td><td>${dashNumber(r.metrics.uniformF)} / ${dashNumber(r.metrics.uniformM)}<small>CV ${dashNumber(r.metrics.cvF)} / ${dashNumber(r.metrics.cvM)}</small></td><td>${dashNumber(r.metrics.epPerHH)} / ${dashNumber(r.metrics.hePerHH)}</td><td>${dashNumber(r.metrics.waterRatio)}</td><td><button type="button" class="btn" data-dash-row="${i}">Tinjau</button></td></tr>`).join('')}</tbody></table>`:'<p>Belum ada data yang cocok.</p>';
+      field('DashboardBenchmark').querySelectorAll('[data-dash-row]').forEach(button=>button.addEventListener('click',()=>{const row=benchmarkRows[Number(button.dataset.dashRow)],period={...row.period,farmName:dashboardName(row)[0],cageName:dashboardName(row)[1]};openDaily(period,row.cutoff);}));
+      field('DashboardEggGrades').innerHTML=reportTable(['Farm / kandang','Tanggal data','HE','Junior','Jumbo','Retak','Abnormal','Cangkang tipis','Kotor','Telur lantai*','Egg mass (g/ekor/hari)','Biaya pakan (Rp)','Biaya pakan / HE (Rp)','Jantan / betina (%)'],rows.filter(r=>r.phase==='LAYING'&&r.metrics.eggGrades).map(r=>{const g=r.metrics.eggGrades,m=r.metrics;return [dashboardName(r).join(' / '),localDate(r.lastDate),g.he,g.junior,g.jumbo,g.cracked,g.abnormal,g.thin,g.dirty,g.floor,m.eggMass,m.feedCost,m.feedCostPerHE,m.maleRatio];}));
+      field('DashboardEggGrades').insertAdjacentHTML('beforeend','<p><small>* Telur lantai adalah bagian dari kategori telur; tidak dijumlahkan kembali. Biaya pakan menggunakan harga estimasi yang diatur Admin.</small></p>');
+      field('HealthMaster').hidden=!canManagePeriods();
+      field('HealthMasterRows').innerHTML=reportTable(['Fase','Strain','Umur hari','Kegiatan','Dosis/ekor','Target','Status'],(dashboardData.healthSchedules||[]).map(task=>[phaseLabel[task.phase],task.strain||'Semua strain',task.ageDay,task.activity,task.dose,task.target,task.active?'Aktif':'Nonaktif']));
+      if(canManagePeriods()){const scheduleBody=field('HealthMasterRows').querySelector('tbody');if(scheduleBody)[...(scheduleBody.rows||[])].forEach((tr,i)=>{const task=dashboardData.healthSchedules[i];if(task?.active){const button=document.createElement('button');button.type='button';button.className='btn';button.textContent='Nonaktifkan';button.addEventListener('click',()=>{if(!confirm('Nonaktifkan jadwal ini untuk laporan berikutnya?'))return;perform(async()=>{await request('saveProductionHealthSchedule',{deactivateId:task.id});await loadDashboard();});});tr.lastElementChild.append(' ',button);}});}
+      const tasks=rows.flatMap(r=>(r.healthTasks||[]).filter(task=>!task.completed||task.completed===r.cutoff).map(task=>({r,task}))).sort((a,b)=>a.task.due.localeCompare(b.task.due));
+      field('HealthTasks').innerHTML=reportTable(['Farm / kandang','Kegiatan','Tanggal jadwal','Target','Estimasi dosis','Status'],tasks.map(({r,task})=>{const birds=task.target==='F'?r.metrics.populationF:task.target==='M'?r.metrics.populationM:r.metrics.populationF==null||r.metrics.populationM==null?null:r.metrics.populationF+r.metrics.populationM;return [dashboardName(r).join(' / '),task.activity,localDate(task.due),task.target==='F'?'Betina':task.target==='M'?'Jantan':'Semua ayam',r.qualityOk&&birds!=null&&task.dose>0?Math.ceil(birds*task.dose):null,task.completed?'Dilaksanakan '+localDate(task.completed):task.due<=r.cutoff?'Jatuh tempo':'Terjadwal'];}));
+      const price=Number(dashboardData.settings.feedPrice||0);
+      field('DashboardForecast').innerHTML=reportTable(['Farm / kandang','Fase','Hari proyeksi','Pakan B (kg)','Pakan J (kg)','Total pakan (kg)','Produksi telur','HE','Estimasi biaya pakan (Rp)','Keterangan'],rows.map(r=>{const f=r.forecast;return [dashboardName(r).join(' / '),phaseLabel[r.phase],f.days,f.days?f.feedF:null,f.days?f.feedM:null,f.days?f.feedF+f.feedM:null,r.phase==='LAYING'&&f.days?Math.round(f.eggs):null,r.phase==='LAYING'&&f.days?Math.round(f.he):null,f.days&&price>0?Math.round((f.feedF+f.feedM)*price):null,f.reason||'Standar tersedia'];}));
+    }
+    function exportDashboard(){const rows=dashboardRows();if(!rows.length)return;const columns=['Farm','Kandang','Periode','Strain','Fase','Tanggal acuan','Data terakhir','Hari kosong','Data belum lengkap','Populasi betina','Populasi jantan','EP (%)','STD EP','HE (%)','STD HE','BW betina','STD BW betina','BW jantan','STD BW jantan','Pakan B g/e','Pakan J g/e','Proyeksi hari','Proyeksi pakan kg','Proyeksi HE','Peringatan'];const cell=value=>'"'+String(value??'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';const lines=[columns,...rows.map(r=>[...dashboardName(r),r.period.name,r.period.strain,r.phase,r.cutoff,r.lastDate,r.missing,r.requiredIncomplete,r.metrics.populationF,r.metrics.populationM,r.metrics.epRate,r.standard?.epRate,r.metrics.heRate,r.standard?.heRate,r.metrics.weightF,r.standard?.weightF,r.metrics.weightM,r.standard?.weightM,r.metrics.feedF,r.metrics.feedM,r.forecast.days,r.forecast.days?r.forecast.feedF+r.forecast.feedM:null,r.forecast.days&&r.phase==='LAYING'?Math.round(r.forecast.he):null,r.alerts.map(a=>a.text).join(' | ')])];const url=URL.createObjectURL(new Blob(['\ufeff',lines.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'}));const link=document.createElement('a');link.href=url;link.download='Dashboard-Breeding-'+dashboardData.date+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    field('DashboardReload').addEventListener('click',loadDashboard);field('DashboardExport').addEventListener('click',exportDashboard);
+    ['DashboardFarm','DashboardPhase','DashboardStrain','DashboardScope','DashboardSort'].forEach(name=>field(name).addEventListener('change',renderDashboard));
+    ['DashboardDate','DashboardHorizon'].forEach(name=>field(name).addEventListener('change',()=>{markDashboardStale();loadDashboard();}));
+    field('HealthScheduleForm').addEventListener('submit',event=>{event.preventDefault();perform(async()=>{await request('saveProductionHealthSchedule',{phase:field('HealthPhase').value,strain:field('HealthStrain').value,ageDay:field('HealthAge').valueAsNumber,activity:field('HealthActivity').value,dose:field('HealthDose').valueAsNumber,target:field('HealthTarget').value});field('HealthScheduleForm').reset();await loadDashboard();return 'Jadwal kesehatan tersimpan.';});});
+    field('DashboardSettingsForm').addEventListener('submit',event=>{event.preventDefault();perform(async()=>{const settings=Object.fromEntries([...field('DashboardSettingsInputs').querySelectorAll('[data-dashboard-setting]')].map(input=>[input.dataset.dashboardSetting,input.valueAsNumber]));await request('saveProductionDashboardSettings',{settings});markDashboardStale();await loadDashboard();return 'Pengaturan dashboard tersimpan.';});});
+
     function renderHistory() {
       const farm = field('Farm').value;
       const wantedPhase = field('Phase').value;
@@ -324,11 +537,12 @@
       })).filter(row => (!farm || row.farm === farm) && (!wantedPhase || phase(row) === wantedPhase) &&
         [row.name, row.farmName, row.cageName].join(' ').toLowerCase().includes(search))
         .sort((a, b) => b.chickIn.localeCompare(a.chickIn) || a.farmName.localeCompare(b.farmName, 'id'));
+      field('PeriodMetrics').innerHTML = [['Growing',rows.filter(r=>phase(r)==='GROWING').length,''],['Laying',rows.filter(r=>phase(r)==='LAYING').length,'laying'],['Selesai',rows.filter(r=>phase(r)==='SELESAI').length,'done']].map(([label,value,style])=>`<span class="phase-chip ${style}">${label} · ${value}</span>`).join('');
       field('History').innerHTML = rows.length ? `<table class="erp-table"><thead><tr><th>Periode</th><th>Farm / Kandang</th><th>Chick-in</th><th>Mulai Laying</th><th>Selesai</th><th>Fase</th><th>Aksi</th></tr></thead><tbody>${rows.map((row, i) => `<tr>
         <td><strong>${escapeHtml(row.name)}</strong></td><td>${escapeHtml(row.farmName)}<br>${escapeHtml(row.cageName)}</td>
         <td>${escapeHtml(localDate(row.chickIn))}<br><small>${escapeHtml(row.strain)} · ${escapeHtml(row.female)} betina / ${escapeHtml(row.male)} jantan</small></td>
         <td>${escapeHtml(localDate(row.laying))}${row.laying ? `<br><small>${escapeHtml(row.layingFemale)} betina / ${escapeHtml(row.layingMale)} jantan</small>` : ''}</td>
-        <td>${escapeHtml(localDate(row.closed))}</td><td>${phaseLabel[phase(row)]}</td>
+        <td>${escapeHtml(localDate(row.closed))}</td><td><span class="phase-chip ${phase(row)==='LAYING'?'laying':phase(row)==='SELESAI'?'done':''}">${phaseLabel[phase(row)]}</span></td>
         <td><button type="button" class="btn btn-outline" data-daily-row="${i}">Laporan Harian</button> ${row.closed || !canManagePeriods() ? '' : `<button type="button" class="btn btn-outline btn-sm" data-production-row="${i}">${row.laying ? 'Tutup Periode' : 'Mulai Laying'}</button>`}</td></tr>`).join('')}</tbody></table>` : '<p>Belum ada periode yang sesuai.</p>';
       field('History').querySelectorAll('[data-daily-row]').forEach(button => {
         button.addEventListener('click', () => openDaily(rows[Number(button.dataset.dailyRow)]));
@@ -434,6 +648,9 @@
       field('DailyPhase').textContent = isLaying ? 'Laying' : 'Growing';
       field('DailyNotes').value = existing?.notes || '';
       const groups = dailyBasicGroups(isLaying);
+      const doneByDay=new Map(dailyRows.flatMap(r=>(r.values.healthCompleted||[]).map(id=>[id,r.date]))),phaseName=isLaying?'LAYING':'GROWING',limit=new Date(Date.parse(date)+7*86400000).toISOString().slice(0,10);
+      const tasks=dailyHealthTasks.filter(task=>task.phase===phaseName&&task.due<=limit&&(!doneByDay.has(task.id)||doneByDay.get(task.id)===date));
+      field('DailyHealth').innerHTML=tasks.length?`<b>Konfirmasi kegiatan kesehatan yang dilaksanakan</b><div style="display:grid;gap:6px;margin-top:6px">${tasks.map(task=>`<label><input type="checkbox" data-health-completed="${escapeHtml(task.id)}" ${doneByDay.get(task.id)===date?'checked':''} ${existing?.values.review?.status==='LOCKED'||dailyPeriod.closed?'disabled':''}> ${escapeHtml(task.activity)} · jadwal ${escapeHtml(localDate(task.due))}</label>`).join('')}</div>`:'';
       const columns = groups.flatMap(([group, fields]) => fields.map(column => [group, ...column]));
       field('DailyInputs').innerHTML = `
         <p><small>Geser tabel ke samping atau tekan Tab untuk pindah kolom.</small></p>
@@ -749,7 +966,7 @@
       });
     });
 
-    function openDaily(row) {
+    function openDaily(row, preferredDate) {
       perform(async () => {
         const result = await request('getProductionDaily', {id: row.id, cage: row.cage});
         dailyPeriod = row;
@@ -761,12 +978,14 @@
         field('ReportTo').value = '';
         dailyRows = result.data;
         stockUsage = result.stockUsage || [];
+        dailyHealthTasks = result.healthTasks || [];
         field('DailyTitle').textContent = 'Laporan Harian · ' + row.name + ' · ' + row.cageName;
         field('DailyForm').hidden = Boolean(row.closed);
         field('Daily').hidden = false;
         field('DailyStatus').textContent = row.closed ? 'Periode selesai. Riwayat tersedia untuk dilihat.' : 'Pemakaian gudang muncul otomatis di bawah. Isi pembagian pakan betina dan jantan berdasarkan penggunaan aktual.';
         field('DailyDate').min = row.chickIn;
-        field('DailyDate').max = field('DailyDate').value = row.closed || todayJakarta();
+        field('DailyDate').max = row.closed || todayJakarta();
+        field('DailyDate').value = preferredDate && preferredDate>=row.chickIn && preferredDate<=field('DailyDate').max ? preferredDate : field('DailyDate').max;
         renderDailyForm();
         if (row.closed) {
           field('UsageDate').value = row.closed;
@@ -774,7 +993,7 @@
         }
         renderDailyHistory();
         renderProductionReports();
-        field('Daily').scrollIntoView({block: 'start'});
+        showWorkspace('daily');
       });
     }
 
@@ -785,6 +1004,7 @@
         const {id, cage} = dailyPeriod;
         const values = Object.fromEntries(Array.from(field('DailyInputs').querySelectorAll('[data-daily-field]'),
           input => [input.dataset.dailyField, input.type === 'number' ? (input.value === '' ? null : input.valueAsNumber) : input.value.trim()]));
+        values.healthCompleted=[...field('DailyHealth').querySelectorAll('[data-health-completed]:checked')].map(input=>input.dataset.healthCompleted);
         if (!field('BatchDetails').hidden) {
           values.heShipments = collectBatches('Shipment');
           values.hatcheryResults = collectBatches('Hatchery');
@@ -793,10 +1013,12 @@
         dailyRows = result.data;
         const currentReportCage = reportFarmRows?.find(item => item.period.cage === cage);
         if (currentReportCage) currentReportCage.rows = dailyRows;
+        renderDailyForm();
         renderDailyHistory();
         renderProductionReports();
         renderProductionChecks();
         field('DailyStatus').textContent = 'Laporan harian tersimpan.';
+        markDashboardStale();
       });
     });
 
@@ -863,13 +1085,15 @@
         records = result.data;
         cages = result.cages;
         farms = result.units.sort((a, b) => a.namaUnit.localeCompare(b.namaUnit, 'id'));
-        ['Farm', 'CreateFarm'].forEach(name => {
+        ['Farm', 'CreateFarm','DashboardFarm'].forEach(name => {
           const select = field(name);
           const previous = select.value;
           select.replaceChildren(new Option('Semua Farm', ''), ...farms.map(farm => new Option(farm.namaUnit, farm.kodeUnit)));
           if (farms.some(farm => farm.kodeUnit === previous)) select.value = previous;
         });
         field('Start').value = field('Start').max = field('PhaseDate').max = todayJakarta();
+        field('DashboardDate').max=todayJakarta();if(!field('DashboardDate').value)field('DashboardDate').value=todayJakarta();
+        markDashboardStale();
         field('Create').hidden = !canManagePeriods();
         if (canManagePeriods()) {
           renderCages();
@@ -909,6 +1133,7 @@
         renderCages();
         field('CreateFarm').dispatchEvent(new Event('change'));
         renderHistory();
+        markDashboardStale();
         return 'Periode baru tersimpan.';
       });
     });
@@ -926,13 +1151,14 @@
         renderCages();
         field('CreateFarm').dispatchEvent(new Event('change'));
         renderHistory();
+        markDashboardStale();
         return 'Fase pemeliharaan diperbarui.';
       });
     });
     field('PhaseCancel').addEventListener('click', () => { field('PhaseForm').hidden = true; selectedPhase = null; });
     field('Reload').addEventListener('click', load);
     ['Farm', 'Phase', 'Search'].forEach(name => field(name).addEventListener('input', renderHistory));
-    return {load};
+    return {load,loadDashboard,setupProductionWorkspace};
   })();
 
 
@@ -954,7 +1180,9 @@
       document.getElementById('productionStandards').hidden = !canManagePeriods();
       status.hidden = true;
       document.getElementById('productionView').hidden = false;
+      productionModule.setupProductionWorkspace();
       await productionModule.load();
+      productionModule.loadDashboard();
     } catch (error) { status.textContent = error.message || 'Gagal membuka Laporan Produksi.'; }
   }
   startProduction();

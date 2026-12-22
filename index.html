@@ -222,6 +222,7 @@
         <div class="module-heading">
           <div><h2 id="modules-title">Pilih modul</h2><p class="module-note" id="moduleWelcome">Sesi aktif.</p><p class="module-note" id="moduleNotice" role="status" aria-live="polite" hidden></p></div>
         </div>
+        <section class="inbox-panel" id="monthlyRequestRecap" hidden><h3>Rekap Bulanan Permintaan</h3><p>Pengajuan pada bulan terpilih beserta status terkini, keputusan dan transaksi stok perbaikan pada bulan tersebut.</p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label for="monthlyRecapMonth">Bulan</label><input id="monthlyRecapMonth" type="month"><button type="button" onclick="loadMonthlyRequestRecap()">Tampilkan</button><button type="button" onclick="exportMonthlyRequestRecap()">Ekspor CSV</button></div><div id="monthlyRecapResults" style="overflow:auto;margin-top:12px" aria-live="polite"></div></section>
         <section class="inbox-panel" id="approvalInbox" aria-labelledby="inboxTitle" hidden>
           <div class="inbox-head"><div><h3 id="inboxTitle">Menunggu tindakan Anda</h3><p id="inboxDescription">Ringkasan antrean yang perlu ditinjau setelah login.</p></div><button class="inbox-refresh" type="button" onclick="loadApprovalInbox()">Muat ulang</button></div>
           <div class="inbox-grid" id="approvalInboxGrid" aria-live="polite"><div class="inbox-loading">Memuat antrean…</div></div>
@@ -427,6 +428,10 @@
       return result;
     }
 
+    let monthlyRecapRows=[];
+    const monthlyRecapFields=[['modul','Modul'],['unit','Unit/Farm'],['akun','Akun pemohon'],['diajukan','Pengajuan'],['acc','ACC bulan ini'],['revisi','Revisi bulan ini'],['ditolak','Ditolak dari pengajuan'],['selesai','Selesai dari pengajuan'],['selesaiBulan','Selesai bulan ini'],['ditolakBulan','Ditolak bulan ini'],['mutasiAset','Mutasi aset'],['sparepart','Pemakaian sparepart'],['sparepartKembali','Pengembalian sparepart']];
+    async function loadMonthlyRequestRecap(){const root=document.getElementById('monthlyRecapResults'),month=document.getElementById('monthlyRecapMonth').value,session=readCentralSession();if(!session||!isCurrentUserAdmin()||!month)return;root.textContent='Memuat rekap…';monthlyRecapRows=[];try{const result=await postAuth({action:'getMonthlyRequestRecap',token:session.token,month});if(result.status!=='success')throw new Error(result.message);monthlyRecapRows=result.data||[];const table=document.createElement('table');table.style.cssText='width:100%;border-collapse:collapse;font-size:12px';const head=table.createTHead().insertRow();monthlyRecapFields.forEach(([,label])=>{const th=document.createElement('th');th.textContent=label;th.style.cssText='padding:8px;border:1px solid #dbe5dd;background:#ecf3ee';head.append(th);});const body=table.createTBody();monthlyRecapRows.forEach(row=>{const tr=body.insertRow();monthlyRecapFields.forEach(([key])=>{const td=tr.insertCell();td.textContent=row[key]??0;td.style.cssText='padding:8px;border:1px solid #dbe5dd';});});root.replaceChildren(table);if(!monthlyRecapRows.length)root.textContent='Tidak ada aktivitas pada bulan tersebut.';}catch(error){root.textContent=error.message||'Rekap gagal dimuat';}}
+    function exportMonthlyRequestRecap(){if(!monthlyRecapRows.length)return;const cell=value=>'"'+String(value??'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';const csv=[monthlyRecapFields.map(([,label])=>cell(label)).join(','),...monthlyRecapRows.map(row=>monthlyRecapFields.map(([key])=>cell(row[key])).join(','))].join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8;'})),link=document.createElement('a');link.href=url;link.download='Rekap-Permintaan-'+document.getElementById('monthlyRecapMonth').value+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
     function isCurrentUserAdmin() {
       return Boolean(currentCentralUser && (currentCentralUser.isAdmin || currentCentralUser.roleAccess === 'ADMIN'));
     }
@@ -815,6 +820,8 @@
       document.querySelectorAll('.module-list a[href]:not(#adminTransactionsCard)').forEach(link => { const key = Object.keys(moduleByPage).find(module => moduleByPage[module] === link.getAttribute('href')); link.hidden = !key || modules.indexOf(key) < 0; });
       document.getElementById('adminUsersCard').hidden = !isAdmin;
       document.getElementById('adminTransactionsCard').hidden = !isAdmin;
+      document.getElementById('monthlyRequestRecap').hidden = !isAdmin;
+      document.getElementById('monthlyRecapMonth').value = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit'}).format(new Date());
       document.getElementById('adminEmployeeLettersCard').hidden = !isAdmin;
       const role = String(user.roleAccess || '').toUpperCase();
       document.getElementById('adminProductionCard').hidden = !['ADMIN', 'STAFF_OPERASIONAL'].includes(role);
