@@ -186,7 +186,7 @@
       .erp-user-badge { margin-right:auto; }
     }
   </style>
-  <link rel="stylesheet" href="app-ui.css?v=2">
+  <link rel="stylesheet" href="app-ui.css?v=3">
 </head>
 <body class="app-ui">
 
@@ -750,7 +750,7 @@
   document.addEventListener('keydown',event=>{if(event.target!==itemSuggestInput||itemSuggestPopup.style.display==='none')return;if(event.key==='ArrowDown'&&itemSuggestOptions.length){event.preventDefault();itemSuggestActiveIndex=(itemSuggestActiveIndex+1)%itemSuggestOptions.length;}else if(event.key==='ArrowUp'&&itemSuggestOptions.length){event.preventDefault();itemSuggestActiveIndex=itemSuggestActiveIndex<=0?itemSuggestOptions.length-1:itemSuggestActiveIndex-1;}else if(event.key==='Enter'&&itemSuggestActiveIndex>=0){event.preventDefault();pilihSaranNamaBarang(itemSuggestActiveIndex);return;}else if(event.key==='Escape'){tutupSaranNamaBarang();return;}else return;itemSuggestPopup.querySelectorAll('.item-suggest-option').forEach((option,index)=>option.setAttribute('aria-selected',index===itemSuggestActiveIndex?'true':'false'));const active=itemSuggestPopup.querySelector(`#masterItemSuggestOption${itemSuggestActiveIndex}`);if(active){itemSuggestInput.setAttribute('aria-activedescendant',active.id);active.scrollIntoView({block:'nearest'});}});
   document.addEventListener('pointerdown',event=>{if(event.target!==itemSuggestInput&&!itemSuggestPopup.contains(event.target))tutupSaranNamaBarang();});window.addEventListener('resize',posisikanSaranNamaBarang);window.addEventListener('scroll',posisikanSaranNamaBarang,true);
 
-  function switchPortalView(view) {
+  function switchPortalView(view) { tutupModal();
     if (view === 'queue' && !canReviewRequestQueue()) view = isPortalApprovalOnly() ? 'history' : 'request';
     if (view === 'request' && isPortalApprovalOnly()) view = 'history';
     const showHistory = view === 'history';
@@ -1712,7 +1712,7 @@
     }
 
     document.getElementById('mdlFooter').innerHTML = footerHtml;
-    document.getElementById('modalDetailTiket').style.display = 'flex';
+    const detailPanel=document.getElementById('modalDetailTiket');detailPanel.classList.add('inline-entry-panel');document.querySelector('.portal-tabs').after(detailPanel);detailPanel.style.display='flex';detailPanel.scrollIntoView({block:'nearest',behavior:'smooth'});
     if (canDecidePurchasing) toggleApprovalInputs();
     try {
       const auditRes = await postPayload({action: 'getAuditTiket', token: sesiUser.token, kodeTiket: kode});
@@ -2148,6 +2148,6 @@
 
 
   <script src="decision-notices.js?v=3"></script>
-  <script src="transaction-confirm.js?v=3"></script>
+  <script src="transaction-confirm.js?v=5"></script>
 </body>
 </html>

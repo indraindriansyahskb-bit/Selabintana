@@ -207,6 +207,7 @@
     const label = [button.innerText, button.value, button.getAttribute('aria-label'), button.title].filter(Boolean).join(' ');
     if (button.hasAttribute('data-tx-skip') || (document.body.hasAttribute('data-tx-explicit') && !button.hasAttribute('data-tx-confirm'))) return;
     if (!button.hasAttribute('data-tx-confirm')) {
+      if (button.closest('.stock-section-nav,.portal-tabs,.tabs,.admin-management-tabs,.report-tabs,.module-submenu,.production-menu')) return;
       const handler = button.getAttribute('onclick') || '';
       if (button.getAttribute('role') === 'tab' || /^\s*(?:switchTab|showTab|bukaModal|tutupModal)\s*\(/.test(handler)) return;
       if (!actionWords.test(label)) return;

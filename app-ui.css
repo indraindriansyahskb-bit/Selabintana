@@ -162,3 +162,33 @@
     .app-ui .stock-section-nav ul { min-width:0; }
   }
 }
+/* Full-width inline work panels for transaction and review forms. */
+@media screen {
+  .app-ui .inline-entry-panel.modal,
+  .app-ui .inline-entry-panel.modal-overlay {
+    position:static;inset:auto;z-index:auto;background:transparent;backdrop-filter:none;
+    padding:0;margin:0 0 14px;overflow:visible;align-items:stretch;justify-content:stretch;
+  }
+  .app-ui .inline-entry-panel > .modal-content,
+  .app-ui #modalPemakaian.inline-entry-panel.bulk-mode > .modal-content {
+    width:100%!important;max-width:none!important;height:auto!important;max-height:none!important;
+    overflow:visible!important;box-shadow:0 3px 12px rgba(34,65,46,.055);
+    border:1px solid var(--ui-border);border-radius:12px;background:#fff;
+  }
+  .app-ui .inline-entry-panel .modal-header { border-radius:12px 12px 0 0; }
+  .app-ui .inline-entry-panel .modal-body,
+  .app-ui #modalPemakaian.inline-entry-panel.bulk-mode .modal-body { max-height:none!important;overflow:visible!important; }
+  .app-ui #tabTransaksiView:has(> .inline-entry-panel[style*="flex"]) > :not(.inline-entry-panel) { display:none!important; }
+  .app-ui .inline-entry-panel .modal-body .form-group > input:not([type=checkbox]) { width:100%; }
+}
+@media screen {
+  .app-ui dialog.inline-repair-panel[open] {
+    position:static;inset:auto;width:100%;max-width:none;height:auto;max-height:none;
+    margin:0 0 14px;padding:0;overflow:visible;background:white;border:1px solid var(--ui-border);
+    border-radius:12px;box-shadow:0 3px 12px rgba(34,65,46,.055);
+  }
+  .app-ui dialog.inline-repair-panel .dialog-head { position:static;border-radius:12px 12px 0 0;background:#f8faf7; }
+  .app-ui #reviewOverlay.inline-admin-review { position:static;inset:auto;z-index:auto;padding:0;margin:0 0 14px;background:transparent; }
+  .app-ui #reviewOverlay.inline-admin-review .reviewDialog {width:100%;max-width:none;height:auto;max-height:none;overflow:visible;box-shadow:0 3px 12px rgba(34,65,46,.055)}
+  .app-ui #reviewOverlay.inline-admin-review :is(.reviewHead,.reviewFoot) {position:static}
+}
