@@ -327,6 +327,17 @@
     }
   </style>
   <link rel="stylesheet" href="app-ui.css?v=3">
+<style>
+.print-voucher-content{font-size:14px}
+.print-voucher-content .voucher-meta-line{display:grid;grid-template-columns:minmax(110px,140px) 12px minmax(0,1fr);gap:3px;align-items:start;overflow-wrap:anywhere}
+.waybill-header{display:grid;grid-template-columns:60px 1fr 60px;align-items:center;text-align:center;border-bottom:2px solid #1b3a26;padding:0 0 10px}
+.waybill-header img{width:54px;height:54px;object-fit:contain}
+.waybill-header h1{font-size:21px;margin:4px 0}
+.waybill-sign-space{height:46px;border-bottom:1px solid #47534a;margin:2px 10px 5px}
+.waybill-sheet .voucher-signatures{margin-top:16px}
+.waybill-sheet .voucher-signatures>div{overflow-wrap:anywhere}
+@media(max-width:700px){.print-voucher-content .voucher-meta{grid-template-columns:1fr}.print-voucher-content .voucher-meta-line{grid-template-columns:110px 10px 1fr}}
+</style>
 </head>
 <body class="app-ui">
 
@@ -4138,6 +4149,16 @@
     document.getElementById('containerTabelJurnal').innerHTML = html;
   }
 
+  function stockVoucherStamp(data,stage) {
+    const recorded=data.stamps?.[stage]||(stage==='sent'?data.stamps?.approved:null);
+    if(recorded)return documentStampHtml(recorded.id,recorded.actor,recorded.time);
+    if(stage==='sent'&&data.stamps?.submitted&&String(data.status)==='PENDING_ADMIN')return '<div style="font-size:10px;color:#53685d">Pengajuan tercatat</div>'+documentStampHtml(data.stamps.submitted.id,data.stamps.submitted.actor,data.stamps.submitted.time);
+    const status=String(data.status||'').toUpperCase();
+    const directions=(data.items||[]).map(item=>String(item.tipeMutasi||'').toUpperCase());
+    const matching=stage==='sent'&&directions.includes('KELUAR')||stage==='received'&&directions.includes('MASUK');
+    if(!data.idTransfer&&matching&&data.idTransaksi&&data.waktu&&data.pelaku&&!['DITOLAK_ADMIN','PENDING_ADMIN'].includes(status))return documentStampHtml(data.idTransaksi,data.pelaku,data.waktu);
+    return documentStampHtml('','','','Belum ada konfirmasi tercatat');
+  }
   function tampilkanBuktiTransaksi(voucher) {
     const data = voucher || {};
     const rows = Array.isArray(data.items) ? data.items : [];
@@ -4160,11 +4181,11 @@
       ['Asal mutasi', data.asal || '-'],
       ['Tujuan mutasi', data.tujuan || '-'],
       ['Pelaku', data.pelaku || sesiUser.nama || sesiUser.username || '-']
-    ].map(([label, value]) => `<div><b>${escapeHtml(label)}:</b> ${escapeHtml(value)}</div>`).join('');
+    ].map(([label, value]) => voucherMetaLine(label,value)).join('');
     document.getElementById('printVoucherTitle').textContent = data.judul || 'Formulir Transaksi';
     document.getElementById('printVoucherContent').innerHTML = `
       <header style="text-align:center;border-bottom:2px solid #1b3a26;padding-bottom:12px;">
-        <div style="font-size:11px;font-weight:700;letter-spacing:1.2px;">CV. SELABINTANA</div>
+        <img src="${escapeHtml(new URL('logo.png',location.href).href)}" alt="Logo CV. Selabintana" style="width:54px;height:54px;object-fit:contain"><div style="font-size:14px;font-weight:700;letter-spacing:1.2px;">CV. SELABINTANA</div>
         <h1>Sistem Operasional Farm</h1>
         <div style="font-size:17px;font-weight:700;margin-top:10px;">${escapeHtml(data.judul || 'Formulir Transaksi')}</div>
       </header>
@@ -4173,9 +4194,9 @@
       <h2>Rincian Barang</h2>
       <table><thead><tr><th>No</th><th>Kode</th><th>Nama / Kategori</th><th>Unit / Gudang</th><th>Jenis</th><th>Jumlah</th><th>Batch</th><th>Kedaluwarsa</th><th>Lokasi / Peruntukan</th><th>Saldo Sebelum → Sesudah</th><th>ID Transaksi</th></tr></thead><tbody>${itemRows || '<tr><td colspan="11">Tidak ada rincian barang.</td></tr>'}</tbody></table>
       <div class="voucher-signatures">
-        <div class="voucher-signature">Diserahkan / dikeluarkan</div>
-        <div class="voucher-signature">Diterima / digunakan</div>
-        <div class="voucher-signature">Diperiksa / disetujui</div>
+        <div class="voucher-signature"><b>Diserahkan / dikeluarkan</b>${stockVoucherStamp(data,'sent')}</div>
+        <div class="voucher-signature"><b>Diterima / digunakan</b>${stockVoucherStamp(data,'received')}</div>
+        <div class="voucher-signature"><b>Diperiksa / disetujui</b>${stockVoucherStamp(data,'approved')}</div>
       </div>
       <footer style="margin-top:18px;color:#5e6e64;font-size:10px;text-align:right;">Dicetak dari Sistem Operasional Farm · ${escapeHtml(new Date().toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}))}</footer>`;
     document.getElementById('modalPrintVoucher').style.display = 'flex';
@@ -4706,7 +4727,7 @@
     }).join('');
     const summary = [['Total barang', items.length], ['Sesuai', matched.length], ['Surplus', surplus.length], ['Kurang', shortage.length]].map(([label, value]) => `<div style="padding:9px 11px;border:1px solid #d7e1da;border-radius:6px;"><small style="display:block;color:#5e6e64;">${label}</small><b style="font-size:16px;">${formatNumber(value)}</b></div>`).join('');
     document.getElementById('printVoucherTitle').textContent = 'Berita Acara Hasil Stok Opname';
-    document.getElementById('printVoucherContent').innerHTML = `<header style="text-align:center;border-bottom:2px solid #1b3a26;padding-bottom:12px;"><div style="font-size:11px;font-weight:700;letter-spacing:1.2px;">CV. SELABINTANA</div><h1>Berita Acara Hasil Stok Opname</h1><div style="font-size:12px;margin-top:5px;">Nomor: ${escapeHtml(report.nomorLaporan)}</div></header><section class="voucher-meta"><div><b>Tanggal opname:</b> ${escapeHtml(report.tanggalOpname)}</div><div><b>Waktu closing stok:</b> ${escapeHtml(report.waktuClosing || '-')} WIB</div><div><b>Nomor sesi:</b> ${escapeHtml(report.idOpname)}</div><div><b>Unit / farm:</b> ${escapeHtml(report.kodeUnit)}</div><div><b>Gudang:</b> ${escapeHtml(report.kodeGudang)}</div><div><b>Metode:</b> ${escapeHtml(report.metode)}</div><div><b>Status:</b> ${escapeHtml(report.statusSesi === 'DISETUJUI' ? 'Disetujui / final' : 'Menunggu persetujuan')}</div><div><b>Laporan disimpan:</b> ${escapeHtml(report.dibuatPada || '-')}</div></section><section style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0;">${summary}</section>${report.catatan ? `<p style="margin:12px 0;"><b>Catatan dan tindak lanjut:</b><br>${escapeHtml(report.catatan).replace(/\n/g, '<br>')}</p>` : ''}<h2>Rincian Hasil Penghitungan</h2><table><thead><tr><th>No.</th><th>Kode</th><th>Nama barang</th><th>Saldo sistem</th><th>Saldo fisik</th><th>Selisih</th><th>Hasil</th></tr></thead><tbody>${rows}</tbody></table><div class="voucher-signatures"><div class="voucher-signature"><b>${escapeHtml(report.picGudang)}</b><br>PIC Gudang</div><div class="voucher-signature"><b>${escapeHtml(report.farmHead)}</b><br>Farm Head</div><div class="voucher-signature"><b>${escapeHtml(report.picStockOpname)}</b><br>PIC Stock Opname</div></div><footer style="margin-top:18px;color:#5e6e64;font-size:10px;text-align:right;">Dicetak dari Sistem Operasional Farm · ${escapeHtml(new Date().toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}))}</footer>`;
+    document.getElementById('printVoucherContent').innerHTML = `<header style="text-align:center;border-bottom:2px solid #1b3a26;padding-bottom:12px;"><img src="${escapeHtml(new URL('logo.png',location.href).href)}" alt="Logo CV. Selabintana" style="width:54px;height:54px;object-fit:contain"><div style="font-size:14px;font-weight:700;letter-spacing:1.2px;">CV. SELABINTANA</div><h1>Berita Acara Hasil Stok Opname</h1><div style="font-size:12px;margin-top:5px;">Nomor: ${escapeHtml(report.nomorLaporan)}</div></header><section class="voucher-meta"><div><b>Tanggal opname:</b> ${escapeHtml(report.tanggalOpname)}</div><div><b>Waktu closing stok:</b> ${escapeHtml(report.waktuClosing || '-')} WIB</div><div><b>Nomor sesi:</b> ${escapeHtml(report.idOpname)}</div><div><b>Unit / farm:</b> ${escapeHtml(report.kodeUnit)}</div><div><b>Gudang:</b> ${escapeHtml(report.kodeGudang)}</div><div><b>Metode:</b> ${escapeHtml(report.metode)}</div><div><b>Status:</b> ${escapeHtml(report.statusSesi === 'DISETUJUI' ? 'Disetujui / final' : 'Menunggu persetujuan')}</div><div><b>Laporan disimpan:</b> ${escapeHtml(report.dibuatPada || '-')}</div></section><section style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0;">${summary}</section>${report.catatan ? `<p style="margin:12px 0;"><b>Catatan dan tindak lanjut:</b><br>${escapeHtml(report.catatan).replace(/\n/g, '<br>')}</p>` : ''}<h2>Rincian Hasil Penghitungan</h2><table><thead><tr><th>No.</th><th>Kode</th><th>Nama barang</th><th>Saldo sistem</th><th>Saldo fisik</th><th>Selisih</th><th>Hasil</th></tr></thead><tbody>${rows}</tbody></table><div class="voucher-signatures"><div class="voucher-signature"><b>${escapeHtml(report.picGudang)}</b><br>PIC Gudang</div><div class="voucher-signature"><b>${escapeHtml(report.farmHead)}</b><br>Farm Head</div><div class="voucher-signature"><b>${escapeHtml(report.picStockOpname)}</b><br>PIC Stock Opname</div></div><footer style="margin-top:18px;color:#5e6e64;font-size:10px;text-align:right;">Dicetak dari Sistem Operasional Farm · ${escapeHtml(new Date().toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}))}</footer>`;
     document.getElementById('modalPrintVoucher').style.display = 'flex';
   }
 
@@ -5105,10 +5126,11 @@
       if (String(t.status).startsWith('DIPROSES_')) badge = '<span class="badge badge-danger">Perlu Pemeriksaan</span>';
       if (t.status === 'DITOLAK_ADMIN') badge = '<span class="badge badge-danger">Ditolak</span>';
       let actions = `<button type="button" class="btn btn-outline btn-sm" onclick="${t.suratJalan?'reviewSuratJalanPusat('+inlineArg(t.suratJalan)+')':'cetakFormMutasi('+inlineArg(t.idTransfer)+')'}"><i class="fa-solid fa-print"></i> ${t.suratJalan?'Review Surat Jalan':'Cetak'}</button>`;
+      if(!t.suratJalan&&t.nomorSuratJalan)actions += ' <button type="button" data-tx-skip class="btn btn-outline btn-sm" onclick="reviewSuratJalanPusat('+inlineArg(t.idTransfer)+')"><i class="fa-solid fa-eye"></i> Review Surat Jalan</button>';
       if (includeActions && t.status === 'PENDING_ADMIN' && sesiUser.isAdmin) actions += ` <button class="btn btn-success btn-sm" onclick="prosesAccAdmin(${inlineArg(t.idTransfer)},'ACC')">Setujui</button> <button class="btn btn-outline btn-sm" onclick="prosesAccAdmin(${inlineArg(t.idTransfer)},'TOLAK')">Tolak</button>`;
       else if (includeActions && t.status === 'ACC_ADMIN' && clientCanAccessWarehouse(t.unitTujuan, t.gudangTujuan)) actions += ` <button class="btn btn-primary btn-sm" onclick="konfirmasiTerimaTransfer(${inlineArg(t.idTransfer)})">Konfirmasi Terima</button>`;
       const requestReference = t.kodeTiket ? `<b>${escapeHtml(t.kodeTiket)}</b><br><small>Item ${Number(t.noItem || 0)}</small>` : '<span style="color:var(--erp-text-muted);">Mutasi umum</span>';
-      html += `<tr><td><small class="mono">${escapeHtml(t.tgl)}</small><br><small>${escapeHtml(t.idTransfer)}</small>${t.suratJalan?`<br><small>${escapeHtml(t.suratJalan)}</small>`:''}</td><td><b>${escapeHtml(t.namaBarang)}</b><br><small>${escapeHtml(t.kodeBarang)}</small></td><td>${escapeHtml(t.unitAsal)}<br><small>${escapeHtml(t.gudangAsal)}</small></td><td><b>${escapeHtml(t.unitTujuan)}</b><br><small>${escapeHtml(t.gudangTujuan)}</small></td><td>${requestReference}</td><td class="mono"><b>${escapeHtml(t.jumlah)} ${escapeHtml(t.satuan)}</b></td><td>${badge}</td><td>${actions}</td></tr>`;
+      html += `<tr><td><small class="mono">${escapeHtml(t.tgl)}</small><br><small>${escapeHtml(t.idTransfer)}</small>${t.suratJalan?`<br><small>${escapeHtml(t.nomorSuratJalan||t.suratJalan)}</small>`:''}</td><td><b>${escapeHtml(t.namaBarang)}</b><br><small>${escapeHtml(t.kodeBarang)}</small></td><td>${escapeHtml(t.unitAsal)}<br><small>${escapeHtml(t.gudangAsal)}</small></td><td><b>${escapeHtml(t.unitTujuan)}</b><br><small>${escapeHtml(t.gudangTujuan)}</small></td><td>${requestReference}</td><td class="mono"><b>${escapeHtml(t.jumlah)} ${escapeHtml(t.satuan)}</b></td><td>${badge}</td><td>${actions}</td></tr>`;
     });
     return html + '</tbody></table>';
   }
@@ -5118,7 +5140,7 @@
     document.getElementById('containerPendingTransfer').innerHTML = renderTransferTable(queue, true);
     const statusFilter = document.getElementById('filterTransferStatus').value;
     const query = document.getElementById('filterTransferSearch').value.trim().toLowerCase();
-    const history = transferRows.filter(t => (!statusFilter || t.status === statusFilter) && (!query || [t.idTransfer,t.namaBarang,t.kodeBarang,t.unitAsal,t.unitTujuan,t.gudangAsal,t.gudangTujuan,t.kodeTiket,t.noItem,t.suratJalan].some(v => String(v || '').toLowerCase().includes(query))));
+    const history = transferRows.filter(t => (!statusFilter || t.status === statusFilter) && (!query || [t.idTransfer,t.namaBarang,t.kodeBarang,t.unitAsal,t.unitTujuan,t.gudangAsal,t.gudangTujuan,t.kodeTiket,t.noItem,t.suratJalan,t.nomorSuratJalan].some(v => String(v || '').toLowerCase().includes(query))));
     document.getElementById('containerTabelHistory').innerHTML = renderTransferTable(history, false);
     renderWaybillHistory();
   }
@@ -5153,7 +5175,21 @@
   function renderCentralDispatchItems(){document.getElementById('centralDispatchDraftReview').hidden=true;const request=centralDispatchData?.tickets?.find(t=>t.ticket===dispatchField('Ticket').value),destination=dispatchField('Destination').value;const items=request&&destination?request.items.filter(i=>i.sources.some(dispatchOriginMatches)&&(!i.warehouse||i.warehouse===destination)):[];dispatchField('Items').innerHTML=items.length?`<table class="erp-table"><thead><tr><th>Item tiket</th><th>Barang</th><th>ACC</th><th>Diterima farm</th><th>Dalam perjalanan</th><th>Sisa kirim</th><th>Stok asal bebas</th><th>Jumlah dikirim</th><th>Batch</th><th>Kedaluwarsa</th></tr></thead><tbody>${items.map(item=>{const sources=item.sources.filter(dispatchOriginMatches),max=Math.min(item.remaining,sources[0].available);return `<tr data-dispatch-item="${item.no}"><td>${item.no}</td><td><b>${escapeHtml(item.name)}</b><br><small>${escapeHtml(item.unit)}</small><select data-dispatch-sku>${sources.map(s=>`<option value="${escapeHtml(s.sku)}" data-available="${s.available}">${escapeHtml(s.sku)}</option>`).join('')}</select></td><td>${formatNumber(item.approved)}</td><td>${formatNumber(item.received)}</td><td>${formatNumber(item.inTransit)}</td><td>${formatNumber(item.remaining)}</td><td data-dispatch-available>${formatNumber(sources[0].available)}</td><td><input data-dispatch-qty type="number" min="0" max="${max}" step="any" placeholder="0" style="width:100px"></td><td><input data-dispatch-batch maxlength="120" placeholder="Opsional" style="min-width:100px"></td><td><input data-dispatch-expiry type="date" style="min-width:145px"></td></tr>`;}).join('')}</tbody></table>`:'<p style="padding:10px;color:var(--erp-text-muted)">Pilih gudang, farm, tiket dan gudang tujuan untuk menampilkan barang tersedia.</p>';dispatchField('Items').querySelectorAll('[data-dispatch-sku]').forEach(select=>select.addEventListener('change',()=>{const tr=select.closest('tr'),item=items.find(i=>String(i.no)===tr.dataset.dispatchItem),available=Number(select.selectedOptions[0].dataset.available);tr.querySelector('[data-dispatch-available]').textContent=formatNumber(available);tr.querySelector('[data-dispatch-qty]').max=Math.min(item.remaining,available);}));dispatchField('Submit').disabled=!items.length;dispatchField('Hint').textContent=items.length?'Isi jumlah untuk barang yang dikirim. Biarkan kosong untuk barang yang belum siap.':'Pilih tiket yang memiliki sisa pengiriman dan stok tersedia.';}
   dispatchField('Origin').addEventListener('change',renderCentralDispatchFarms);dispatchField('Farm').addEventListener('change',renderCentralDispatchTickets);dispatchField('Ticket').addEventListener('change',renderCentralDispatchTickets);dispatchField('Destination').addEventListener('change',renderCentralDispatchItems);
   dispatchField('Form').addEventListener('submit',async event=>{event.preventDefault();if(!dispatchField('Origin').value)return;const [originUnit,originWarehouse]=JSON.parse(dispatchField('Origin').value),items=[...dispatchField('Items').querySelectorAll('[data-dispatch-item]')].map(tr=>({no:Number(tr.dataset.dispatchItem),sku:tr.querySelector('[data-dispatch-sku]').value,quantity:Number(tr.querySelector('[data-dispatch-qty]').value),batch:tr.querySelector('[data-dispatch-batch]').value.trim(),expiry:tr.querySelector('[data-dispatch-expiry]').value})).filter(i=>i.quantity>0);if(!items.length)return showToast('Isi jumlah barang yang akan dikirim.','error');const payload={action:'createCentralDispatch',ticket:dispatchField('Ticket').value,originUnit,originWarehouse,destinationWarehouse:dispatchField('Destination').value,driver:dispatchField('Driver').value.trim(),vehicle:dispatchField('Vehicle').value.trim(),note:dispatchField('Note').value.trim(),items},key='central-dispatch-'+sesiUser.username,signature=JSON.stringify(payload);let previous;try{previous=JSON.parse(sessionStorage.getItem(key)||'null');}catch(_){}if(previous&&previous.signature!==signature)return showToast('Pengiriman sebelumnya belum dipastikan. Periksa riwayat surat jalan dan ulangi rincian yang sama.','error');if(!confirm('Simpan surat jalan dan potong stok gudang asal sekarang?'))return;payload.operationId=previous?.id||(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2));sessionStorage.setItem(key,JSON.stringify({signature,id:payload.operationId}));dispatchField('Submit').disabled=true;try{const response=await postPayload({...payload,token:sesiUser.token});const result=await response.json();if(cekSesiBerakhir(result))return;if(result.status!=='success'){if(result.code==='VALIDATION')sessionStorage.removeItem(key);throw Error(result.message);}sessionStorage.removeItem(key);document.getElementById('centralDispatchDraftReview').hidden=true;showToast(result.message);await muatPendingTransfers();reviewSuratJalanPusat(result.suratJalan);void Promise.allSettled([muatMasterStokBarang(),muatJurnalTransaksiBarang(),loadCentralDispatchOptions(false)]);}catch(error){showToast(error.message||'Pengiriman belum dapat dipastikan. Jangan kirim ulang dengan rincian berbeda.','error');}finally{dispatchField('Submit').disabled=false;}});
-  function buildSuratJalanMarkup(id, rows){const first=rows[0];return `<header style="text-align:center;border-bottom:2px solid #1b3a26;padding-bottom:10px"><div style="font-weight:700">CV. SELABINTANA</div><h1>SURAT JALAN PENGIRIMAN BARANG</h1><div>${escapeHtml(id)}</div></header><section class="voucher-meta"><div><b>Waktu:</b> ${escapeHtml(first.tgl)}</div><div><b>Tiket:</b> ${escapeHtml(first.kodeTiket)}</div><div><b>Gudang asal:</b> ${escapeHtml(first.unitAsal)} / ${escapeHtml(first.gudangAsal)}</div><div><b>Tujuan:</b> ${escapeHtml(first.unitTujuan)} / ${escapeHtml(first.gudangTujuan)}</div><div><b>Pengemudi:</b> ${escapeHtml(first.pengemudi)}</div><div><b>No. polisi:</b> ${escapeHtml(first.noPolisi)}</div></section><table><thead><tr><th>No.</th><th>Kode barang</th><th>Nama barang</th><th>Item tiket</th><th>Jumlah</th><th>Batch</th><th>Kedaluwarsa</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(r.kodeBarang)}</td><td>${escapeHtml(r.namaBarang)}</td><td>${r.noItem}</td><td>${formatNumber(r.jumlah)} ${escapeHtml(r.satuan)}</td><td>${escapeHtml(r.batchKirim||'-')}</td><td>${escapeHtml(r.expiryKirim||'-')}</td></tr>`).join('')}</tbody></table><p>Keterangan: ${escapeHtml(first.catatanKirim||'-')}</p><div class="voucher-signatures"><div style="min-height:100px;text-align:center"><b>Diserahkan PIC Gudang</b><div style="height:64px"></div>${escapeHtml(first.dikirimOleh||'________________')}</div><div style="min-height:100px;text-align:center"><b>Pengemudi</b><div style="height:64px"></div>${escapeHtml(first.pengemudi||'________________')}</div><div style="min-height:100px;text-align:center"><b>Diterima PIC Farm</b><div style="height:64px"></div>________________</div></div>`;}
+  function voucherMetaLine(label,value) {
+    return '<div class="voucher-meta-line"><b>'+escapeHtml(label)+'</b><span>:</span><span>'+escapeHtml(value||'-')+'</span></div>';
+  }
+  function buildSuratJalanMarkup(id, rows, options={}) {
+    const first=rows[0],number=first.nomorSuratJalan||id;
+    const documentTitle=first.nomorSuratJalan&&!first.suratJalan?"SURAT MUTASI BARANG":"SURAT JALAN PENGIRIMAN BARANG";
+    const sent=rows.map(row=>row.stamps?.sent).filter(Boolean);
+    const received=rows.map(row=>row.stamps?.received).filter(Boolean);
+    const stampList=entries=>entries.map(stamp=>documentStampHtml(stamp.id,stamp.actor,stamp.time)).join('');
+    const sender=sent.length?documentStampHtml(first.suratJalan||sent[0].id,sent[0].actor,sent[0].time):documentStampHtml('','','','Belum ada stempel pengiriman tersimpan');
+    const receiver=received.length?stampList(received):documentStampHtml('','','','Menunggu konfirmasi penerimaan');
+    const meta=[['Waktu',first.tgl],['Tiket',first.kodeTiket],['Gudang asal',first.unitAsal+' / '+first.gudangAsal],['Tujuan',first.unitTujuan+' / '+first.gudangTujuan],['Pengemudi',first.pengemudi],['No. polisi',first.noPolisi]].map(([label,value])=>voucherMetaLine(label,value)).join('');
+    const offset=options.offset||0;
+    return '<article class="waybill-sheet"><header class="waybill-header"><img src="'+escapeHtml(new URL('logo.png',location.href).href)+'" alt="Logo CV. Selabintana"><div><b>CV. SELABINTANA</b><h1>'+documentTitle+'</h1><strong>'+escapeHtml(number)+'</strong></div></header><section class="voucher-meta">'+meta+'</section><table><thead><tr><th>No.</th><th>Kode barang</th><th>Nama barang</th><th>Jumlah</th><th>Batch</th><th>Kedaluwarsa</th></tr></thead><tbody>'+rows.map((r,i)=>'<tr><td>'+(offset+i+1)+'</td><td>'+escapeHtml(r.kodeBarang)+'</td><td>'+escapeHtml(r.namaBarang)+'</td><td>'+formatNumber(r.jumlah)+' '+escapeHtml(r.satuan)+'</td><td>'+escapeHtml(r.batchKirim||'-')+'</td><td>'+escapeHtml(r.expiryKirim||'-')+'</td></tr>').join('')+'</tbody></table><p class="waybill-note"><b>Keterangan:</b> '+escapeHtml(first.catatanKirim||'-')+'</p><div class="voucher-signatures"><div><b>Diserahkan PIC Gudang</b><div class="waybill-sign-space"></div>'+escapeHtml(first.dikirimOleh||'________________')+sender+'</div><div><b>Pengemudi</b><div class="waybill-sign-space"></div>'+escapeHtml(first.pengemudi||'________________')+documentStampHtml('','','','Tanda tangan manual')+'</div><div><b>Diterima PIC Farm</b><div class="waybill-sign-space"></div>'+receiver+'</div></div></article>';
+  }
   function waybillStatus(rows) {
     if(rows.some(r=>!['ACC_ADMIN','DITERIMA'].includes(r.status)))return {key:'review',label:'Perlu pemeriksaan'};
     const received=rows.filter(r=>r.status==='DITERIMA').length;
@@ -5164,9 +5200,10 @@
   function waybillGroups() {
     const groups=new Map();
     transferRows.forEach(row=>{
-      if(!row.suratJalan)return;
-      if(!groups.has(row.suratJalan))groups.set(row.suratJalan,[]);
-      groups.get(row.suratJalan).push(row);
+      const key=row.suratJalan||(row.nomorSuratJalan&&row.idTransfer);
+      if(!key)return;
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(row.suratJalan?row:{...row,dikirimOleh:row.stamps?.submitted?.actor||'',stamps:{...row.stamps,sent:row.stamps?.approved}});
     });
     return groups;
   }
@@ -5174,10 +5211,10 @@
     const query=document.getElementById('waybillSearch').value.trim().toLowerCase();
     const status=document.getElementById('waybillStatus').value;
     const groups=[...waybillGroups()].filter(([id,rows])=>
-      (!status||waybillStatus(rows).key===status)&&(!query||[id,...rows.flatMap(r=>[r.kodeTiket,r.unitAsal,r.unitTujuan,r.gudangAsal,r.gudangTujuan,r.namaBarang,r.kodeBarang])].some(value=>String(value||'').toLowerCase().includes(query))));
+      (!status||waybillStatus(rows).key===status)&&(!query||[id,...rows.flatMap(r=>[r.nomorSuratJalan,r.kodeTiket,r.unitAsal,r.unitTujuan,r.gudangAsal,r.gudangTujuan,r.namaBarang,r.kodeBarang])].some(value=>String(value||'').toLowerCase().includes(query))));
     document.getElementById('waybillHistoryTable').innerHTML=groups.length?'<table class="erp-table"><thead><tr><th>Surat jalan</th><th>Tiket</th><th>Gudang asal</th><th>Tujuan</th><th>Barang</th><th>Status</th><th>Aksi</th></tr></thead><tbody>'+groups.map(([id,rows])=>{
       const r=rows[0],state=waybillStatus(rows);
-      return '<tr><td><b>'+escapeHtml(id)+'</b><br><small>'+escapeHtml(r.tgl)+'</small></td><td>'+escapeHtml(r.kodeTiket)+'</td><td>'+escapeHtml(r.unitAsal)+' / '+escapeHtml(r.gudangAsal)+'</td><td>'+escapeHtml(r.unitTujuan)+' / '+escapeHtml(r.gudangTujuan)+'</td><td>'+rows.length+' item</td><td>'+escapeHtml(state.label)+'</td><td><button type="button" data-tx-skip class="btn btn-outline btn-sm" onclick="reviewSuratJalanPusat('+inlineArg(id)+')"><i class="fa-solid fa-eye"></i> Review</button></td></tr>';
+      return '<tr><td><b>'+escapeHtml(r.nomorSuratJalan||id)+'</b><br><small>'+escapeHtml(r.tgl)+'</small></td><td>'+escapeHtml(r.kodeTiket)+'</td><td>'+escapeHtml(r.unitAsal)+' / '+escapeHtml(r.gudangAsal)+'</td><td>'+escapeHtml(r.unitTujuan)+' / '+escapeHtml(r.gudangTujuan)+'</td><td>'+rows.length+' item</td><td>'+escapeHtml(state.label)+'</td><td><button type="button" data-tx-skip class="btn btn-outline btn-sm" onclick="reviewSuratJalanPusat('+inlineArg(id)+')"><i class="fa-solid fa-eye"></i> Review</button></td></tr>';
     }).join('')+'</tbody></table>':'<p style="padding:12px">Belum ada surat jalan sesuai filter.</p>';
     const detail=document.getElementById('waybillDetailPanel');
     if(!detail.hidden&&detail.dataset.waybillId)renderWaybillDetail(detail.dataset.waybillId);
@@ -5225,22 +5262,37 @@
     const rows=waybillGroups().get(id);
     if(!rows||!rows.length)return showToast('Surat jalan tidak ditemukan. Muat ulang riwayat mutasi.','error');
     if(waybillStatus(rows).key==='review')return showToast('Pengiriman perlu pemeriksaan sebelum mencetak.','error');
-    document.getElementById('printVoucherTitle').textContent='Surat Jalan Pengiriman Barang';
-    document.getElementById('printVoucherContent').innerHTML=buildSuratJalanMarkup(id,rows);
-    document.getElementById('modalPrintVoucher').style.display='flex';
+    const printWindow=window.open('','_blank');
+    if(!printWindow)return showToast('Izinkan jendela cetak surat jalan.','error');
+    const chunks=[];
+    for(let offset=0;offset<rows.length;offset+=4)chunks.push({offset,rows:rows.slice(offset,offset+4)});
+    const pages=chunks.map((chunk,i)=>{
+      const content=buildSuratJalanMarkup(id,chunk.rows,{offset:chunk.offset});
+      return '<section class="a4-sheet">'+['LEMBAR 1 · Gudang','LEMBAR 2 · Farm'].map(copy=>'<div class="a5-half"><div class="a5-inner"><div class="copy-label">'+copy+' · Halaman '+(i+1)+' / '+chunks.length+'</div>'+content+'</div></div>').join('')+'</section>';
+    }).join('');
+    printWindow.document.write('<!doctype html><html lang="id"><head><meta charset="utf-8"><title>'+escapeHtml(rows[0].nomorSuratJalan||id)+'</title><style>@page{size:A4 portrait;margin:6mm}*{box-sizing:border-box}body{margin:0;background:#fff;color:#17211a;font:11pt/1.25 Arial,sans-serif}.a4-sheet{width:198mm;height:284mm;break-after:page}.a4-sheet:last-child{break-after:auto}.a5-half{height:142mm;padding:4mm 3mm;overflow:hidden;position:relative}.a5-half:first-child{border-bottom:1px dashed #819087}.copy-label{font-size:9pt;text-align:right;color:#47534a;margin-bottom:2mm}.waybill-header{display:grid;grid-template-columns:15mm 1fr 15mm;align-items:center;text-align:center;border-bottom:1.5pt solid #1b3a26;padding-bottom:2mm}.waybill-header img{width:13mm;height:13mm;object-fit:contain}.waybill-header h1{font-size:15pt;margin:1mm 0}.voucher-meta{display:grid;grid-template-columns:1fr 1fr;gap:1mm 3mm;margin:3mm 0}.voucher-meta-line{display:grid;grid-template-columns:26mm 3mm 1fr;gap:1mm;overflow-wrap:anywhere}.voucher-meta-line b{font-size:10pt}table{border-collapse:collapse;width:100%;table-layout:auto;margin:2mm 0;font-size:10.5pt}th,td{border:.6pt solid #8e9d92;padding:1.4mm;vertical-align:top;overflow-wrap:anywhere}th{background:#edf3ef;text-align:left}.waybill-note{margin:2mm 0;overflow-wrap:anywhere}.voucher-signatures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3mm;text-align:center;margin-top:3mm;font-size:10pt}.voucher-signatures>div{overflow-wrap:anywhere}.waybill-sign-space{height:12mm;border-bottom:.7pt solid #47534a;margin:1mm 4mm}.a5-inner{transform-origin:top left}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>'+pages+'</body></html>');
+    printWindow.document.close();
+    const images=[...printWindow.document.images];
+    Promise.all(images.map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.addEventListener('load',resolve,{once:true});img.addEventListener('error',resolve,{once:true});}))).then(()=>{
+      printWindow.document.querySelectorAll('.a5-half').forEach(half=>{
+        const inner=half.querySelector('.a5-inner'),style=printWindow.getComputedStyle(half),available=half.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom)-parseFloat(style.borderBottomWidth||0);
+        if(inner.offsetHeight>available)inner.style.zoom=String(Math.floor(available/inner.offsetHeight*1000)/1000);
+      });
+      printWindow.focus();printWindow.print();
+    });
   }
 
   function bentukVoucherMutasi(transfer, overrides = {}) {
     const row = Object.assign({}, transfer || {}, overrides);
     const status = String(row.status || '').toUpperCase();
-    const title = status === 'DITERIMA' ? 'Bukti Penerimaan Mutasi' : status === 'ACC_ADMIN' ? 'Surat Jalan Mutasi Barang' : status === 'DITOLAK_ADMIN' ? 'Formulir Mutasi Ditolak' : 'Form Pengajuan Mutasi';
+    const title = status === 'DITERIMA' ? 'Bukti Penerimaan Mutasi' : status === 'ACC_ADMIN' ? 'Surat Mutasi Barang' : status === 'DITOLAK_ADMIN' ? 'Formulir Mutasi Ditolak' : 'Form Pengajuan Mutasi';
     const direction = status === 'DITERIMA' ? 'MASUK' : status === 'ACC_ADMIN' ? 'KELUAR' : status === 'DITOLAK_ADMIN' ? 'DITOLAK' : 'DIAJUKAN';
     return {
-      judul: title, nomor: row.idTransfer || '-', idTransaksi: row.idTransaksi || row.idTransfer || '-',
-      idTransfer: row.idTransfer || '-', waktu: row.waktu || row.tgl || new Date().toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}),
+      judul: title, nomor: row.nomorSuratJalan || row.idTransfer || '-', idTransaksi: row.idTransaksi || row.stamps?.received?.id || row.stamps?.approved?.id || row.stamps?.sent?.id || row.stamps?.submitted?.id || row.idTransfer || '-',
+      idTransfer: row.idTransfer || '-', stamps:row.stamps||{}, waktu: row.stamps?.received?.time || row.stamps?.approved?.time || row.stamps?.sent?.time || row.stamps?.submitted?.time || row.waktu || row.tgl || '-',
       status: row.status || '-', sumber: 'Mutasi antar gudang',
       asal: `${row.unitAsal || '-'} / ${row.gudangAsal || '-'}`, tujuan: `${row.unitTujuan || '-'} / ${row.gudangTujuan || '-'}`,
-      pelaku: row.pelaku || sesiUser.nama || sesiUser.username || '-', catatan: row.catatan || (row.kodeTiket ? `Permintaan ${row.kodeTiket} · item ${row.noItem || '-'} · transfer ${row.idTransfer || '-'}` : `Referensi transfer: ${row.idTransfer || '-'}`),
+      pelaku: row.stamps?.received?.actor || row.stamps?.approved?.actor || row.stamps?.sent?.actor || row.stamps?.submitted?.actor || row.pelaku || '-', catatan: row.catatan || (row.kodeTiket ? `Permintaan ${row.kodeTiket} · item ${row.noItem || '-'} · transfer ${row.idTransfer || '-'}` : `Referensi transfer: ${row.idTransfer || '-'}`),
       items: [{idTransaksi: row.idTransaksi || row.idTransfer || '-', kodeBarang: row.kodeBarang || '-', namaBarang: row.namaBarang || '-', kategori: row.kategori || '-', tipeMutasi: direction, jumlah: row.jumlah, satuan: row.satuan || 'pcs', batch: row.batch || '', tanggalKadaluarsa: row.tanggalKadaluarsa || '', saldoSebelum: row.saldoSebelum, saldoSesudah: row.saldoSesudah}]
     };
   }
@@ -5248,6 +5300,7 @@
   function cetakFormMutasi(idTransfer) {
     const transfer = transferRows.find(row => String(row.idTransfer) === String(idTransfer));
     if (!transfer) return showToast('Data mutasi tidak ditemukan. Muat ulang riwayat mutasi.', 'error');
+    if(transfer.status==='ACC_ADMIN'&&transfer.nomorSuratJalan)return reviewSuratJalanPusat(transfer.suratJalan||transfer.idTransfer);
     tampilkanBuktiTransaksi(bentukVoucherMutasi(transfer));
   }
 
@@ -5268,8 +5321,9 @@
     }
     const payload = { action: "prosesAccAdminMutasi", idTransfer: idTransfer, keputusan: keputusan, catatanKeputusan, idTransaksi: `MUT-${idTransfer}-${keputusan}` };
     await kirimAksiStok(payload, async function(result) {
-      void Promise.allSettled([muatPendingTransfers(), muatJurnalTransaksiBarang(), muatMasterStokBarang()]);
-      if (!result.duplicate) tampilkanBuktiTransaksi(bentukVoucherMutasi(Object.assign({}, transfer, {status: keputusan === 'ACC' ? 'ACC_ADMIN' : 'DITOLAK_ADMIN', waktu: new Date().toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), idTransaksi: result.idTransaksi || payload.idTransaksi, saldoSebelum: result.saldoSebelum, saldoSesudah: result.saldoSesudah, catatan: catatanKeputusan || 'Disetujui admin.'})));
+      void Promise.allSettled([muatJurnalTransaksiBarang(), muatMasterStokBarang()]);
+      await muatPendingTransfers();if(!result.duplicate&&keputusan==='ACC'&&result.nomorSuratJalan){reviewSuratJalanPusat(idTransfer);return;}
+      if (!result.duplicate) tampilkanBuktiTransaksi(bentukVoucherMutasi(Object.assign({}, transfer, {status: keputusan === 'ACC' ? 'ACC_ADMIN' : 'DITOLAK_ADMIN', nomorSuratJalan:result.nomorSuratJalan||transfer.nomorSuratJalan, stamps:{...transfer.stamps,...(result.stamp?{approved:result.stamp}:{})}, waktu: new Date().toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), idTransaksi: result.idTransaksi || payload.idTransaksi, saldoSebelum: result.saldoSebelum, saldoSesudah: result.saldoSesudah, catatan: catatanKeputusan || 'Disetujui admin.'})));
     });
   }
 
@@ -5295,7 +5349,7 @@
     const payload = { action: "konfirmasiTerimaTransfer", idTransfer: idTransfer, idTransaksi: `MUT-${idTransfer}-TERIMA`, tanggalTransaksi: todayJakarta() };
     await kirimAksiStok(payload, async function(result, submittedPayload) {
       void Promise.allSettled([muatPendingTransfers(), muatJurnalTransaksiBarang(), muatMasterStokBarang()]);
-      if (!result.duplicate) tampilkanBuktiTransaksi(bentukVoucherMutasi(Object.assign({}, transfer, {status: 'DITERIMA', waktu: new Date(`${submittedPayload.tanggalTransaksi || todayJakarta()}T12:00:00+07:00`).toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), idTransaksi: result.idTransaksi || submittedPayload.idTransaksi, kodeBarang: result.kodeBarang || transfer.kodeBarang, saldoSebelum: result.saldoSebelum, saldoSesudah: result.saldoSesudah})));
+      if (!result.duplicate) tampilkanBuktiTransaksi(bentukVoucherMutasi(Object.assign({}, transfer, {status: 'DITERIMA', stamps:{...transfer.stamps,...(result.stamp?{received:result.stamp}:{})}, waktu: new Date(`${submittedPayload.tanggalTransaksi || todayJakarta()}T12:00:00+07:00`).toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), idTransaksi: result.idTransaksi || submittedPayload.idTransaksi, kodeBarang: result.kodeBarang || transfer.kodeBarang, saldoSebelum: result.saldoSebelum, saldoSesudah: result.saldoSesudah})));
     });
   }
 
@@ -5881,7 +5935,7 @@
     await kirimAksiStok(payload, async function(result, submittedPayload) {
       tutupModal('modalTransfer');
       void Promise.allSettled([muatPendingTransfers(), muatJurnalTransaksiBarang()]);
-      const transferDocument = {idTransfer: result.idTransfer, idTransaksi: submittedPayload.idTransaksi, tgl: new Date().toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), namaBarang: transferItem && transferItem.namaBarang, kodeBarang: submittedPayload.kodeBarangAsal, jumlah: submittedPayload.jumlahTransfer, satuan: transferItem && transferItem.satuan, unitAsal: submittedPayload.kodeUnitAsal, gudangAsal: submittedPayload.kodeGudangAsal, unitTujuan: submittedPayload.unitTujuan, gudangTujuan: submittedPayload.gudangTujuan, kodeTiket: submittedPayload.kodeTiket, noItem: submittedPayload.noItem, status: 'PENDING_ADMIN'};
+      const transferDocument = {stamps:result.stamp?{submitted:result.stamp}:{},idTransfer: result.idTransfer, idTransaksi: submittedPayload.idTransaksi, tgl: new Date().toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), namaBarang: transferItem && transferItem.namaBarang, kodeBarang: submittedPayload.kodeBarangAsal, jumlah: submittedPayload.jumlahTransfer, satuan: transferItem && transferItem.satuan, unitAsal: submittedPayload.kodeUnitAsal, gudangAsal: submittedPayload.kodeGudangAsal, unitTujuan: submittedPayload.unitTujuan, gudangTujuan: submittedPayload.gudangTujuan, kodeTiket: submittedPayload.kodeTiket, noItem: submittedPayload.noItem, status: 'PENDING_ADMIN'};
       if (!result.duplicate) {
         const voucher = bentukVoucherMutasi(transferDocument);
         if (Array.isArray(result.items)) voucher.items = transferVoucherItems(result, submittedPayload, selection);
@@ -5905,7 +5959,7 @@
     await kirimAksiStok(payload, async function(result, submittedPayload) {
       tutupModal('modalTransferReceipt');
       void Promise.allSettled([muatPendingTransfers(), muatJurnalTransaksiBarang(), muatMasterStokBarang()]);
-      if (!result.duplicate) tampilkanBuktiTransaksi(bentukVoucherMutasi(Object.assign({}, transfer, {status: 'DITERIMA', waktu: new Date(`${submittedPayload.tanggalTransaksi}T12:00:00+07:00`).toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), idTransaksi: result.idTransaksi || submittedPayload.idTransaksi, kodeBarang: result.kodeBarang || transfer.kodeBarang, batch: submittedPayload.batch, tanggalKadaluarsa: submittedPayload.tanggalKadaluarsa, saldoSebelum: result.saldoSebelum, saldoSesudah: result.saldoSesudah})));
+      if (!result.duplicate) tampilkanBuktiTransaksi(bentukVoucherMutasi(Object.assign({}, transfer, {status: 'DITERIMA', stamps:{...transfer.stamps,...(result.stamp?{received:result.stamp}:{})}, waktu: new Date(`${submittedPayload.tanggalTransaksi}T12:00:00+07:00`).toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), idTransaksi: result.idTransaksi || submittedPayload.idTransaksi, kodeBarang: result.kodeBarang || transfer.kodeBarang, batch: submittedPayload.batch, tanggalKadaluarsa: submittedPayload.tanggalKadaluarsa, saldoSebelum: result.saldoSebelum, saldoSesudah: result.saldoSesudah})));
     }, 'formTransferReceipt');
   });
 
@@ -6104,6 +6158,6 @@
 </script>
 
 
-  <script src="transaction-confirm.js?v=5"></script>
+  <script src="transaction-confirm.js?v=6"></script>
 </body>
 </html>
