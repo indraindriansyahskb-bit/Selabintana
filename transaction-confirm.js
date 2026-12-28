@@ -30,13 +30,22 @@
     .tx-confirm-overlay:not([hidden]){animation:tx-fade .16s ease-out both}
     .tx-confirm-overlay:not([hidden]) .tx-confirm-dialog{animation:tx-enter .23s cubic-bezier(.2,.75,.3,1) both}
     .tx-confirm-symbol{display:grid;place-items:center;width:42px;height:42px;margin-bottom:14px;border-radius:14px;background:#e7f3e9;color:#216542;font-size:23px}
+    .erp-read-progress{position:fixed;inset:0 0 auto;z-index:9998;pointer-events:none;height:3px;background:#dcebe1;color:#24583d;font:600 12px system-ui,sans-serif}
+    .erp-read-progress::before{content:'';display:block;height:3px;width:28%;background:#43865e;animation:erp-read-slide 1.1s ease-in-out infinite alternate}
+    .erp-read-progress span{position:absolute;right:10px;top:5px;background:#eef7f0;border:1px solid #d0e4d5;border-radius:6px;padding:4px 8px}
+    .erp-read-progress[hidden],.tx-feedback-stack[hidden]{display:none!important}
+    [data-erp-activity]{position:relative}
+    [data-erp-activity]::after{content:'';display:inline-block;width:.75em;height:.75em;margin-inline-start:.35em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:tx-spin .75s linear infinite;vertical-align:middle}
+    @keyframes erp-read-slide{from{transform:translateX(0)}to{transform:translateX(257%)}}
+    @media(prefers-reduced-motion:reduce){.erp-read-progress::before,[data-erp-activity]::after{animation:none}}
+    @media print{.erp-read-progress{display:none!important}}
     .tx-feedback-stack{position:fixed;z-index:10020;top:50%;left:50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 32px));max-height:75vh;overflow:auto;display:grid;gap:8px;pointer-events:none}
     .tx-feedback-card{pointer-events:auto;display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:start;gap:10px;padding:12px;background:#fff;border:1px solid #d7e4db;border-left:4px solid #327452;border-radius:12px;box-shadow:0 10px 35px rgba(19,54,35,.17);font:14px/1.45 system-ui,sans-serif;color:#23382b;animation:tx-enter .24s ease-out both}
     .tx-feedback-card[data-state="error"]{border-left-color:#af3434}
     .tx-feedback-card[data-state="unknown"]{border-left-color:#a66b1a}
     .tx-feedback-card strong,.tx-feedback-card small{display:block;overflow-wrap:anywhere}
-    .tx-feedback-card small[hidden]{display:none}
-    .tx-feedback-card small{margin-top:3px;color:#53665b;max-height:8rem;overflow:auto}
+    .tx-feedback-card[hidden],.tx-feedback-card small[hidden]{display:none!important}
+    .tx-feedback-card small{margin-top:3px;color:#53665b;white-space:pre-line;max-height:8rem;overflow:auto}
     .tx-feedback-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#e9f5ec;color:#216542;font-weight:800}
     [data-state="error"] .tx-feedback-icon{background:#fff0ef;color:#a52d2d}
     [data-state="unknown"] .tx-feedback-icon{background:#fff3db;color:#83510c}
@@ -175,6 +184,7 @@
   document.addEventListener('submit', function (event) {
     const form = event.target;
     if (!(form instanceof HTMLFormElement)) return;
+    if (form.dataset.erpSaving === '1') { event.preventDefault(); event.stopImmediatePropagation(); return; }
     if (form.dataset.txConfirmed === '1') {
       delete form.dataset.txConfirmed;
       return;
@@ -199,6 +209,7 @@
   document.addEventListener('click', function (event) {
     const button = event.target.closest && event.target.closest('button, input[type="button"], input[type="submit"]');
     if (!button || button.disabled || button.dataset.txConfirmControl === '1') return;
+    if (button.dataset.erpActivity === 'write') { event.preventDefault(); event.stopImmediatePropagation(); return; }
     if (button.type === 'submit') return; // Submit forms are checked at the submit event.
     if (confirmedButtons.has(button)) {
       confirmedButtons.delete(button);
@@ -226,6 +237,7 @@
     if (typeof originalFetch !== 'function') return;
     const readLabels = {getCentralDispatchOptions: 'Memuat tiket dan stok pengiriman', getPendingTransfers: 'Memuat antrean mutasi', getStokBarang: 'Memuat data stok', getMasterBarang: 'Memuat master barang', getRiwayat: 'Memuat riwayat permintaan'};
     const excluded = /^(get|validate|login|logout|check|list|load|search|refresh|verify|export|download)/i;
+    const silentReads = new Set(['getApplicantDecisionNotices','validateSession','getStockDateEntryMode']);
     const actionLabels = {
       prosesPenerimaanBarang: 'Penerimaan barang', prosesPemakaianBarang: 'Pemakaian barang',
       prosesPemakaianBarangBulk: 'Pemakaian beberapa barang', mutasiAntarGudangSatuUnit: 'Mutasi antar gudang',
@@ -237,23 +249,96 @@
       submitPermintaan: 'Permintaan barang', saveEmployeeLetter: 'Surat karyawan',
       submitPermintaanPerbaikan: 'Pengajuan', editPermintaanPerbaikan: 'Perubahan pengajuan',
       uploadFotoPerbaikan: 'Unggah foto', gantiFotoPerbaikan: 'Penggantian foto',
+      createCentralDispatch: 'Pengiriman berdasarkan tiket', prosesAccAdminMutasi: 'Keputusan mutasi',
+      adminKonfirmasi: 'Keputusan permintaan barang', teknisiKonfirmasi: 'Keputusan Kepala Teknisi',
+      editPermintaan: 'Revisi permintaan barang', updateStatusPerbaikan: 'Tindak lanjut pengajuan',
+      uploadDokumenPerbaikan: 'Unggah PDF pengajuan', uploadPdfTiket: 'Unggah PDF permintaan',
+      catatPemenuhanItem: 'Pemenuhan permintaan', runStockIntegrityCheck: 'Pemeriksaan stok',
       changePassword: 'Perubahan kata sandi', hapusTransaksiStok: 'Pembatalan transaksi stok'
     };
 
     const stack = document.createElement('div');
     stack.className = 'tx-feedback-stack';
-    document.body.appendChild(stack);
+    const readProgress = document.createElement('div');
+    readProgress.className = 'erp-read-progress';
+    readProgress.hidden = true;
+    readProgress.setAttribute('role', 'status');
+    readProgress.appendChild(document.createElement('span'));
+    document.body.append(stack, readProgress);
+    const pending = new Map(), reading = new Map(), controlCounts = new WeakMap();
+    let busyCard, busyTimer, outcome, readTimer, actionSource, navigationOperation;
+    let sourceSequence = 0;
+    function rememberSource(button, form) {
+      const sequence = ++sourceSequence;
+      actionSource = {button, form};
+      // A click can perform local validation without issuing an API request.
+      queueMicrotask(() => { if (sourceSequence === sequence) actionSource = undefined; });
+    }
+    document.addEventListener('click', event => {
+      const button = event.target.closest?.('button, input[type="button"], input[type="submit"]');
+      if (button && !button.disabled) rememberSource(button, button.form);
+    }, true);
+    document.addEventListener('submit', event => rememberSource(event.submitter, event.target), true);
+    function markControl(source, write) {
+      const button = source?.button, form = source?.form;
+      if (!button) return () => {};
+      let count = controlCounts.get(button);
+      if (!count) { count = {read:0, write:0, busy:button.getAttribute('aria-busy')}; controlCounts.set(button,count); }
+      const key = write ? 'write' : 'read';
+      count[key]++;
+      const render = () => {
+        if (count.write || count.read) {
+          button.dataset.erpActivity = count.write ? 'write' : 'read';
+          button.setAttribute('aria-busy','true');
+        } else {
+          delete button.dataset.erpActivity;
+          if (count.busy === null) button.removeAttribute('aria-busy');
+          else button.setAttribute('aria-busy',count.busy);
+          controlCounts.delete(button);
+        }
+      };
+      if (write && form) form.dataset.erpSaving = '1';
+      render();
+      return () => {
+        count[key]--;
+        if (write && form && !count.write) delete form.dataset.erpSaving;
+        render();
+      };
+    }
     function showInActiveLayer() {
       const host = document.querySelector('dialog[open]') || document.body;
       if (stack.parentElement !== host) host.appendChild(stack);
+      stack.hidden = !overlay.hidden;
     }
-    document.addEventListener('close', () => {
-      queueMicrotask(showInActiveLayer);
-    }, true);
+    document.addEventListener('close', () => queueMicrotask(showInActiveLayer), true);
+    new MutationObserver(showInActiveLayer).observe(overlay,{attributes:true,attributeFilter:['hidden']});
     showInActiveLayer();
-    const pending = new Map();
-    let busyCard, busyTimer;
-    const outcomes = new Set();
+    function updateReading() {
+      if (!reading.size) {
+        clearTimeout(readTimer);
+        readTimer = undefined;
+        readProgress.hidden = true;
+        return;
+      }
+      const label = [...reading.values()].at(-1);
+      readProgress.firstElementChild.textContent = label;
+      if (!readProgress.hidden || readTimer !== undefined) return;
+      readTimer = setTimeout(() => {
+        readTimer = undefined;
+        readProgress.hidden = !reading.size;
+      }, 180);
+    }
+    function trackReading(label, source) {
+      const operation = Symbol(label);
+      const release = markControl(source,false);
+      reading.set(operation,label);
+      updateReading();
+      return () => {
+        if (!reading.delete(operation)) return;
+        release();
+        updateReading();
+      };
+    }
 
     function makeCard(state, title, detail) {
       const card = document.createElement('div');
@@ -282,6 +367,7 @@
         busyTimer = undefined;
         busyCard?.remove();
         busyCard = undefined;
+        if (outcome) outcome.card.hidden = false;
         return;
       }
       if (busyCard) {
@@ -292,21 +378,31 @@
       busyTimer = setTimeout(() => {
         busyTimer = undefined;
         if (!pending.size) return;
-        busyCard = makeCard('busy', 'Sedang diproses', [...pending.values()][0]);
+        if (outcome) outcome.card.hidden = true;
+        busyCard = makeCard('busy', 'Sedang diproses', [...pending.values()].at(-1));
         stack.appendChild(busyCard);
         updateBusy();
-      }, 60);
+      }, 450);
     }
 
-    function notify(state, label, detail, lookup) {
+    function notify(state, label, detail, lookup, apiResult = false) {
       showInActiveLayer();
-      if (state === 'success') {
-        // Keep sequential uploads and compound saves from stacking success messages.
-        for (const previous of outcomes) if (previous.dataset.state === 'success') previous.remove();
-        for (const previous of outcomes) if (!previous.isConnected) outcomes.delete(previous);
+      if (!apiResult && outcome?.apiResult && Date.now()-outcome.updated < 1800) {
+        // The page usually repeats the same response after its request resolves.
+        if (outcome.state === state || outcome.state === 'unknown') {
+          const description = outcome.card.querySelector('small');
+          const extra = String(detail || '').trim();
+          if (outcome.state !== 'unknown' && extra && !description.textContent.includes(extra) && (!description.textContent || !extra.includes(description.textContent))) {
+            description.textContent += (description.textContent ? '\n' : '')+extra;
+            description.hidden = false;
+          }
+          return;
+        }
       }
-      const title = state === 'success' ? label + ' selesai' : state === 'error' ? label + ' ditolak' : 'Status ' + label.toLowerCase() + ' belum diketahui';
-      const card = makeCard(state, title, String(detail || '').slice(0, 600));
+      if (outcome?.state === 'unknown' && state === 'success') return;
+      outcome?.dismiss();
+      const title = state === 'success' ? label : state === 'error' ? label : 'Status penyimpanan belum terkonfirmasi';
+      const card = makeCard(state, title, String(detail || '').slice(0, 900));
       const close = document.createElement('button');
       close.type = 'button';
       close.className = 'tx-feedback-close';
@@ -314,7 +410,7 @@
       close.setAttribute('aria-label', 'Tutup notifikasi');
       close.textContent = '×';
       let timer;
-      const dismiss = () => { clearTimeout(timer); card.remove(); outcomes.delete(card); };
+      const dismiss = () => { clearTimeout(timer); card.remove(); if(outcome?.card===card)outcome=undefined; };
       close.addEventListener('click', dismiss);
       if (state === 'unknown' && lookup) {
         const check = document.createElement('button');
@@ -344,10 +440,11 @@
         });
       }
       card.appendChild(close);
-      outcomes.add(card);
+      outcome = {card,dismiss,state,apiResult,updated:Date.now()};
+      card.hidden = Boolean(busyCard);
       stack.insertBefore(card, busyCard || null);
       if (state === 'success') {
-        const restart = () => { clearTimeout(timer); timer = setTimeout(dismiss, 5000); };
+        const restart = () => { clearTimeout(timer); timer = setTimeout(dismiss, 8500); };
         card.addEventListener('pointerenter', () => clearTimeout(timer));
         card.addEventListener('pointerleave', restart);
         card.addEventListener('focusin', () => clearTimeout(timer));
@@ -366,66 +463,102 @@
       } catch (_) { return ''; }
     }
 
+    function resultDetail(action,payload,result) {
+      const detail = [result.message];
+      const id = result.nomorSuratJalan || result.idTransaksi || result.kodeTiket || result.id || payload.idTransaksi;
+      if (id && !String(result.message || '').includes(id)) detail.push('Referensi '+id);
+      if (Number.isFinite(result.saldoSebelum) && Number.isFinite(result.saldoSesudah)) {
+        const format = new Intl.NumberFormat('id-ID',{maximumFractionDigits:8});
+        detail.push('Saldo '+format.format(result.saldoSebelum)+' → '+format.format(result.saldoSesudah));
+      }
+      let next = '';
+      const decision = payload.statusPermintaan || payload.status || '';
+      if (['submitPermintaan','editPermintaan','submitPermintaanPerbaikan','editPermintaanPerbaikan'].includes(action)) next = 'Cetak formulir, lengkapi tanda tangan, lalu unggah PDF dari tiket yang sama.';
+      if (action === 'teknisiKonfirmasi' && decision === 'ACC') next = 'Unggah PDF bertanda tangan Kepala Teknisi untuk melanjutkan ke Admin.';
+      if (action === 'updateStatusPerbaikan' && payload.stage === 'TERIMA_BAGIAN') next = 'Buka detail tiket untuk memilih ACC, revisi, atau tolak.';
+      if (action === 'updateStatusPerbaikan' && payload.stage === 'TEKNISI' && decision === 'ACC') next = 'Unggah PDF bertanda tangan Kepala Bagian untuk meneruskan ke General Manager.';
+      if (action === 'updateStatusPerbaikan' && payload.stage === 'ADMIN' && decision === 'ACC') next = 'Pantau pelaksanaan di Daftar Progres.';
+      if (action === 'adminKonfirmasi' && decision === 'ACC') next = 'Pantau pemenuhan dan penerimaan farm di Riwayat Permintaan.';
+      if (action === 'uploadDokumenPerbaikan' && result.statusPermintaan === 'PENDING_ADMIN') next = 'Tiket menunggu keputusan General Manager.';
+      if (action === 'createCentralDispatch') next = 'Buka surat jalan. Gudang tujuan mengonfirmasi setelah barang tiba.';
+      if (action === 'saveProductionDaily') next = 'Hasil pencatatan dapat ditinjau di Report & Grafik.';
+      if (action === 'saveEmployeeLetter') next = 'Surat tersimpan dapat dicetak kembali dari riwayat.';
+      if (next) detail.push(next);
+      return detail.filter(Boolean).join('\n');
+    }
+    window.erpFeedback = {
+      message(message, state = 'success') {
+        if (!message || /^(menyimpan|sedang memproses|sedang menyimpan|memuat)(?:\s|…)/i.test(message)) return;
+        notify(state, state === 'error' ? 'Perlu perhatian' : 'Informasi', message);
+      },
+      dismissSuccess() { if (outcome?.state === 'success') outcome.dismiss(); }
+    };
     window.fetch = function (input, init) {
       const action = transactionAction(input, init);
-      if (!action) return originalFetch.call(window, input, init);
+      if (!action || silentReads.has(action)) return originalFetch.call(window,input,init);
+      const source = actionSource;
       const readOnly = excluded.test(action);
-      const label = readOnly ? (readLabels[action] || 'Memuat data, mohon tunggu') : (actionLabels[action] || 'Transaksi');
+      const label = readOnly ? readLabels[action] || 'Memuat data…' : actionLabels[action] || 'Transaksi';
       const operation = Symbol(action);
-      pending.set(operation, label);
-      updateBusy();
-      const settle = (state, detail) => {
+      let payload = {};
+      if (!readOnly) { try { payload=JSON.parse(init.body); } catch (_) {} }
+      const release = readOnly ? trackReading(label,source) : markControl(source,true);
+      if (!readOnly) {
+        if (!pending.size && outcome?.state !== 'unknown') outcome?.dismiss();
+        pending.set(operation,label);
+        updateBusy();
+      }
+      let finished = false;
+      const finish = (response,result) => {
+        if (finished) return;
+        finished = true;
+        release();
+        if (readOnly) return;
         pending.delete(operation);
         updateBusy();
-        if (readOnly) return;
-        if (state === 'success') window.dispatchEvent(new CustomEvent('erp:transaction-saved', {detail: {action}}));
-        let lookup;
-        if (state === 'unknown' && /^(?:\/stock(?:\.html)?\/?$)/.test(location.pathname)) {
-          try {
-            const payload = JSON.parse(init.body);
-            if (payload.idTransaksi && payload.token) lookup = {input, id:payload.idTransaksi, token:payload.token};
-          } catch (_) {}
+        if (response?.ok && result?.status === 'success') {
+          window.dispatchEvent(new CustomEvent('erp:transaction-saved',{detail:{action}}));
+          notify('success',label+' berhasil',resultDetail(action,payload,result),null,true);
+        } else if (result?.status === 'error') {
+          notify('error',label+' gagal',result.message || 'Periksa isian dan coba lagi.',null,true);
+        } else {
+          const id = payload.idTransaksi || (action === 'createCentralDispatch' && payload.operationId ? 'SJ-'+payload.operationId : '');
+          const lookup = id && payload.token && /(?:^|\/)stock(?:\.html)?\/?$/.test(location.pathname) ? {input,id,token:payload.token} : null;
+          notify('unknown',label,(id ? 'Referensi '+id+' · ' : '')+'Periksa riwayat sebelum mengirim ulang. Pertahankan isian yang sama jika perlu mencoba lagi.',lookup,true);
         }
-        notify(state, label, lookup ? lookup.id + ' · ' + detail : detail, lookup);
       };
-      const unknown = 'Periksa daftar atau riwayat transaksi sebelum mengulang.';
-      return originalFetch.call(window, input, init).then(response => {
-        try {
-          if (readOnly) {
-            const parseJson = response.json.bind(response);
-            const parseText = response.text.bind(response);
-            const finish = () => { if (pending.delete(operation)) updateBusy(); };
-            response.json = () => parseJson().finally(finish);
-            response.text = () => parseText().finally(finish);
-            // A caller that does not consume the response must not leave a permanent indicator.
-            setTimeout(finish, 15000);
-            return response;
-          }
-          response.clone().json().then(result => {
-            if (response.ok && result?.status === 'success') settle('success', result.message);
-            else if (result?.status === 'error') settle('error', result.message || 'Periksa isian formulir.');
-            else settle('unknown', unknown);
-          }, () => settle('unknown', unknown));
-        } catch (_) { settle('unknown', unknown); }
+      let request;
+      try { request = originalFetch.call(window,input,init); }
+      catch(error) { finish(); throw error; }
+      return request.then(response => {
+        const parseJson = response.json.bind(response);
+        const parseText = response.text.bind(response);
+        const cleanup = setTimeout(() => finish(), 30000);
+        response.json = () => parseJson().then(result => {
+          clearTimeout(cleanup);
+          finish(response,result);
+          return result;
+        }, error => { clearTimeout(cleanup); finish(); throw error; });
+        response.text = () => parseText().then(result => {
+          clearTimeout(cleanup);
+          if (readOnly) finish();
+          else { try { finish(response,JSON.parse(result)); } catch (_) { finish(); } }
+          return result;
+        }, error => { clearTimeout(cleanup); finish(); throw error; });
         return response;
-      }, error => {
-        settle('unknown', unknown);
-        throw error;
-      });
+      }, error => { finish(); throw error; });
     };
-    let navigationOperation;
     document.addEventListener('click', event => {
       const link = event.target.closest?.('a[href]');
       if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.download || (link.target && link.target !== '_self')) return;
-      const target = new URL(link.href, location.href);
+      const target = new URL(link.href,location.href);
       if (target.origin !== location.origin || target.pathname === location.pathname) return;
-      if (navigationOperation) pending.delete(navigationOperation);
-      const operation = navigationOperation = Symbol('navigation');
-      pending.set(operation, 'Membuka halaman');
-      updateBusy();
-      setTimeout(() => { if (pending.delete(operation)) updateBusy(); }, 15000);
+      navigationOperation?.();
+      const finish = trackReading('Membuka halaman…');
+      navigationOperation = finish;
+      setTimeout(finish,15000);
     });
-    window.addEventListener('pageshow', () => { if (navigationOperation) pending.delete(navigationOperation); updateBusy(); });
+    window.addEventListener('pageshow', () => navigationOperation?.());
     window.transactionFeedbackInstalled = true;
   }
 

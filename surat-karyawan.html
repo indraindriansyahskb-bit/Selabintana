@@ -34,7 +34,7 @@
   const SESSION_KEY='selabintana_app_session';let session=null,historyRows=[],kind='MUTASI',busy=false,numberManuallyEdited=false,editingLetterId='';
   const $=id=>document.getElementById(id),esc=value=>String(value==null?'':value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const romanMonth=['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
-  function toast(message,error=false){const el=$('toast');el.textContent=message;el.classList.toggle('error',error);el.style.display='block';clearTimeout(el.timer);el.timer=setTimeout(()=>el.style.display='none',4500)}
+  function toast(message,error=false){if(window.erpFeedback)return window.erpFeedback.message(message,error?'error':'success');const el=$('toast');el.textContent=message;el.classList.toggle('error',error);el.style.display='block';clearTimeout(el.timer);el.timer=setTimeout(()=>el.style.display='none',4500)}
   async function get(action){const url=new URL(API_URL);url.searchParams.set('action',action);url.searchParams.set('token',session.token);const response=await fetch(url);return response.json()}
   async function post(payload){const response=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...payload,token:session.token})});return response.json()}
   function dateISO(value=new Date()){const d=new Date(value);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
@@ -72,7 +72,7 @@
   async function start(){try{const raw=sessionStorage.getItem(SESSION_KEY);session=raw?JSON.parse(raw):null;if(!session||!session.token){location.replace('index.html');return}const token=session.token;const check=await get('validateSession');if(check.status!=='success'||!check.userData){sessionStorage.removeItem(SESSION_KEY);location.replace('index.html');return}session={...check.userData,token};if(String(session.roleAccess||'').toUpperCase()!=='ADMIN'&&!session.isAdmin){location.replace('index.html');return}$('userInfo').textContent=`${session.nama||session.username} · ADMIN`;renderFields();await loadHistory()}catch(error){toast(error.message||'Sesi admin tidak dapat diperiksa.',true)}}
   start();
 </script>
-  <script src="transaction-confirm.js?v=7"></script>
+  <script src="transaction-confirm.js?v=8"></script>
 </body>
 </html>
 

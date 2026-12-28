@@ -417,6 +417,7 @@
     return true;
   }
   function showToast(message) {
+    if (window.erpFeedback) return window.erpFeedback.message(message, 'error');
     const alert = document.getElementById('productionAlert');
     alert.textContent = message;
     alert.hidden = false;
@@ -1370,6 +1371,6 @@
   }
   startProduction();
 </script>
-  <script src="transaction-confirm.js?v=7"></script>
+  <script src="transaction-confirm.js?v=8"></script>
 </body>
 </html>

@@ -204,7 +204,7 @@
     if(hint)hint.textContent=success?'Upload selesai.':'Periksa pesan ini lalu coba kembali.';
     return new Promise(resolve=>setTimeout(()=>{hideDocumentUploadPopup();resolve();},success?650:1100));
   }
-  function toast(message,error=false){const wrap=$('toastWrap'),host=transactionOverlayHost();if(wrap.parentElement!==host)host.appendChild(wrap);wrap.style.position=host.tagName==='DIALOG'?'absolute':'fixed';wrap.style.zIndex='2147483001';wrap.style.top=host.tagName==='DIALOG'?'12px':'88px';wrap.style.right='18px';wrap.style.left='auto';const el=document.createElement('div');el.className='toast'+(error?' error':'');el.textContent=message;wrap.appendChild(el);setTimeout(()=>el.remove(),4200);}
+  function toast(message,error=false){if(window.erpFeedback)return window.erpFeedback.message(message,error?'error':'success');const wrap=$('toastWrap'),host=transactionOverlayHost();if(wrap.parentElement!==host)host.appendChild(wrap);wrap.style.position=host.tagName==='DIALOG'?'absolute':'fixed';wrap.style.zIndex='2147483001';wrap.style.top=host.tagName==='DIALOG'?'12px':'88px';wrap.style.right='18px';wrap.style.left='auto';const el=document.createElement('div');el.className='toast'+(error?' error':'');el.textContent=message;wrap.appendChild(el);setTimeout(()=>el.remove(),4200);}
   function applyModuleShortcuts(user){const role=String(user.roleAccess||'').toUpperCase(),modules=user.customAccessConfigured?(Array.isArray(user.modulesAccess)?user.modulesAccess:[]):(['SIPIL','EKSPEDISI'].includes(role)?['repair','proposal']:role==='PIC_GUDANG'?['stock']:['portal','stock','repair','proposal']);const pages={portal:'portal.html',stock:'stock.html',repair:'perbaikan.html',proposal:'proposal.html'};Object.keys(pages).forEach(key=>{const allowed=modules.includes(key)||(key==='proposal'&&modules.includes('repair')),side=document.querySelector(`.nav a[href="${pages[key]}"]`);if(side)side.hidden=!allowed;});}
   function sectionName(target){return {TEKNISI:'Kepala Teknisi',SIPIL:'Kepala Sipil',EKSPEDISI:'Kepala Ekspedisi',ADMIN:'General Manager'}[target]||'Kepala Bagian';}
   function sectionApprover(r){return ({TEKNISI:'ADMIN_TEKNISI',SIPIL:'SIPIL',EKSPEDISI:'EKSPEDISI'}[r.tujuan||'TEKNISI']||'')===String(session.roleAccess||'').toUpperCase();}
@@ -425,6 +425,6 @@ if(repairStockPilot&&r.barangStok?.length){
 </script>
 
   <script src="decision-notices.js?v=3"></script>
-  <script src="transaction-confirm.js?v=7"></script>
+  <script src="transaction-confirm.js?v=8"></script>
 </body>
 </html>
