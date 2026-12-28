@@ -210,3 +210,15 @@
 .workflow-receipt-summary { display: grid; grid-template-columns: repeat(auto-fit,minmax(140px,1fr)); gap: 8px; margin: 0; }
 .workflow-receipt-summary dt { color: #53685d; font-size: 11px; }
 .workflow-receipt-summary dd { margin: 2px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+.manual-signature {
+  min-width: 0;
+  margin: 0 0 10px;
+  padding: 10px 12px 12px;
+  border: 1px solid #cdddce;
+  border-radius: 8px;
+  background: #f5f8f5;
+}
+.manual-signature legend { padding: 0 5px; font-weight: 650; color: #285c40; }
+.manual-signature legend span { font-weight: 400; color: #586c60; }
+.manual-signature input { width: 100%; min-width: 0; box-sizing: border-box; }
+.manual-signature input + label { display: block; margin-top: 8px; }
