@@ -266,7 +266,7 @@
         <div class="form-group"><label for="requestFarmUnit">Unit / Farm Pemohon</label><input type="text" id="requestFarmUnit" readonly aria-readonly="true" placeholder="Mengikuti unit/farm pada akun"><input type="hidden" id="kodeGudangTujuan" value=""><small style="display:block;margin-top:5px;color:var(--erp-text-muted);">Unit/farm diambil otomatis dari akun. Gudang tujuan ditentukan saat barang diterima.</small></div>
         <div class="row-group">
           <div class="form-group"><label for="namaHeadFarm">Nama Head Farm</label><input type="text" id="namaHeadFarm" maxlength="120" placeholder="Nama penanda tangan (opsional)"><small>Dicetak di bawah kolom tanda tangan Head Farm.</small></div>
-          <div class="form-group"><label for="namaFarmManager">Nama Farm Manager</label><input type="text" id="namaFarmManager" maxlength="120" placeholder="Nama penanda tangan (opsional)"><small>Dicetak di bawah kolom tanda tangan Farm Manager.</small></div>
+          <div class="form-group"><label for="namaFarmManager">Nama Farm Manager</label><input type="text" id="namaFarmManager" maxlength="120" placeholder="Nama penanda tangan (opsional)"><small>Dicetak di bawah kolom tanda tangan Farm Manager.</small></div><div class="form-group"><label for="namaPicTambahan">PIC tambahan (opsional)</label><input id="namaPicTambahan" maxlength="120" placeholder="Nama PIC yang mengetahui"><small>Kolom tanda tangan muncul pada cetakan saat nama diisi.</small></div>
         </div>
         <div id="namaDokterHewanGroup" class="form-group" hidden><label for="namaDokterHewan">Nama Dokter Hewan</label><input type="text" id="namaDokterHewan" maxlength="120" placeholder="Nama penanda tangan Dokter Hewan (opsional)"><small>Kolom tanda tangan Dokter Hewan dicetak untuk permintaan OVK.</small></div>
         <div class="form-group"><label for="tujuanPermintaan">Tujuan proses permintaan</label><select id="tujuanPermintaan" required onchange="scheduleRequestDraftSave()"><option value="TEKNISI" selected>ADMIN TEKNISI</option><option value="PURCHASING">ADMIN PURCHASING</option></select><small style="display:block;margin-top:5px;color:var(--erp-text-muted);">Jika ditujukan ke Admin Teknisi, permintaan ditinjau teknisi terlebih dahulu lalu diteruskan ke ADMIN untuk keputusan pembelian.</small></div>
@@ -518,6 +518,7 @@
       keterangan: document.getElementById('keterangan').value,
       namaHeadFarm: document.getElementById('namaHeadFarm').value,
       namaFarmManager: document.getElementById('namaFarmManager').value,
+      namaPicTambahan: document.getElementById('namaPicTambahan').value,
       namaDokterHewan: document.getElementById('namaDokterHewan').value,
       items: Array.from(document.querySelectorAll('.item-box')).map(box => ({
         namaBarang: box.querySelector('.it-nama').value,
@@ -530,7 +531,7 @@
   }
 
   function requestDraftHasContent(draft) {
-    return Boolean(draft.tglDibutuhkan || draft.kodeGudangTujuan || String(draft.keterangan || '').trim() || String(draft.namaHeadFarm || '').trim() || String(draft.namaFarmManager || '').trim() || String(draft.namaDokterHewan || '').trim() ||
+    return Boolean(draft.tglDibutuhkan || draft.kodeGudangTujuan || String(draft.keterangan || '').trim() || String(draft.namaHeadFarm || '').trim() || String(draft.namaFarmManager || '').trim() || String(draft.namaPicTambahan || '').trim() || String(draft.namaDokterHewan || '').trim() ||
       String(draft.urgensi || 'REGULER') !== 'REGULER' ||
       (draft.items || []).some(item => item && [item.namaBarang, item.jumlah, item.satuan, item.kodeSupplier].some(value => String(value || '').trim())));
   }
@@ -580,6 +581,7 @@
     document.getElementById('keterangan').value = String(draft.keterangan || '').slice(0, 2000);
     document.getElementById('namaHeadFarm').value = String(draft.namaHeadFarm || '').slice(0, 120);
     document.getElementById('namaFarmManager').value = String(draft.namaFarmManager || '').slice(0, 120);
+    document.getElementById('namaPicTambahan').value = String(draft.namaPicTambahan || '').slice(0,120);
     document.getElementById('namaDokterHewan').value = String(draft.namaDokterHewan || '').slice(0, 120);
     document.getElementById('kodeGudangTujuan').value = '';
     updateRequestFarmUnitDisplay();
@@ -914,7 +916,7 @@
 
   function isOvkCategory(category, itemName) {
     const value = `${String(category || '')} ${String(itemName || '')}`.toUpperCase();
-    return /\bOVK\b|OBAT|VAKSIN|VITAMIN|KIMIA|DISINFEKTAN|ANTIBIOTIK/.test(value);
+    return /\bOVV?K\b|OBAT|VAKSIN|VITAMIN|KIMIA|D[EI]S[I]?NFEKTAN|ANTIBIOTIK/.test(value);
   }
 
   function isOvkRequest() {
@@ -1052,7 +1054,7 @@
       tujuanPermintaan: document.getElementById('tujuanPermintaan').value,
       tglPermintaan: document.getElementById('tglPermintaan').value, tglDibutuhkan: document.getElementById('tglDibutuhkan').value,
       urgensi: document.getElementById('urgensi').value, keterangan: document.getElementById('keterangan').value.trim(),
-      namaHeadFarm: document.getElementById('namaHeadFarm').value.trim(), namaFarmManager: document.getElementById('namaFarmManager').value.trim(),
+      namaHeadFarm: document.getElementById('namaHeadFarm').value.trim(), namaFarmManager: document.getElementById('namaFarmManager').value.trim(), namaPicTambahan: document.getElementById('namaPicTambahan').value.trim(),
       namaDokterHewan: isOvkRequest() ? document.getElementById('namaDokterHewan').value.trim() : '',
       items: itemsArr
     };
@@ -1094,7 +1096,7 @@
         kodeTiket: item.kodeTiket, tglPermintaan: item.tglPermintaan, waktuKirimUlangRevisi: item.waktuKirimUlangRevisi || '', tglDibutuhkan: item.tglDibutuhkan,
         pemohon: item.pemohon, unitLokasi: item.unitLokasi, kodeGudang: item.kodeGudang || '', urgensi: item.urgensi,
         keterangan: item.keterangan, statusPermintaan: item.statusPermintaan, catatanAdmin: item.catatanAdmin,
-        namaHeadFarm: item.namaHeadFarm || '', namaFarmManager: item.namaFarmManager || '', namaDokterHewan: item.namaDokterHewan || '',
+        namaHeadFarm: item.namaHeadFarm || '', namaFarmManager: item.namaFarmManager || '', namaPicTambahan: item.namaPicTambahan || '', namaDokterHewan: item.namaDokterHewan || '',
         tujuanPermintaan: item.tujuanPermintaan || 'PURCHASING', statusTeknisi: item.statusTeknisi || '',
         catatanTeknisi: item.catatanTeknisi || '', namaTeknisi: item.namaTeknisi || '', jabatanTeknisi: item.jabatanTeknisi || '', waktuAccTeknisi: item.waktuAccTeknisi || '', usernameAdminAcc: item.usernameAdminAcc || '', waktuAccAdmin: item.waktuAccAdmin || '',
         versiDokumen: item.versiDokumen || [], dokumenPdf: item.dokumenPdf || '', dokumenUnitUrl: item.dokumenUnitUrl || '', dokumenTeknisiUrl: item.dokumenTeknisiUrl || '',
@@ -2059,7 +2061,7 @@
       .info-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px 16px; margin-bottom: 20px; background: #ffffff; display: flex; justify-content: space-between; }
       .info-col { width: 48%; } .info-row { display: flex; margin-bottom: 6px; } .info-label { width: 110px; font-weight: 600; color: #475569; } .info-val { flex: 1; font-weight: 600; color: #0f172a; }
       table { width: 100%; border-collapse: collapse; margin-bottom: 30px; } th { background: #f8fafc; color: #1e293b; font-weight: 700; text-transform: uppercase; font-size: 11px; padding: 9px 10px; border-top: 1px solid #cbd5e1; border-bottom: 2px solid #0f172a; text-align: left; }
-      .sig-table { width: 100%; border-collapse: collapse; margin-top: 48px; page-break-inside: avoid; } .sig-cell { width: ${((isTechTarget ? 1 : 0) + (isOvkTicket ? 1 : 0)) ? (100 / (4 + (isTechTarget ? 1 : 0) + (isOvkTicket ? 1 : 0))) + '%' : '25%'}; text-align: center; vertical-align: top; padding: 0 8px; }
+      .sig-table { width: 100%; border-collapse: collapse; margin-top: 48px; page-break-inside: avoid; } .sig-cell { width: ${100/(4+Number(isTechTarget)+Number(isOvkTicket)+Number(Boolean(t.namaPicTambahan)))}%; text-align: center; vertical-align: top; padding: 0 8px; }
       @page { size: A4 landscape; margin: 12mm; }
       * { box-sizing: border-box; }
       html, body { min-height: 0; }
@@ -2088,6 +2090,7 @@
           ${vetSignature}
           <td class="sig-cell"><div class="sig-title">HEAD FARM</div><div class="sig-line"></div><div class="sig-name">(${escapeHtml(t.namaHeadFarm || '.......................')})</div>${documentStampHtml('','','','Tanda tangan manual')}</td>
           <td class="sig-cell"><div class="sig-title">FARM MANAGER</div><div class="sig-line"></div><div class="sig-name">(${escapeHtml(t.namaFarmManager || '.......................')})</div>${documentStampHtml('','','','Tanda tangan manual')}</td>
+          ${t.namaPicTambahan?`<td class="sig-cell"><div class="sig-title">MENGETAHUI · PIC</div><div class="sig-line"></div><div class="sig-name">${escapeHtml(t.namaPicTambahan)}</div></td>`:''}
           ${techSignature}
           <td class="sig-cell"><div class="sig-title">GENERAL MANAGER</div><div class="sig-line"></div><div class="sig-name">( Drh. Titin Idayati )</div>${t.waktuAccAdmin&&['ACC','ACC_SEBAGIAN','DIPROSES','SEBAGIAN_TERPENUHI','SELESAI'].includes(String(t.statusPermintaan).toUpperCase())?documentStampHtml(t.kodeTiket+'-ACC-ADMIN',t.usernameAdminAcc,t.waktuAccAdmin):documentStampHtml('','','','Menunggu ACC')}</td>
         </tr></table>
@@ -2144,6 +2147,7 @@
     document.getElementById('urgensi').value = t.urgensi;
     document.getElementById('namaHeadFarm').value = t.namaHeadFarm || '';
     document.getElementById('namaFarmManager').value = t.namaFarmManager || '';
+    document.getElementById('namaPicTambahan').value = t.namaPicTambahan || '';
     document.getElementById('namaDokterHewan').value = t.namaDokterHewan || '';
     editingRequestUnit = String(t.unitLokasi || '').trim();
     updateRequestFarmUnitDisplay();
