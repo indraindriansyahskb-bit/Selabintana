@@ -264,9 +264,17 @@
   let refreshApplicantDecisions;
   let repairListPending = null;
   let repairListVersion = 0;
+  let repairListLoadedAt = 0;
+  window.addEventListener('erp:transaction-saved', () => { repairListLoadedAt = 0; });
   function loadRepairs(fromNavigation = false) {
     if (!session) return;
     if (fromNavigation && repairListPending) return repairListPending;
+    if (fromNavigation && Date.now()-repairListLoadedAt<15000) {
+      if (!$('queuePanel').hidden) renderRepairQueue();
+      if (!$('historyPanel').hidden) renderRepairs();
+      return Promise.resolve();
+    }
+    repairListLoadedAt = 0;
     const version = ++repairListVersion;
     const pending = fetchRepairList(version).finally(() => {
       if (repairListPending === pending) repairListPending = null;
@@ -274,7 +282,7 @@
     repairListPending = pending;
     return pending;
   }
-  async function fetchRepairList(version) {$('repairQueueList').innerHTML='<div class="spinner"><i class="fa-solid fa-spinner fa-spin"></i> Memuat daftar…</div>';$('repairList').innerHTML='<div class="spinner"><i class="fa-solid fa-spinner fa-spin"></i> Memuat history…</div>';try{const initial=initialRepairList;initialRepairList=null;const result=initial||await post({action:'getPermintaanPerbaikan',module:'proposal'});if(version!==repairListVersion)return;if(result.status!=='success')throw new Error(result.message||'Riwayat gagal dimuat.');repairs=(result.data||[]).filter(r=>(r.jenisPengajuan||'ASET')!=='ASET');const statusSelect=$('filterStatus');const current=statusSelect.value;const statuses=[...new Set(repairs.filter(r=>!isRepairPending(r)).map(effectiveProposalStatus))];statusSelect.innerHTML='<option value="">Semua status</option>'+statuses.map(s=>`<option value="${esc(s)}">${esc(proposalProgressNames[s]||statusNames[s]||s)}</option>`).join('');statusSelect.value=statuses.includes(current)?current:'';if(!$('queuePanel').hidden)renderRepairQueue();if(!$('historyPanel').hidden)renderRepairs();refreshApplicantDecisions?.(true);}catch(error){if(version!==repairListVersion)return;$('repairQueueList').innerHTML=`<div class="empty">${esc(error.message||'Gagal memuat daftar.')}</div>`;$('repairList').innerHTML=`<div class="empty">${esc(error.message||'Gagal memuat history.')}</div>`;}}
+  async function fetchRepairList(version) {$('repairQueueList').innerHTML='<div class="spinner"><i class="fa-solid fa-spinner fa-spin"></i> Memuat daftar…</div>';$('repairList').innerHTML='<div class="spinner"><i class="fa-solid fa-spinner fa-spin"></i> Memuat history…</div>';try{const initial=initialRepairList;initialRepairList=null;const result=initial||await post({action:'getPermintaanPerbaikan',module:'proposal'});if(version!==repairListVersion)return;if(result.status!=='success')throw new Error(result.message||'Riwayat gagal dimuat.');repairListLoadedAt=Date.now();repairs=(result.data||[]).filter(r=>(r.jenisPengajuan||'ASET')!=='ASET');const statusSelect=$('filterStatus');const current=statusSelect.value;const statuses=[...new Set(repairs.filter(r=>!isRepairPending(r)).map(effectiveProposalStatus))];statusSelect.innerHTML='<option value="">Semua status</option>'+statuses.map(s=>`<option value="${esc(s)}">${esc(proposalProgressNames[s]||statusNames[s]||s)}</option>`).join('');statusSelect.value=statuses.includes(current)?current:'';if(!$('queuePanel').hidden)renderRepairQueue();if(!$('historyPanel').hidden)renderRepairs();refreshApplicantDecisions?.(true);}catch(error){if(version!==repairListVersion)return;$('repairQueueList').innerHTML=`<div class="empty">${esc(error.message||'Gagal memuat daftar.')}</div>`;$('repairList').innerHTML=`<div class="empty">${esc(error.message||'Gagal memuat history.')}</div>`;}}
   const proposalProgressNames={DALAM_PENGIRIMAN:'Dalam pengiriman',MENUNGGU_KONFIRMASI_UNIT:'Menunggu konfirmasi Unit/Farm',SIAP_DITERUSKAN:'Menunggu PIC menerima',MENUNGGU_PIC:'Menunggu PIC menerima',DITERIMA_PIC:'Diterima PIC',DALAM_PENGERJAAN:'Dalam pengerjaan',MENUNGGU_MATERIAL:'Menunggu material',SELESAI:'Selesai',TIDAK_DAPAT_DILAKSANAKAN:'Tidak dapat dilaksanakan'};
   function effectiveProposalStatus(r){return r.status==='SIAP_DITERUSKAN'?String(r.statusPengerjaan||'MENUNGGU_PIC').toUpperCase():r.status;}
   function proposalProgressState(r){const value=String(r.statusPengerjaan||'').toUpperCase();return value||'MENUNGGU_PIC';}
