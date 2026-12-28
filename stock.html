@@ -326,7 +326,7 @@
       .tx-confirm-dialog { max-height:84dvh;overflow:auto; }
     }
   </style>
-  <link rel="stylesheet" href="app-ui.css?v=3">
+  <link rel="stylesheet" href="app-ui.css?v=4">
 <style>
 .print-voucher-content{font-size:14px}
 .print-voucher-content .voucher-meta-line{display:grid;grid-template-columns:minmax(110px,140px) 12px minmax(0,1fr);gap:3px;align-items:start;overflow-wrap:anywhere}
@@ -1037,7 +1037,6 @@
           <option value="PERMINTAAN_ACC">Penerimaan untuk Tiket Portal</option>
         </select>
       </div>
-      <div class="form-group"><label for="penTanggalTransaksi">Tanggal transaksi penerimaan</label><input type="date" id="penTanggalTransaksi" required><small id="penTanggalHint" style="display:block;margin-top:5px;color:var(--erp-text-muted);">Tanggal hari ini digunakan. Pilihan tanggal lama hanya tersedia saat admin membuka kunci.</small></div>
       <div id="penTicketWrap" class="form-group" style="display:none;">
         <label for="penTicketItem">Pilih permintaan portal</label>
         <select id="penTicketItem" onchange="pilihTiketPenerimaan()"><option value="">Memuat daftar permintaan…</option></select>
@@ -1047,6 +1046,7 @@
         <div class="form-group"><label for="penUnit">Masuk Ke Unit</label><select id="penUnit" onchange="updateSubGudangPilih('penUnit', 'penGudang')" required></select></div>
         <div class="form-group"><label for="penGudang">Masuk Ke Gudang</label><select id="penGudang" onchange="updateReceiptOvkFields()" required></select></div>
       </div>
+      <div class="form-group"><label for="penTanggalTransaksi">Tanggal transaksi penerimaan</label><input type="date" id="penTanggalTransaksi" required><small id="penTanggalHint" style="display:block;margin-top:5px;color:var(--erp-text-muted);">Tanggal hari ini digunakan. Pilihan tanggal lama hanya tersedia saat admin membuka kunci.</small></div>
       <div id="penItemFields">
         <div class="form-group"><label for="penNamaBarang">Nama Barang · cari Master Barang</label><input type="search" id="penNamaBarang" list="stockMasterBarangList" autocomplete="off" maxlength="200" placeholder="Ketik nama barang untuk mencari..." required><datalist id="stockMasterBarangList"></datalist><small id="penItemHint" aria-live="polite" style="display:block;margin-top:6px;color:var(--erp-text-muted);">Pilih barang aktif dari Master Barang. Jika belum terdaftar, hubungi admin untuk didaftarkan.</small></div>
       </div>
@@ -1278,10 +1278,10 @@
     </div>
     <form id="formTransferReceipt" class="modal-body">
       <input type="hidden" id="transferReceiptId">
-      <p style="margin-bottom:14px;color:var(--erp-text-muted);">Periksa tanggal transaksi penerimaan. Untuk gudang OVK, tanggal kedaluwarsa wajib diisi.</p>
+      <section class="workflow-next" aria-label="Ringkasan mutasi"><strong>Cocokkan barang dengan kiriman fisik</strong><dl class="workflow-receipt-summary" id="transferReceiptSummary"></dl></section>
       <div class="form-group"><label for="transferReceiptDate">Tanggal transaksi penerimaan</label><input type="date" id="transferReceiptDate" required><small id="transferReceiptDateHint" style="display:block;margin-top:5px;color:var(--erp-text-muted);"></small></div>
       <div class="form-group"><label for="transferReceiptBatch">Nomor batch (opsional)</label><input type="text" id="transferReceiptBatch" maxlength="120" placeholder="Nomor batch"></div>
-      <div class="form-group" id="transferReceiptExpiryWrap"><label for="transferReceiptExpiry">Tanggal kedaluwarsa</label><input type="date" id="transferReceiptExpiry"><small style="display:block;margin-top:5px;color:var(--erp-text-muted);">Tanggal tidak boleh sebelum hari ini.</small></div>
+      <div class="form-group" id="transferReceiptExpiryWrap"><label for="transferReceiptExpiry">Tanggal kedaluwarsa</label><input type="date" id="transferReceiptExpiry"><small style="display:block;margin-top:5px;color:var(--erp-text-muted);">Wajib untuk gudang OVK dan belum kedaluwarsa.</small></div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
         <button type="button" onclick="tutupModal('modalTransferReceipt')" class="btn btn-outline">Batal</button>
         <button type="submit" class="btn btn-primary">Konfirmasi Penerimaan</button>
@@ -5391,29 +5391,28 @@
   }
 
   async function konfirmasiTerimaTransfer(idTransfer) {
-    await muatModeTanggalTransaksi();
     const transfer = transferRows.find(row => String(row.idTransfer) === String(idTransfer));
-    const isOvkReceipt = transfer && isOvkWarehouseClient(transfer.gudangTujuan, transfer.unitTujuan);
-    if (isOvkReceipt || stockDateEntryUnlocked) {
-      document.getElementById('formTransferReceipt').reset();
-      document.getElementById('transferReceiptId').value = idTransfer;
-      document.getElementById('transferReceiptExpiry').min = todayJakarta();
-      if(transfer?.expiryKirim)document.getElementById('transferReceiptExpiry').value=transfer.expiryKirim;
-      const receiptBatch=document.getElementById('transferReceiptBatch');if(receiptBatch&&transfer?.batchKirim)receiptBatch.value=transfer.batchKirim;
-      document.getElementById('transferReceiptExpiry').required = Boolean(isOvkReceipt);
-      document.getElementById('transferReceiptExpiryWrap').style.display = isOvkReceipt ? '' : 'none';
-      document.getElementById('transferReceiptDate').value = todayJakarta();
-      applyStockDateEntryMode();
-      openStockEntryPanel('modalTransferReceipt');
-      return;
-    }
-    const receiptPrompt = transfer && transfer.kodeTiket ? `Konfirmasi penerimaan ${transfer.jumlah} ${transfer.satuan} untuk tiket ${transfer.kodeTiket} item ${transfer.noItem} di farm tujuan?` : "Apakah barang mutasi telah fisik diterima secara akurat?";
-    if(!confirm(receiptPrompt)) return;
-    const payload = { action: "konfirmasiTerimaTransfer", idTransfer: idTransfer, idTransaksi: `MUT-${idTransfer}-TERIMA`, tanggalTransaksi: todayJakarta() };
-    await kirimAksiStok(payload, async function(result, submittedPayload) {
-      void Promise.allSettled([muatPendingTransfers(), muatJurnalTransaksiBarang(), muatMasterStokBarang()]);
-      if (!result.duplicate) tampilkanBuktiTransaksi(bentukVoucherMutasi(Object.assign({}, transfer, {status: 'DITERIMA', stamps:{...transfer.stamps,...(result.stamp?{received:result.stamp}:{})}, waktu: new Date(`${submittedPayload.tanggalTransaksi || todayJakarta()}T12:00:00+07:00`).toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), idTransaksi: result.idTransaksi || submittedPayload.idTransaksi, kodeBarang: result.kodeBarang || transfer.kodeBarang, saldoSebelum: result.saldoSebelum, saldoSesudah: result.saldoSesudah})));
-    });
+    if (!transfer) return showToast('Data mutasi tidak ditemukan. Muat ulang antrean.', 'error');
+    await muatModeTanggalTransaksi();
+    const isOvkReceipt = isOvkWarehouseClient(transfer.gudangTujuan, transfer.unitTujuan);
+    document.getElementById('formTransferReceipt').reset();
+    document.getElementById('transferReceiptId').value = idTransfer;
+    const summary = [
+      ['Barang',transfer.namaBarang], ['Jumlah',formatNumber(transfer.jumlah)+' '+(transfer.satuan||'')],
+      ['Gudang asal',[transfer.unitAsal,transfer.gudangAsal].filter(Boolean).join(' / ')],
+      ['Gudang tujuan',[transfer.unitTujuan,transfer.gudangTujuan].filter(Boolean).join(' / ')],
+      ['Tiket',transfer.kodeTiket], ['Nomor dokumen',transfer.nomorSuratJalan]
+    ];
+    document.getElementById('transferReceiptSummary').innerHTML = summary.filter(([,value])=>value).map(([label,value])=>`<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`).join('');
+    const expiry = document.getElementById('transferReceiptExpiry');
+    expiry.min = isOvkReceipt ? todayJakarta() : '';
+    expiry.value = transfer.expiryKirim || '';
+    expiry.required = isOvkReceipt;
+    document.getElementById('transferReceiptExpiryWrap').style.display = '';
+    document.getElementById('transferReceiptBatch').value = transfer.batchKirim || '';
+    document.getElementById('transferReceiptDate').value = todayJakarta();
+    applyStockDateEntryMode();
+    openStockEntryPanel('modalTransferReceipt');
   }
 
   async function kirimAksiStok(payload, onSuccess, formId) {
@@ -5565,14 +5564,14 @@
     warehouseSelect.disabled = receiverIsTechnician || (Boolean(item.kodeGudangTujuan) && warehouseMatched);
     updateReceiptOvkFields();
     const receivedField = String(sesiUser.roleAccess || '').toUpperCase() === 'ADMIN_TEKNISI' ? 'jumlahDiterimaTeknisi' : 'jumlahTerpenuhi';
-    document.getElementById('penTicketItemsWrap').innerHTML = `<div class="erp-table-responsive"><table class="erp-table" style="min-width:1000px"><thead><tr><th>Barang permintaan</th><th>Disetujui</th><th>Sudah diterima</th><th>Sisa</th><th>Jumlah diterima sekarang</th><th>Batch barang ini</th><th>Kedaluwarsa barang ini</th></tr></thead><tbody>${rows.map(row => {
+    document.getElementById('penTicketItemsWrap').innerHTML = `<div class="erp-table-responsive"><table class="erp-table" style="min-width:660px"><thead><tr><th>Barang permintaan</th><th>Sisa</th><th>Jumlah diterima</th><th>Batch</th><th>Kedaluwarsa</th></tr></thead><tbody>${rows.map(row => {
       const remaining = Math.max(0, Number(row.sisaDisetujui || 0));
-      return `<tr><td><b>${escapeHtml(row.namaBarang)}</b><br><small>Item ${Number(row.noItem)} · ${escapeHtml(row.kategori || 'LAINNYA')}</small></td><td>${formatNumber(row.jumlahDisetujui)} ${escapeHtml(row.satuan)}</td><td>${formatNumber(row[receivedField] || 0)} ${escapeHtml(row.satuan)}</td><td>${formatNumber(remaining)} ${escapeHtml(row.satuan)}</td><td><input type="number" class="pen-ticket-qty" data-no-item="${Number(row.noItem)}" min="0" max="${remaining}" step="any" placeholder="0" ${remaining <= 0 ? 'disabled' : ''} style="max-width:120px;"></td><td><input type="text" data-receipt-batch maxlength="120" placeholder="Batch" aria-label="Batch ${escapeHtml(row.namaBarang)}" style="max-width:130px;"></td><td><input type="date" data-receipt-expiry aria-label="Tanggal kedaluwarsa ${escapeHtml(row.namaBarang)}" style="max-width:155px;"><small class="ovk-receipt-hint" style="display:block;margin-top:3px;color:var(--erp-text-muted);">Opsional</small></td></tr>`;
+      return `<tr><td><b>${escapeHtml(row.namaBarang)}</b><br><small>Item ${Number(row.noItem)} · ${escapeHtml(row.kategori || 'LAINNYA')}</small><br><small>ACC ${formatNumber(row.jumlahDisetujui)} · Diterima ${formatNumber(row[receivedField] || 0)} ${escapeHtml(row.satuan)}</small></td><td>${formatNumber(remaining)} ${escapeHtml(row.satuan)}</td><td><input type="number" class="pen-ticket-qty" aria-label="Jumlah diterima untuk ${escapeHtml(row.namaBarang)}" data-no-item="${Number(row.noItem)}" min="0" max="${remaining}" step="any" placeholder="0" ${remaining <= 0 ? 'disabled' : ''} style="max-width:120px;"></td><td><input type="text" data-receipt-batch maxlength="120" placeholder="Batch" aria-label="Batch ${escapeHtml(row.namaBarang)}" style="max-width:130px;"></td><td><input type="date" data-receipt-expiry aria-label="Tanggal kedaluwarsa ${escapeHtml(row.namaBarang)}" style="max-width:155px;"><small class="ovk-receipt-hint" style="display:block;margin-top:3px;color:var(--erp-text-muted);">Opsional</small></td></tr>`;
     }).join('')}</tbody></table></div>`;
     updateReceiptOvkFields();
     const warehouseHint = !receiverIsTechnician && !item.kodeGudangTujuan && !warehouseMatched ? ' Pilih gudang penerimaan pada daftar Gudang.' : '';
     const unitHint = !unitMatched ? ' Unit pemohon tidak cocok dengan daftar lokasi akun; periksa akses unit/gudang.' : '';
-    hint.textContent = `Permintaan ${item.kodeTiket} · ${rows.length} barang ditampilkan. Isi jumlah pada barang yang benar-benar diterima; barang lain biarkan 0.${unitHint}${warehouseHint}`;
+    hint.textContent = `Permintaan ${item.kodeTiket} · ${rows.length} barang ditampilkan. Isi jumlah yang diterima. Kosongkan barang yang belum datang.${unitHint}${warehouseHint}`;
   }
 
   function tambahBarisPenerimaan() {

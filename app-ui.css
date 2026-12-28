@@ -191,4 +191,22 @@
   .app-ui #reviewOverlay.inline-admin-review { position:static;inset:auto;z-index:auto;padding:0;margin:0 0 14px;background:transparent; }
   .app-ui #reviewOverlay.inline-admin-review .reviewDialog {width:100%;max-width:none;height:auto;max-height:none;overflow:visible;box-shadow:0 3px 12px rgba(34,65,46,.055)}
   .app-ui #reviewOverlay.inline-admin-review :is(.reviewHead,.reviewFoot) {position:static}
+}.workflow-next {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border: 1px solid #cdddce;
+  border-radius: 10px;
+  background: #f2f7f3;
+  color: #234536;
 }
+.workflow-next p { margin: 0; }
+.workflow-next-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.workflow-next-actions input[type="file"] { max-width: 100%; }
+.workflow-detail { margin: 12px 0; border: 1px solid #dce7df; border-radius: 8px; padding: 10px 12px; }
+.workflow-detail summary { cursor: pointer; font-weight: 650; color: #285c40; }
+.workflow-detail[open] summary { margin-bottom: 10px; }
+.workflow-receipt-summary { display: grid; grid-template-columns: repeat(auto-fit,minmax(140px,1fr)); gap: 8px; margin: 0; }
+.workflow-receipt-summary dt { color: #53685d; font-size: 11px; }
+.workflow-receipt-summary dd { margin: 2px 0 0; font-weight: 700; overflow-wrap: anywhere; }
