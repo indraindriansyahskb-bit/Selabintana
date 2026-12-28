@@ -225,7 +225,7 @@
         <nav class="module-shortcuts" aria-label="Pintasan modul">
           <a id="modulePortalLink" href="portal.html" aria-current="page" aria-label="Permintaan Barang" title="Permintaan Barang"><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i><span>Barang</span></a>
           <a id="moduleStockLink" href="stock.html" aria-label="Manajemen Stok" title="Manajemen Stok"><i class="fa-solid fa-warehouse" aria-hidden="true"></i><span>Stok</span></a>
-          <a id="moduleRepairLink" href="perbaikan.html" aria-label="Permintaan Perbaikan" title="Permintaan Perbaikan"><i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i><span>Perbaikan</span></a><a id="moduleProposalLink" href="proposal.html" aria-label="Proposal Permintaan" title="Proposal Permintaan"><i class="fa-solid fa-file-signature" aria-hidden="true"></i><span>Proposal</span></a>
+          
           <a href="index.html" aria-label="Beranda" title="Kembali ke menu awal setelah login"><i class="fa-solid fa-house" aria-hidden="true"></i><span>Beranda</span></a>
         </nav>
         <button type="button" onclick="bukaModalGantiPassword()" class="btn btn-outline topbar-action" title="Ganti password"><i class="fa-solid fa-key" aria-hidden="true"></i><span>Password</span></button>
@@ -242,7 +242,7 @@
 <nav class="portal-tabs" aria-label="Menu Permintaan Barang">
         <button type="button" id="menuRequestBtn" class="portal-tab active" aria-current="page" aria-controls="portalRequestView" onclick="switchPortalView('request')"><i class="fa-solid fa-file-circle-plus" aria-hidden="true"></i> Buat Permintaan</button>
         <button type="button" id="menuQueueBtn" class="portal-tab" aria-controls="portalQueueView" onclick="switchPortalView('queue')" hidden><i class="fa-solid fa-inbox" aria-hidden="true"></i> Daftar Permintaan</button>
-        <button type="button" id="menuHistoryBtn" class="portal-tab" aria-controls="portalHistoryView" onclick="switchPortalView('history')"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> History Permintaan</button>
+        <button type="button" id="menuHistoryBtn" class="portal-tab" aria-controls="portalHistoryView" onclick="switchPortalView('history')"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Riwayat Permintaan</button>
         <button type="button" id="menuProgressBtn" class="portal-tab" aria-controls="portalHistoryView" onclick="switchPortalView('progress')" hidden><i class="fa-solid fa-list-check" aria-hidden="true"></i> Daftar Progres</button>
       </nav>
       <section id="portalRequestView" class="portal-view" role="region" aria-labelledby="menuRequestBtn">
@@ -798,7 +798,7 @@
         if (document.getElementById('filterStatus').value === 'PENDING') document.getElementById('filterStatus').value = '';
       }
       if (progressChanged || (!historyLoaded && !historyLoading)) muatRiwayatPermintaan();
-      document.getElementById('portalPageTitle').textContent = progress ? 'Daftar Progres Permintaan Barang' : String(sesiUser.roleAccess || '').toUpperCase() === 'EKSPEDISI' ? 'Permintaan Barang untuk Ekspedisi' : 'History Permintaan';
+      document.getElementById('portalPageTitle').textContent = progress ? 'Daftar Progres Permintaan Barang' : String(sesiUser.roleAccess || '').toUpperCase() === 'EKSPEDISI' ? 'Permintaan Barang untuk Ekspedisi' : 'Riwayat Permintaan';
       document.getElementById('searchRiwayat').focus({preventScroll:true});
     }
     if (!showHistory && !showQueue) {
@@ -819,8 +819,6 @@
     const activeModules = sesiUser.customAccessConfigured ? (Array.isArray(sesiUser.modulesAccess) ? sesiUser.modulesAccess : []) : (role === 'PIC_GUDANG' ? ['stock'] : ['portal','stock','repair','proposal']);
     document.getElementById('moduleStockLink').hidden = activeModules.indexOf('stock') < 0;
     document.getElementById('modulePortalLink').hidden = activeModules.indexOf('portal') < 0;
-    document.getElementById('moduleRepairLink').hidden = activeModules.indexOf('repair') < 0;
-    document.getElementById('moduleProposalLink').hidden = activeModules.indexOf('proposal') < 0 && activeModules.indexOf('repair') < 0;
     document.querySelector('.erp-menu-item[href="perbaikan.html"]').parentElement.hidden = activeModules.indexOf('repair') < 0;
     document.querySelector('.erp-menu-item[href="proposal.html"]').parentElement.hidden = activeModules.indexOf('proposal') < 0 && activeModules.indexOf('repair') < 0;
     document.getElementById('menuQueueBtn').hidden = !canReviewRequestQueue();

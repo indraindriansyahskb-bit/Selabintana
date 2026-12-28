@@ -484,7 +484,7 @@
       </li>
       </ul></nav>
       <nav id="stockTransactionSubnav" class="stock-section-nav" aria-label="Menu Transaksi" hidden><ul>
-        <li><button type="button" id="transactionOverviewButton" class="stock-section-link" onclick="switchTab('transaksi')"><i class="fa-solid fa-table-list"></i> Pusat Transaksi</button></li>
+        <li><button type="button" id="transactionOverviewButton" class="stock-section-link" onclick="switchTab('transaksi')"><i class="fa-solid fa-table-list"></i> Ringkasan</button></li>
         <li><button id="receiptEntryButton" type="button" class="stock-section-link" onclick="switchTab('transaksi');bukaModalPenerimaan()"><i class="fa-solid fa-box-archive"></i> Penerimaan Barang Masuk</button></li>
         <li><button id="usageEntryButton" type="button" class="stock-section-link" onclick="switchTab('transaksi');bukaModalPemakaian()"><i class="fa-solid fa-dolly"></i> Pemakaian / Keluar Kandang</button></li>
         <li id="deleteStockTransactionsMenuItem" hidden>
@@ -988,7 +988,7 @@
             <div class="erp-filter-bar" style="margin-bottom:12px;">
               <div class="erp-filter-group"><label for="deleteTxnStart">Dari tanggal</label><input type="date" id="deleteTxnStart"></div>
               <div class="erp-filter-group"><label for="deleteTxnEnd">Sampai tanggal</label><input type="date" id="deleteTxnEnd"></div>
-              <div class="erp-filter-group"><label for="deleteTxnAction">Jenis transaksi</label><select id="deleteTxnAction"><option value="">Pilih jenis</option><option value="PENERIMAAN">Penerimaan</option><option value="PEMAKAIAN">Pemakaian</option></select></div>
+              <div class="erp-filter-group"><label for="deleteTxnAction">Jenis transaksi</label><select id="deleteTxnAction"><option value="">Semua jenis</option><option value="PENERIMAAN" selected>Penerimaan</option><option value="PEMAKAIAN">Pemakaian</option><option value="KOREKSI_STOK">Koreksi stok / saldo awal</option><option value="MUTASI_ANTAR_GUDANG">Mutasi antar gudang satu unit</option></select></div>
               <div class="erp-filter-group" style="flex:2;min-width:220px;"><label for="deleteTxnSearch">Cari transaksi / barang</label><input type="search" id="deleteTxnSearch" placeholder="ID, nama barang, unit, gudang"></div>
               <button type="button" class="btn btn-primary" onclick="muatTransactionsForDeletion(true)"><i class="fa-solid fa-magnifying-glass"></i> Cari transaksi</button>
             </div>
@@ -1940,7 +1940,7 @@
     muatModeTanggalTransaksi();
     muatMetaUnitsGudang(initialLocations);
     muatMasterStokBarang();
-    switchTab(sesiUser.isAdmin ? 'stok' : 'transaksi');
+    switchTab(sesiUser.isAdmin ? (location.hash === '#pembatalan' ? 'deleteTransactions' : 'stok') : 'transaksi');
   }
 
   async function logoutSesi() {

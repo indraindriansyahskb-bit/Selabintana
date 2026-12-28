@@ -447,6 +447,7 @@
       document.querySelectorAll('[data-daily-pane]').forEach(node=>node.hidden=node.dataset.dailyPane!==page);
       const group=productionNavGroups.find(item=>item.pages.includes(page));
       if(group){
+        field('Submenu').hidden = group.buttons.length === 1;
         field('Submenu').replaceChildren(...group.buttons);
         field('Submenu').querySelectorAll('[data-production-nav]').forEach(button=>{
           const active=button.dataset.productionNav===page;
