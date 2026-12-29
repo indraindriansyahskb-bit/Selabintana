@@ -1038,8 +1038,12 @@
         </select>
       </div>
       <p class="form-hint">OVVK dari supplier dapat diterima langsung di gudang unit/farm. Isi nomor batch dan tanggal kedaluwarsa untuk setiap barang OVVK.</p>
+      <div class="form-group">
+        <button type="button" id="reloadTicketShipments" hidden class="btn btn-outline" onclick="muatKirimanTiket()">Muat ulang kiriman tiket</button>
+        <div id="ticketShipmentList" hidden></div>
+      </div>
       <div id="penTicketWrap" class="form-group" style="display:none;">
-        <label for="penTicketItem">Pilih permintaan portal</label>
+        <label for="penTicketItem">Tiket untuk penerimaan langsung dari supplier</label>
         <select id="penTicketItem" onchange="pilihTiketPenerimaan()"><option value="">Memuat daftar permintaan…</option></select>
         <small id="penTicketRemaining" aria-live="polite" style="display:block;margin-top:6px;color:var(--erp-text-muted);"></small>
       </div>
@@ -1274,8 +1278,8 @@
 <div id="modalTransferReceipt" class="modal">
   <div class="modal-content">
     <div class="modal-header">
-      <h3 style="font-size:14px;font-weight:700;color:var(--erp-primary);"><i class="fa-solid fa-box-archive"></i> Detail Penerimaan Mutasi</h3>
-      <button type="button" aria-label="Tutup penerimaan mutasi" onclick="tutupModal('modalTransferReceipt')" style="background:none;border:0;cursor:pointer;font-size:16px;"><i class="fa-solid fa-xmark"></i></button>
+      <h3 style="font-size:14px;font-weight:700;color:var(--erp-primary);"><i class="fa-solid fa-box-archive"></i> <span id="transferReceiptTitle">Detail Penerimaan Mutasi</span></h3>
+      <button type="button" aria-label="Tutup detail penerimaan" onclick="tutupModal('modalTransferReceipt')" style="background:none;border:0;cursor:pointer;font-size:16px;"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <form id="formTransferReceipt" class="modal-body">
       <input type="hidden" id="transferReceiptId">
@@ -4442,6 +4446,8 @@
       transferRows = json.data || [];
       document.getElementById('kpiPendingCount').textContent = getActionableTransferRows().length;
       renderTransferViews();
+      renderKirimanTiket();
+      return true;
     } catch(e) { document.getElementById('containerPendingTransfer').innerHTML = `<p style="padding:15px;color:var(--erp-danger);">${escapeHtml(e.message || 'Gagal memuat antrean mutasi.')}</p>`; }
   }
 
@@ -5160,7 +5166,7 @@
       let actions = `<button type="button" class="btn btn-outline btn-sm" onclick="${t.suratJalan?'reviewSuratJalanPusat('+inlineArg(t.suratJalan)+')':'cetakFormMutasi('+inlineArg(t.idTransfer)+')'}"><i class="fa-solid fa-print"></i> ${t.suratJalan?'Review Surat Jalan':'Cetak'}</button>`;
       if(!t.suratJalan&&t.nomorSuratJalan)actions += ' <button type="button" data-tx-skip class="btn btn-outline btn-sm" onclick="reviewSuratJalanPusat('+inlineArg(t.idTransfer)+')"><i class="fa-solid fa-eye"></i> Review Surat Jalan</button>';
       if (includeActions && t.status === 'PENDING_ADMIN' && sesiUser.isAdmin) actions += ` <button class="btn btn-success btn-sm" onclick="prosesAccAdmin(${inlineArg(t.idTransfer)},'ACC')">Setujui</button> <button class="btn btn-outline btn-sm" onclick="prosesAccAdmin(${inlineArg(t.idTransfer)},'TOLAK')">Tolak</button>`;
-      else if (includeActions && t.status === 'ACC_ADMIN' && clientCanAccessWarehouse(t.unitTujuan, t.gudangTujuan)) actions += ` <button class="btn btn-primary btn-sm" onclick="konfirmasiTerimaTransfer(${inlineArg(t.idTransfer)})">Konfirmasi Terima</button>`;
+      else if (includeActions && !t.penerimaanTiket && t.status === 'ACC_ADMIN' && clientCanAccessWarehouse(t.unitTujuan, t.gudangTujuan)) actions += ` <button class="btn btn-primary btn-sm" onclick="konfirmasiTerimaTransfer(${inlineArg(t.idTransfer)})">Konfirmasi Terima</button>`;
       const requestReference = t.kodeTiket ? `<b>${escapeHtml(t.kodeTiket)}</b><br><small>Item ${Number(t.noItem || 0)}</small>` : '<span style="color:var(--erp-text-muted);">Mutasi umum</span>';
       html += `<tr><td><small class="mono">${escapeHtml(t.tgl)}</small><br><small>${escapeHtml(t.idTransfer)}</small>${t.suratJalan?`<br><small>${escapeHtml(t.nomorSuratJalan||t.suratJalan)}</small>`:''}</td><td><b>${escapeHtml(t.namaBarang)}</b><br><small>${escapeHtml(t.kodeBarang)}</small></td><td>${escapeHtml(t.unitAsal)}<br><small>${escapeHtml(t.gudangAsal)}</small></td><td><b>${escapeHtml(t.unitTujuan)}</b><br><small>${escapeHtml(t.gudangTujuan)}</small></td><td>${requestReference}</td><td class="mono"><b>${escapeHtml(t.jumlah)} ${escapeHtml(t.satuan)}</b></td><td>${badge}</td><td>${actions}</td></tr>`;
     });
@@ -5371,7 +5377,7 @@
   function bentukVoucherMutasi(transfer, overrides = {}) {
     const row = Object.assign({}, transfer || {}, overrides);
     const status = String(row.status || '').toUpperCase();
-    const title = status === 'DITERIMA' ? 'Bukti Penerimaan Mutasi' : status === 'ACC_ADMIN' ? 'Surat Mutasi Barang' : status === 'DITOLAK_ADMIN' ? 'Formulir Mutasi Ditolak' : 'Form Pengajuan Mutasi';
+    const title = status === 'DITERIMA' ? (transfer.penerimaanTiket ? 'Bukti Penerimaan Tiket Portal' : 'Bukti Penerimaan Mutasi') : status === 'ACC_ADMIN' ? 'Surat Mutasi Barang' : status === 'DITOLAK_ADMIN' ? 'Formulir Mutasi Ditolak' : 'Form Pengajuan Mutasi';
     const direction = status === 'DITERIMA' ? 'MASUK' : status === 'ACC_ADMIN' ? 'KELUAR' : status === 'DITOLAK_ADMIN' ? 'DITOLAK' : 'DIAJUKAN';
     return {
       judul: title, nomor: row.nomorSuratJalan || row.idTransfer || '-', idTransaksi: row.idTransaksi || row.stamps?.received?.id || row.stamps?.approved?.id || row.stamps?.sent?.id || row.stamps?.submitted?.id || row.idTransfer || '-',
@@ -5413,6 +5419,39 @@
     });
   }
 
+  async function muatKirimanTiket() {
+    const list = document.getElementById('ticketShipmentList');
+    if (document.getElementById('penSumber').value !== 'PERMINTAAN_ACC') return;
+    list.hidden = false;
+    list.textContent = 'Memuat kiriman tiket…';
+    if (!await muatPendingTransfers()) list.textContent = 'Kiriman tiket gagal dimuat. Gunakan tombol Muat ulang kiriman tiket.';
+  }
+
+  function renderKirimanTiket() {
+    const list = document.getElementById('ticketShipmentList');
+    if (list.hidden) return;
+    const rows = transferRows.filter(row => row.penerimaanTiket && row.status === 'ACC_ADMIN'
+      && clientCanAccessWarehouse(row.unitTujuan, row.gudangTujuan));
+    if (!rows.length) {
+      list.textContent = 'Tidak ada kiriman tiket yang menunggu penerimaan.';
+      return;
+    }
+    const tickets = [...new Set(rows.map(row => row.kodeTiket))];
+    const previous = list.querySelector('select')?.value;
+    list.innerHTML = '<label for="ticketShipmentTicket">Tiket kiriman dari gudang</label><select id="ticketShipmentTicket"></select><div id="ticketShipmentItems"></div>';
+    const select = document.getElementById('ticketShipmentTicket');
+    select.replaceChildren(...tickets.map(ticket => new Option(ticket, ticket)));
+    if (tickets.includes(previous)) select.value = previous;
+    const renderItems = () => {
+      document.getElementById('ticketShipmentItems').innerHTML = rows.filter(row => row.kodeTiket === select.value).map(row =>
+        `<p><b>${escapeHtml(row.namaBarang)}</b> · ${formatNumber(row.jumlah)} ${escapeHtml(row.satuan)} · ${escapeHtml(row.gudangAsal)} · ${escapeHtml(row.nomorSuratJalan || row.idTransfer)} · ${escapeHtml(row.gudangTujuan)}
+        <button type="button" class="btn btn-outline btn-sm" onclick="konfirmasiTerimaTransfer(${inlineArg(row.idTransfer)})">Terima barang</button></p>`
+      ).join('');
+    };
+    select.addEventListener('change', renderItems);
+    renderItems();
+  }
+
   async function konfirmasiTerimaTransfer(idTransfer) {
     const transfer = transferRows.find(row => String(row.idTransfer) === String(idTransfer));
     if (!transfer) return showToast('Data mutasi tidak ditemukan. Muat ulang antrean.', 'error');
@@ -5427,7 +5466,7 @@
       ['Tiket',transfer.kodeTiket], ['Nomor dokumen',transfer.nomorSuratJalan]
     ];
     document.getElementById('transferReceiptSummary').innerHTML = summary.filter(([,value])=>value).map(([label,value])=>`<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`).join('');
-    const spfWaybill=Boolean(transfer.suratJalan)&&/\bspf\b/i.test([transfer.unitAsal,transfer.gudangAsal,...masterGudang.filter(g=>String(g.kodeGudang)===String(transfer.gudangAsal)).map(g=>g.namaGudang)].join(' '));
+    const spfWaybill=transfer.penerimaanSpf || Boolean(transfer.suratJalan)&&/\bspf\b/i.test([transfer.unitAsal,transfer.gudangAsal,...masterGudang.filter(g=>String(g.kodeGudang)===String(transfer.gudangAsal)).map(g=>g.namaGudang)].join(' '));
     const expiry = document.getElementById('transferReceiptExpiry');
     expiry.min = isOvkReceipt ? todayJakarta() : '';
     expiry.value = transfer.expiryKirim || '';
@@ -5439,7 +5478,8 @@
     batch.readOnly=spfWaybill;
     document.getElementById('transferReceiptDate').value = todayJakarta();
     applyStockDateEntryMode();
-    openStockEntryPanel('modalTransferReceipt');
+    document.getElementById('transferReceiptTitle').textContent = transfer.penerimaanTiket ? 'Penerimaan untuk Tiket Portal' : 'Detail Penerimaan Mutasi';
+    openStockEntryPanel('modalTransferReceipt', transfer.penerimaanTiket);
   }
 
   async function kirimAksiStok(payload, onSuccess, formId) {
@@ -5513,6 +5553,8 @@
 
   function toggleReceiptSource() {
     const linked = document.getElementById('penSumber').value === 'PERMINTAAN_ACC';
+    document.getElementById('reloadTicketShipments').hidden = !linked;
+    document.getElementById('ticketShipmentList').hidden = !linked;
     document.getElementById('penTicketWrap').style.display = linked ? 'block' : 'none';
     const ticketSelect = document.getElementById('penTicketItem');
     ticketSelect.required = linked;
@@ -5567,7 +5609,7 @@
 
   async function ubahSumberPenerimaan() {
     toggleReceiptSource();
-    if (document.getElementById('penSumber').value === 'PERMINTAAN_ACC') await muatTiketPenerimaan();
+    if (document.getElementById('penSumber').value === 'PERMINTAAN_ACC') await Promise.all([muatTiketPenerimaan(), muatKirimanTiket()]);
   }
 
   function pilihTiketPenerimaan() {
@@ -5648,7 +5690,7 @@
     muatMasterBarangKategori();
     toggleReceiptSource();
     const backgroundLoads = [muatModeTanggalTransaksi()];
-    if (document.getElementById('penSumber').value === 'PERMINTAAN_ACC') backgroundLoads.push(muatTiketPenerimaan());
+    if (document.getElementById('penSumber').value === 'PERMINTAAN_ACC') backgroundLoads.push(muatTiketPenerimaan(), muatKirimanTiket());
     await Promise.allSettled(backgroundLoads);
     await pulihkanDraftPenerimaan();
   }
@@ -6050,7 +6092,7 @@
     };
     await kirimAksiStok(payload, async function(result, submittedPayload) {
       tutupModal('modalTransferReceipt');
-      void Promise.allSettled([muatPendingTransfers(), muatJurnalTransaksiBarang(), muatMasterStokBarang()]);
+      void Promise.allSettled([muatPendingTransfers(), muatJurnalTransaksiBarang(), muatMasterStokBarang(), ...(transfer.penerimaanTiket ? [muatTiketPenerimaan(true)] : [])]);
       if (!result.duplicate) tampilkanBuktiTransaksi(bentukVoucherMutasi(Object.assign({}, transfer, {status: 'DITERIMA', stamps:{...transfer.stamps,...(result.stamp?{received:result.stamp}:{})}, waktu: new Date(`${submittedPayload.tanggalTransaksi}T12:00:00+07:00`).toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'}), idTransaksi: result.idTransaksi || submittedPayload.idTransaksi, kodeBarang: result.kodeBarang || transfer.kodeBarang, batch: submittedPayload.batch, tanggalKadaluarsa: submittedPayload.tanggalKadaluarsa, saldoSebelum: result.saldoSebelum, saldoSesudah: result.saldoSesudah})));
     }, 'formTransferReceipt');
   });
@@ -6212,9 +6254,9 @@
 
   aktifkanPencarianSelectBarang();
 
-  function openStockEntryPanel(id) {
+  function openStockEntryPanel(id, penerimaanSpf = false) {
     const panel=document.getElementById(id);
-    const targets={modalTransfer:'tabHistoryView',modalMutasiGudang:'tabHistoryView',modalTransferReceipt:'tabHistoryView',modalPenerimaan:'tabTransaksiView',modalPemakaian:'tabTransaksiView',modalMasterBarang:'tabMasterBarangView',modalManualStockReview:document.getElementById('tabKoreksiView').style.display==='block'?'tabKoreksiView':'tabDuplicateNamesView'};
+    const targets={modalTransfer:'tabHistoryView',modalMutasiGudang:'tabHistoryView',modalTransferReceipt:penerimaanSpf?'tabTransaksiView':'tabHistoryView',modalPenerimaan:'tabTransaksiView',modalPemakaian:'tabTransaksiView',modalMasterBarang:'tabMasterBarangView',modalManualStockReview:document.getElementById('tabKoreksiView').style.display==='block'?'tabKoreksiView':'tabDuplicateNamesView'};
     const target=document.getElementById(targets[id]);
     if(!panel||!target)return;
     panel.classList.add('inline-entry-panel');
@@ -6223,7 +6265,7 @@
     const nav=target.querySelector(':scope > .stock-section-nav');
     if(nav)nav.after(panel);else target.prepend(panel);
     if(id==='modalTransfer'||id==='modalMutasiGudang')showMutationSection(id==='modalTransfer'?'farm':'warehouse');
-    else if(id==='modalTransferReceipt')showMutationSection('queue');
+    else if(id==='modalTransferReceipt'&&!penerimaanSpf)showMutationSection('queue');
     else if(id==='modalPenerimaan'||id==='modalPemakaian'){
       const other=id==='modalPenerimaan'?'modalPemakaian':'modalPenerimaan';
       document.getElementById(other).style.display='none';
@@ -6239,7 +6281,7 @@
 
   function tutupModal(id) {
     document.getElementById(id).style.display='none';
-    if(['modalTransfer','modalMutasiGudang','modalTransferReceipt'].includes(id))showMutationSection('queue');
+    if (['modalTransfer','modalMutasiGudang'].includes(id) || (id === 'modalTransferReceipt' && document.getElementById(id).closest('#tabHistoryView'))) showMutationSection('queue');
     if(['modalPenerimaan','modalPemakaian'].includes(id)){
       document.getElementById('receiptEntryButton').classList.remove('active');
       document.getElementById('usageEntryButton').classList.remove('active');
