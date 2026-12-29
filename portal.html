@@ -275,7 +275,7 @@
         <div id="containerItems"></div>
         <button type="button" onclick="tambahItemForm(); scheduleRequestDraftSave()" class="btn btn-outline" style="margin-bottom:20px; border-style:dashed; border-width:2px; width:100%; padding:12px; color:var(--erp-primary);"><i class="fa-solid fa-plus"></i> Tambah Baris Item Baru</button>
 
-        <div class="form-group"><label>Justifikasi / Keterangan</label><textarea id="keterangan" rows="3" placeholder="Detail peruntukan..."></textarea></div>
+        <div class="form-group"><label for="keterangan">Keterangan Permintaan</label><textarea id="keterangan" rows="3" maxlength="2000" placeholder="Jelaskan kebutuhan untuk keseluruhan permintaan"></textarea></div>
 
         <div style="display:flex; gap:10px; margin-top:10px;">
           <button type="button" id="btnBatalEdit" onclick="batalkanEdit()" class="btn btn-outline" style="display:none; flex:0.3; padding:14px;"><i class="fa-solid fa-xmark"></i> Batal Edit</button>
@@ -528,7 +528,8 @@
         kategori: box.querySelector('.it-kategori').value,
         jumlah: box.querySelector('.it-jumlah').value,
         satuan: box.querySelector('.it-satuan').value,
-        kodeSupplier: box.querySelector('.it-kode').value
+        kodeSupplier: box.querySelector('.it-kode').value,
+        keteranganBarang: box.querySelector('.it-keterangan').value
       }))
     };
   }
@@ -536,7 +537,7 @@
   function requestDraftHasContent(draft) {
     return Boolean(draft.tglDibutuhkan || draft.kodeGudangTujuan || String(draft.keterangan || '').trim() || String(draft.namaHeadFarm || '').trim() || String(draft.namaFarmManager || '').trim() || String(draft.namaPicTambahan || '').trim() || String(draft.jabatanPicTambahan || '').trim() || String(draft.jabatanFarmManager || '').trim() || String(draft.jabatanHeadFarm || '').trim() || String(draft.namaDokterHewan || '').trim() ||
       String(draft.urgensi || 'REGULER') !== 'REGULER' ||
-      (draft.items || []).some(item => item && [item.namaBarang, item.jumlah, item.satuan, item.kodeSupplier].some(value => String(value || '').trim())));
+      (draft.items || []).some(item => item && [item.namaBarang, item.jumlah, item.satuan, item.kodeSupplier, item.keteranganBarang].some(value => String(value || '').trim())));
   }
 
   function scheduleRequestDraftSave() {
@@ -600,7 +601,8 @@
       kategori: String(item.kategori || 'LAINNYA').trim().toUpperCase(),
       jumlah: String(item.jumlah || '').slice(0, 32),
       satuan: String(item.satuan || '').slice(0, 32),
-      kodeSupplier: String(item.kodeSupplier || '').slice(0, 100)
+      kodeSupplier: String(item.kodeSupplier || '').slice(0, 100),
+      keteranganBarang: String(item.keteranganBarang || '').slice(0, 500)
     }));
     updateOvkSignatureVisibility();
     restoringRequestDraft = false;
@@ -1029,6 +1031,7 @@
         <div class="form-group"><label>Satuan</label><input type="text" class="it-satuan" maxlength="32" required value="${escapeHtml(data?data.satuan:'')}"></div>
         <div class="form-group"><label>Kode Ref</label><input type="text" class="it-kode" maxlength="100" value="${escapeHtml(data?data.kodeSupplier:'')}"></div>
       </div>`;
+    div.insertAdjacentHTML('beforeend', `<div class="form-group"><label for="itemNote_${itemCounter}">Keterangan Barang (opsional)</label><textarea id="itemNote_${itemCounter}" class="it-keterangan" rows="2" maxlength="500" placeholder="Catatan khusus untuk barang ini">${escapeHtml(data?.keteranganBarang || '')}</textarea></div>`);
     document.getElementById('containerItems').appendChild(div);
     updateOvkSignatureVisibility();
   }
@@ -1047,7 +1050,7 @@
 
     let itemsArr = [];
     document.querySelectorAll('.item-box').forEach(box => {
-      itemsArr.push({ kodeSupplier: box.querySelector('.it-kode').value.trim(), kategori: box.querySelector('.it-kategori').value, namaBarang: box.querySelector('.it-nama').value.trim().toUpperCase(), jumlah: box.querySelector('.it-jumlah').value, satuan: box.querySelector('.it-satuan').value.trim().toLowerCase(), supplier: "-" });
+      itemsArr.push({ kodeSupplier: box.querySelector('.it-kode').value.trim(), kategori: box.querySelector('.it-kategori').value, namaBarang: box.querySelector('.it-nama').value.trim().toUpperCase(), jumlah: box.querySelector('.it-jumlah').value, satuan: box.querySelector('.it-satuan').value.trim().toLowerCase(), supplier: "-", keteranganBarang: box.querySelector('.it-keterangan').value.trim() });
     });
     if(itemsArr.length === 0) { alert("Minimal 1 item barang!"); btn.disabled = false; return; }
 
@@ -1607,11 +1610,11 @@
           const receiptCells = canViewReceiptProgress()
             ? `<td>${Number(it.jumlahDiterimaGudang || 0)} ${escapeHtml(it.satuan)}</td><td><b style="color:${receiptColor};">${escapeHtml(receiptStatus)}</b></td><td>${escapeHtml(receiptLocation || '-')}<br><small>${escapeHtml(it.tanggalPenerimaanTerakhir || 'Belum ada penerimaan')}</small>${technicianReceiptLine}</td>`
             : `<td>${escapeHtml(it.statusItem || st)}</td>`;
-          html += `<tr><td><b>${escapeHtml(it.namaBarang)}</b></td><td>${escapeHtml(it.jumlah)} ${escapeHtml(it.satuan)}</td><td>${Number(it.jumlahDisetujui || 0)} ${escapeHtml(it.satuan)}</td><td>${Number(it.jumlahTerpenuhi || 0)} ${escapeHtml(it.satuan)}</td>${receiptCells}<td>${escapeHtml(it.kategori)}</td></tr>`;
+          html += `<tr><td><b>${escapeHtml(it.namaBarang)}</b>${it.keteranganBarang ? `<br><small style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(it.keteranganBarang)}</small>` : ''}</td><td>${escapeHtml(it.jumlah)} ${escapeHtml(it.satuan)}</td><td>${Number(it.jumlahDisetujui || 0)} ${escapeHtml(it.satuan)}</td><td>${Number(it.jumlahTerpenuhi || 0)} ${escapeHtml(it.satuan)}</td>${receiptCells}<td>${escapeHtml(it.kategori)}</td></tr>`;
         });
     html += `</tbody></table></div>
       ${canViewReceiptProgress() ? '<small style="display:block;margin:-7px 0 12px;color:#64748b;">Status selesai hanya setelah barang benar-benar diterima dan dicatat oleh pihak farm/pemohon. Pengeluaran stok atau pengiriman dari gudang teknisi belum dihitung sebagai penerimaan farm.</small>' : ''}
-      <div style="background:#fff8e6; padding:10px; border-left:3px solid #f59e0b; font-size:12px; margin-bottom:10px;"><b>Ket. Pemohon:</b> ${escapeHtml(t.keterangan||'-')}</div>
+      <div style="background:#fff8e6; padding:10px; border-left:3px solid #f59e0b; font-size:12px; margin-bottom:10px;"><b>Keterangan Permintaan:</b> ${escapeHtml(t.keterangan||'-')}</div>
       <div style="background:#e6f0eb; padding:10px; border-left:3px solid #10b981; font-size:12px; margin-bottom:10px;"><b>Catatan ADMIN / Status:</b> ${escapeHtml(t.catatanAdmin||'-')}</div>
       ${isTechTarget ? `<div style="background:#eff6ff;padding:10px;border-left:3px solid #2563eb;font-size:12px;margin-bottom:15px;"><b>Status Teknisi:</b> ${escapeHtml(t.statusTeknisi || 'Menunggu keputusan')} · ${escapeHtml(t.namaTeknisi || 'Belum diputuskan')} ${t.waktuAccTeknisi ? '· ' + escapeHtml(t.waktuAccTeknisi) : ''}<br><b>Catatan:</b> ${escapeHtml(t.catatanTeknisi || '-')}</div>` : ''}`;
 
@@ -2055,7 +2058,7 @@
         <td style="padding: 8px 10px; border-bottom: 1px solid #cbd5e1; font-weight: 700; font-size: 12px;">${escapeHtml(it.namaBarang)}</td>
         <td style="padding: 8px 10px; border-bottom: 1px solid #cbd5e1; font-size: 12px;">${escapeHtml(it.jumlah)} ${escapeHtml(it.satuan)}</td>
         <td style="padding: 8px 10px; border-bottom: 1px solid #cbd5e1; font-size: 12px;">${escapeHtml(it.supplier || '-')}</td>
-        <td style="padding: 8px 10px; border-bottom: 1px solid #cbd5e1; font-size: 12px;">${escapeHtml(t.keterangan || '-')}</td>
+        <td style="padding: 8px 10px; border-bottom: 1px solid #cbd5e1; font-size: 12px;">${escapeHtml(it.keteranganBarang || '-')}</td>
       </tr>
     `).join('');
 
@@ -2090,7 +2093,8 @@
         <main class="print-page">
         <div class="header-container"><div class="header-brand"><img class="header-logo" src="${escapeHtml(logo)}" alt="Logo CV. Selabintana"><div><div class="company-title">CV. SELABINTANA</div><div class="form-subtitle">FORM PERMINTAAN MATERIAL & BARANG</div></div></div><div><div class="ticket-code">${escapeHtml(t.kodeTiket)}</div><div class="ticket-date">${escapeHtml(t.tglPermintaan)}</div></div></div>
          <div class="info-box"><div class="info-col"><div class="info-row"><div class="info-label">Pemohon</div><div class="info-val">: ${escapeHtml(t.pemohon)}</div></div><div class="info-row"><div class="info-label">Unit / Farm</div><div class="info-val">: ${escapeHtml(t.unitLokasi)}</div></div><div class="info-row"><div class="info-label">Urgensi</div><div class="info-val">: ${escapeHtml(t.urgensi)}</div></div></div><div class="info-col"><div class="info-row"><div class="info-label">Tgl Diminta</div><div class="info-val">: ${escapeHtml(t.tglPermintaan.split(' ')[0])}</div></div><div class="info-row"><div class="info-label">Dibutuhkan</div><div class="info-val">: ${escapeHtml(t.tglDibutuhkan)}</div></div></div></div>
-        <table><thead><tr><th>KODE BARANG</th><th>NAMA BARANG</th><th>JUMLAH</th><th>SUPPLIER</th><th>KETERANGAN</th></tr></thead><tbody>${htmlItems}</tbody></table>
+        <table><thead><tr><th>KODE BARANG</th><th>NAMA BARANG</th><th>JUMLAH</th><th>SUPPLIER</th><th>KETERANGAN BARANG</th></tr></thead><tbody>${htmlItems}</tbody></table>
+        <p style="white-space:pre-wrap;overflow-wrap:anywhere"><b>Keterangan Permintaan</b><br>${escapeHtml(t.keterangan || '-')}</p>
         <table class="sig-table"><tr>
           <td class="sig-cell"><div class="sig-title">PEMOHON</div><div class="sig-line"></div><div class="sig-name">(${escapeHtml(t.pemohon)})</div>${documentStampHtml(t.kodeTiket+'-PEMOHON',t.pemohon,t.waktuKirimUlangRevisi||t.tglPermintaan)}</td>
           ${vetSignature}
