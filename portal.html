@@ -92,6 +92,9 @@
     .modal-content { background: white; width: min(900px, calc(100vw - 40px)); max-width: 900px; border-radius: 12px; box-shadow: 0 20px 40px rgba(0,0,0,0.2); overflow: hidden; display: flex; flex-direction: column; max-height: min(92vh, 900px); max-height: min(92dvh, 900px); }
     .modal-header { padding: 18px 24px; background: #f6f9f7; border-bottom: 1px solid var(--erp-border-light); display: flex; justify-content: space-between; align-items: center; }
     .modal-body { padding: 24px; overflow-y: auto; flex: 1; }
+    #modalDetailTiket.inline-entry-panel { scroll-margin-top: 84px; }
+    #modalDetailTiket.inline-entry-panel #mdlBody { flex: none; min-width: 0; overflow-wrap: anywhere; }
+    #modalDetailTiket.inline-entry-panel #mdlFooter { flex-wrap: wrap; }
     .modal-footer { padding: 16px 24px; border-top: 1px solid var(--erp-border-light); background: #fcfdfc; display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
 
     .pagination-container { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; background: #fff; border-top: 1px solid var(--erp-border-light); font-size: 12px; }
@@ -252,6 +255,7 @@
         <div class="erp-card-title" id="formTitle"><i class="fa-solid fa-file-signature"></i> Buat Tiket Permintaan Baru</div>
       </div>
       <form id="formPermintaan" class="erp-card-body">
+          <div class="form-group"><label for="formTicketNumber">Nomor Tiket</label><input type="text" id="formTicketNumber" readonly value="Dibuat otomatis saat disimpan"></div>
         <div id="requestDraftStatus" hidden role="status" aria-live="polite" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px;padding:10px 12px;border:1px solid #cfe2d2;border-radius:8px;background:#f0f8f1;color:#28583a;font-size:11px;">
           <span id="requestDraftMessage">Draft permintaan tersimpan otomatis.</span>
           <button type="button" onclick="buangDraftPermintaan()" class="btn btn-outline btn-sm" style="white-space:nowrap;">Buang draft</button>
@@ -1751,7 +1755,12 @@
     }
 
     document.getElementById('mdlFooter').innerHTML = footerHtml;
-    const detailPanel=document.getElementById('modalDetailTiket');detailPanel.classList.add('inline-entry-panel');document.querySelector('.portal-tabs').after(detailPanel);detailPanel.style.display='flex';detailPanel.scrollIntoView({block:'nearest',behavior:'smooth'});
+    const detailPanel = document.getElementById('modalDetailTiket');
+    const wasOpen = detailPanel.style.display === 'flex';
+    detailPanel.classList.add('inline-entry-panel');
+    if (!wasOpen) document.querySelector('.portal-tabs').after(detailPanel);
+    detailPanel.style.display = 'flex';
+    if (!wasOpen) detailPanel.scrollIntoView({block:'start', behavior:'smooth'});
     if (canDecidePurchasing) toggleApprovalInputs();
     try {
       const auditRes = await postPayload({action: 'getAuditTiket', token: sesiUser.token, kodeTiket: kode});
@@ -2150,7 +2159,7 @@
   function persiapkanEdit(kode) {
     const t = groupedTickets.find(x => x.kodeTiket === kode) || adminQueueTickets.find(x => x.kodeTiket === kode);
     if (!t) return showToast('Data tiket tidak tersedia. Muat ulang daftar permintaan.', 'error');
-    tutupModal(); idTiketEdit = kode;
+    tutupModal(); idTiketEdit = kode; document.getElementById('formTicketNumber').value = t.kodeTiket;
     switchPortalView('request');
     document.getElementById('formTitle').innerHTML = `<i class="fa-solid fa-pen-to-square"></i> Mode Revisi Tiket: <span style="color:#000;">${escapeHtml(kode)}</span>`;
     document.getElementById('tglDibutuhkan').value = t.tglDibutuhkan.split(' ')[0];
