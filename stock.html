@@ -378,6 +378,11 @@
           <span>Mutasi</span>
         </button>
       </li>
+      <li id="fulfillmentMenu" hidden>
+        <button type="button" class="erp-menu-item" id="fulfillmentButton" aria-controls="fulfillmentView" onclick="switchTab('fulfillment')">
+          <i class="fa-solid fa-truck-fast" aria-hidden="true"></i><span>Pemenuhan Permintaan</span>
+        </button>
+      </li>
       <li><button type="button" class="erp-menu-item active" id="stockGroupButton" aria-current="true" onclick="switchTab('lihatStok')">
         <i class="fa-solid fa-warehouse" aria-hidden="true"></i><span>Stok</span>
       </button></li>
@@ -689,6 +694,7 @@
       </div>
 
       <!-- TAB 3: MONITORING MUTASI -->
+      <div id="fulfillmentView" role="region" aria-labelledby="fulfillmentButton" style="display:none"></div>
       <div id="tabHistoryView" role="region" aria-labelledby="tabHistoryBtn" style="display: none;">
         <nav class="stock-section-nav" aria-label="Menu Mutasi"><ul>
           <li><button id="centralDispatchButton" type="button" data-tx-skip hidden onclick="openCentralDispatch()" class="stock-section-link"><i class="fa-solid fa-truck-fast"></i> Pengiriman berdasarkan Tiket</button></li>
@@ -697,7 +703,8 @@
           <li><button id="mutationQueueButton" type="button" onclick="showMutationSection('queue')" class="stock-section-link active" aria-current="true"><i class="fa-solid fa-clock-rotate-left"></i> Antrean Mutasi</button></li>
           <li><button id="mutationWaybillButton" type="button" data-tx-skip onclick="showMutationSection('waybill')" class="stock-section-link"><i class="fa-solid fa-file-invoice"></i> Review Surat Jalan</button></li><li><button id="mutationHistoryButton" type="button" onclick="showMutationSection('history')" class="stock-section-link"><i class="fa-solid fa-list-check"></i> Riwayat Mutasi</button></li>
         </ul></nav>
-        <section id="centralDispatchPanel" class="erp-card" style="margin-bottom:16px" hidden><div class="erp-card-header"><div><div class="erp-card-title"><i class="fa-solid fa-truck-fast"></i> Pengiriman Barang ke Farm</div><small>Pilih tiket ACC. OVVK dikirim dari SPF dengan batch kedaluwarsa terdekat. Stok asal berkurang saat disimpan dan stok farm bertambah setelah dikonfirmasi.</small></div><button type="button" class="btn btn-outline" onclick="showMutationSection('queue')">Tutup</button></div><div class="erp-card-body"><form id="centralDispatchForm"><div class="erp-filter-bar"><div class="erp-filter-group"><label for="centralDispatchOrigin">Gudang asal</label><select id="centralDispatchOrigin" required></select></div><div class="erp-filter-group"><label for="centralDispatchFarm">Unit/Farm</label><select id="centralDispatchFarm" required></select></div><div class="erp-filter-group"><label for="centralDispatchTicket">Tiket permintaan</label><select id="centralDispatchTicket" required></select></div><div class="erp-filter-group"><label for="centralDispatchDestination">Gudang tujuan</label><select id="centralDispatchDestination" required></select></div></div><div class="erp-filter-bar"><div class="erp-filter-group"><label for="centralDispatchDriver">Nama pengemudi</label><input id="centralDispatchDriver" maxlength="120" required></div><div class="erp-filter-group"><label for="centralDispatchVehicle">No. polisi</label><input id="centralDispatchVehicle" maxlength="32" required></div><div class="erp-filter-group"><label for="centralDispatchNote">Keterangan</label><input id="centralDispatchNote" maxlength="500"></div></div><div id="centralDispatchItems" class="erp-table-responsive"></div><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap"><p id="centralDispatchHint" role="status"></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="centralDispatchReviewButton" data-tx-skip class="btn btn-outline" onclick="reviewDraftSuratJalan()"><i class="fa-solid fa-eye"></i> Review Surat Jalan</button><button type="submit" id="centralDispatchSubmit" class="btn btn-primary"><i class="fa-solid fa-truck"></i> Simpan Pengiriman &amp; Review Surat Jalan</button></div></div></form><section id="centralDispatchDraftReview" class="erp-card" hidden style="margin-top:16px"><div class="erp-card-header"><div class="erp-card-title">Pratinjau surat jalan sebelum simpan</div><button class="btn btn-outline" type="button" onclick="document.getElementById('centralDispatchDraftReview').hidden=true">Tutup</button></div><div class="erp-card-body"><p class="form-hint">Draft belum tercatat. Periksa rincian lalu simpan pengiriman.</p><div id="centralDispatchDraftContent" class="print-voucher-content"></div><button type="button" data-tx-skip class="btn btn-primary" onclick="document.getElementById('centralDispatchForm').requestSubmit()">Simpan Pengiriman</button></div></section></div></section>
+        <div id="centralDispatchHome"></div>
+        <section id="centralDispatchPanel" class="erp-card" style="margin-bottom:16px" hidden><div class="erp-card-header"><div><div class="erp-card-title"><i class="fa-solid fa-truck-fast"></i> Pengiriman Barang ke Farm</div><small>Pilih tiket ACC. OVVK dikirim dari SPF dengan batch kedaluwarsa terdekat. Stok asal berkurang saat disimpan dan stok farm bertambah setelah dikonfirmasi.</small></div><button type="button" class="btn btn-outline" onclick="closeCentralDispatch()">Tutup</button></div><div class="erp-card-body"><form id="centralDispatchForm"><div class="erp-filter-bar"><div class="erp-filter-group"><label for="centralDispatchOrigin">Gudang asal</label><select id="centralDispatchOrigin" required></select></div><div class="erp-filter-group"><label for="centralDispatchFarm">Unit/Farm</label><select id="centralDispatchFarm" required></select></div><div class="erp-filter-group"><label for="centralDispatchTicket">Tiket permintaan</label><select id="centralDispatchTicket" required></select></div><div class="erp-filter-group"><label for="centralDispatchDestination">Gudang tujuan</label><select id="centralDispatchDestination" required></select></div></div><div class="erp-filter-bar"><div class="erp-filter-group"><label for="centralDispatchDriver">Nama pengemudi</label><input id="centralDispatchDriver" maxlength="120" required></div><div class="erp-filter-group"><label for="centralDispatchVehicle">No. polisi</label><input id="centralDispatchVehicle" maxlength="32" required></div><div class="erp-filter-group"><label for="centralDispatchNote">Keterangan</label><input id="centralDispatchNote" maxlength="500"></div></div><div id="centralDispatchItems" class="erp-table-responsive"></div><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap"><p id="centralDispatchHint" role="status"></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="centralDispatchReviewButton" data-tx-skip class="btn btn-outline" onclick="reviewDraftSuratJalan()"><i class="fa-solid fa-eye"></i> Review Surat Jalan</button><button type="submit" id="centralDispatchSubmit" class="btn btn-primary"><i class="fa-solid fa-truck"></i> Simpan Pengiriman &amp; Review Surat Jalan</button></div></div></form><section id="centralDispatchDraftReview" class="erp-card" hidden style="margin-top:16px"><div class="erp-card-header"><div class="erp-card-title">Pratinjau surat jalan sebelum simpan</div><button class="btn btn-outline" type="button" onclick="document.getElementById('centralDispatchDraftReview').hidden=true">Tutup</button></div><div class="erp-card-body"><p class="form-hint">Draft belum tercatat. Periksa rincian lalu simpan pengiriman.</p><div id="centralDispatchDraftContent" class="print-voucher-content"></div><button type="button" data-tx-skip class="btn btn-primary" onclick="document.getElementById('centralDispatchForm').requestSubmit()">Simpan Pengiriman</button></div></section></div></section>
         <div id="mutationQueuePanel" class="erp-card" style="margin-bottom:16px;">
           <div class="erp-card-header">
             <div class="erp-card-title" style="color:#b45309;"><i class="fa-solid fa-clock-rotate-left"></i> Antrean Mutasi Menunggu Verifikasi & Konfirmasi</div>
@@ -1900,6 +1907,7 @@
     const temporaryOpeningDivision = roleName === 'ADMIN_DIVISI' && todayJakarta() <= '2026-11-30';
     const technicianOpening = roleName === 'ADMIN_TEKNISI';
     const openingOnlyStockRole = technicianOpening || temporaryOpeningStaff || temporaryOpeningDivision || (!sesiUser.isAdmin && bulkOpeningAccessEnabled);
+    document.getElementById('fulfillmentMenu').hidden = !hasDedicatedFulfillmentMenu();
     koreksiMenu.hidden = !sesiUser.isAdmin;
     document.getElementById('stockJournalMenuItem').hidden = !sesiUser.isAdmin;
     document.getElementById('stockAuditMenuItem').hidden = !sesiUser.isAdmin;
@@ -2134,7 +2142,14 @@
     panel.hidden = !sesiUser.isAdmin;
   }
 
+  function hasDedicatedFulfillmentMenu() {
+    const role = String(sesiUser.roleAccess || '').trim().toUpperCase();
+    const unit = String(sesiUser.unitLokasi || '').trim().toUpperCase();
+    return role === 'ADMIN_TEKNISI' || (role === 'STAFF_OPERASIONAL' && unit === 'SPF');
+  }
+
   function switchTab(tab) {
+    if (tab === 'fulfillment' && !hasDedicatedFulfillmentMenu()) return;
     const roleName = String(sesiUser.roleAccess || '').toUpperCase();
     const temporaryOpeningStaff = roleName === 'STAFF_OPERASIONAL' && todayJakarta() <= '2026-11-30';
     const temporaryOpeningDivision = roleName === 'ADMIN_DIVISI' && todayJakarta() <= '2026-11-30';
@@ -2145,15 +2160,16 @@
     if (tab === 'koreksi' && !sesiUser.isAdmin && !bulkOpeningAccessEnabled) return showToast('Menu Saldo Awal Banyak Barang sedang dinonaktifkan oleh ADMIN.', 'error');
     if (tab === 'masterBarang' && !sesiUser.isAdmin) return showToast('Menu ini hanya tersedia untuk ADMIN.', 'error');
     if (tab === 'masterKandang' && roleName !== 'ADMIN') return showToast('Menu ini hanya tersedia untuk ADMIN.', 'error');
-    const tabs = {stok: ['tabStokBtn','tabStokView','Jurnal Stok'], transaksi: ['tabTransaksiBtn','tabTransaksiView','Pusat Transaksi Gudang'], history: ['tabHistoryBtn','tabHistoryView','Mutasi Barang'], audit: ['tabAuditBtn','tabAuditView','Jejak Audit Stok'], lihatStok: ['tabLihatStokBtn','tabLihatStokView','Lihat Saldo Stok'], reconciliation: ['tabReconciliationBtn','tabReconciliationView','Rekonsiliasi Stok'], stocktake: ['tabStocktakeBtn','tabStocktakeView','Stok Opname'], historyBarang: ['tabHistoryBarangBtn','tabHistoryBarangView','Riwayat Stok per Barang'], kandang: ['tabPemakaianKandangBtn','tabPemakaianKandangView','Pemakaian per Lokasi'], koreksi: ['tabKoreksiBtn','tabKoreksiView','Koreksi Stok'], koreksiHistory: ['tabKoreksiHistoryBtn','tabKoreksiHistoryView','Riwayat Koreksi Stok'], masterBarang: ['tabMasterBarangBtn','tabMasterBarangView','Master Barang'], masterKandang: ['tabMasterKandangBtn','tabMasterKandangView','Master Kandang'], duplicateNames: ['tabDuplicateNamesBtn','tabDuplicateNamesView','Nama Barang Ganda'], deleteTransactions: ['tabDeleteTransactionsBtn','tabDeleteTransactionsView','Pembatalan Transaksi']};
+    const tabs = {fulfillment: ['fulfillmentButton','fulfillmentView','Pemenuhan Permintaan'], stok: ['tabStokBtn','tabStokView','Jurnal Stok'], transaksi: ['tabTransaksiBtn','tabTransaksiView','Pusat Transaksi Gudang'], history: ['tabHistoryBtn','tabHistoryView','Mutasi Barang'], audit: ['tabAuditBtn','tabAuditView','Jejak Audit Stok'], lihatStok: ['tabLihatStokBtn','tabLihatStokView','Lihat Saldo Stok'], reconciliation: ['tabReconciliationBtn','tabReconciliationView','Rekonsiliasi Stok'], stocktake: ['tabStocktakeBtn','tabStocktakeView','Stok Opname'], historyBarang: ['tabHistoryBarangBtn','tabHistoryBarangView','Riwayat Stok per Barang'], kandang: ['tabPemakaianKandangBtn','tabPemakaianKandangView','Pemakaian per Lokasi'], koreksi: ['tabKoreksiBtn','tabKoreksiView','Koreksi Stok'], koreksiHistory: ['tabKoreksiHistoryBtn','tabKoreksiHistoryView','Riwayat Koreksi Stok'], masterBarang: ['tabMasterBarangBtn','tabMasterBarangView','Master Barang'], masterKandang: ['tabMasterKandangBtn','tabMasterKandangView','Master Kandang'], duplicateNames: ['tabDuplicateNamesBtn','tabDuplicateNamesView','Nama Barang Ganda'], deleteTransactions: ['tabDeleteTransactionsBtn','tabDeleteTransactionsView','Pembatalan Transaksi']};
     if (!tabs[tab]) return;
     const group = ['masterBarang', 'masterKandang', 'duplicateNames'].includes(tab) ? 'master' :
-      ['transaksi', 'deleteTransactions'].includes(tab) ? 'transactions' : tab === 'history' ? 'transfers' : 'stock';
+      ['transaksi', 'deleteTransactions'].includes(tab) ? 'transactions' : tab === 'history' ? 'transfers' : tab === 'fulfillment' ? 'fulfillment' : 'stock';
     const menuGroups = {
       stock: ['stockGroupButton', 'stockSubnav'],
       master: ['stockMasterGroupButton', 'stockMasterSubnav'],
       transactions: ['tabTransaksiBtn', 'stockTransactionSubnav'],
-      transfers: ['tabHistoryBtn', null]
+      transfers: ['tabHistoryBtn', null],
+      fulfillment: ['fulfillmentButton', null]
     };
     Object.keys(tabs).forEach(key => {
       const [buttonId, panelId] = tabs[key];
@@ -2176,7 +2192,8 @@
     overviewButton.classList.toggle('active',tab==='transaksi');
     if(tab==='transaksi')overviewButton.setAttribute('aria-current','true');else overviewButton.removeAttribute('aria-current');
     document.getElementById('currentPageTitle').textContent = tab === 'koreksi' && openingOnlyStockRole ? 'Masukan Saldo Awal' : tabs[tab][2];
-    if (tab === 'history') {showMutationSection('queue');muatPendingTransfers();loadCentralDispatchOptions(false);}
+    if (tab === 'fulfillment') loadCentralDispatchOptions(true);
+    if (tab === 'history') {showMutationSection('queue');muatPendingTransfers();if (!hasDedicatedFulfillmentMenu()) loadCentralDispatchOptions(false);}
     if (tab === 'koreksi') { populateBarangKoreksi(); muatMasterBarangKategori(); }
     if (tab === 'transaksi') { document.getElementById('modalPenerimaan').style.display='none';document.getElementById('modalPemakaian').style.display='none';document.getElementById('receiptEntryButton').classList.remove('active');document.getElementById('usageEntryButton').classList.remove('active'); renderTindakLanjutStok(); muatModeTanggalTransaksi(); }
     if (tab === 'historyBarang') { populateStockItemHistoryUnits(); populateStockItemHistoryItems(); }
@@ -5189,7 +5206,13 @@
   window.addEventListener('erp:transaction-saved', () => { centralDispatchLoadedAt=0; centralDispatchGeneration++; });
   async function loadCentralDispatchOptions(open=false){
     if(open){
-      showMutationSection('dispatch');
+      if (hasDedicatedFulfillmentMenu()) {
+        document.getElementById('fulfillmentView').append(dispatchField('Panel'));
+        dispatchField('Panel').hidden = false;
+      } else {
+        document.getElementById('centralDispatchHome').after(dispatchField('Panel'));
+        showMutationSection('dispatch');
+      }
       dispatchField('Submit').disabled=true;
       dispatchField('ReviewButton').disabled=true;
       ['Origin','Farm','Ticket','Destination'].forEach(name=>dispatchField(name).disabled=true);
@@ -5207,7 +5230,7 @@
             if(result.status!=='success')throw Error(result.message||'Gagal memuat pengiriman');
             centralDispatchData=result.data;
             centralDispatchLoadedAt=generation===centralDispatchGeneration?Date.now():0;
-            dispatchField('Button').hidden=!centralDispatchData.origins.length;
+            dispatchField('Button').hidden=hasDedicatedFulfillmentMenu() || !centralDispatchData.origins.length;
           })().finally(()=>{centralDispatchLoading=null;});
         }
         await centralDispatchLoading;
@@ -5241,7 +5264,15 @@
     });
     document.getElementById('modalTransferReceipt').style.display='none';
   }
-  function openCentralDispatch(){loadCentralDispatchOptions(true);}
+  function openCentralDispatch() {
+    if (hasDedicatedFulfillmentMenu()) switchTab('fulfillment');
+    else loadCentralDispatchOptions(true);
+  }
+
+  function closeCentralDispatch() {
+    if (hasDedicatedFulfillmentMenu()) switchTab('transaksi');
+    else showMutationSection('queue');
+  }
   function dispatchOriginMatches(source){if(!dispatchField('Origin').value)return false;const [unit,warehouse]=JSON.parse(dispatchField('Origin').value);return source.unit===unit&&source.warehouse===warehouse;}
   function dispatchTickets(){return (centralDispatchData?.tickets||[]).filter(t=>t.items.some(item=>item.sources.some(dispatchOriginMatches)));}
   function renderCentralDispatchFarms(){const farms=new Map(dispatchTickets().map(t=>[t.farm,t.farmLabel]));replaceDispatchOptions(dispatchField('Farm'),[...farms].map(([value,label])=>({value,label})),'Pilih farm');renderCentralDispatchTickets();}
