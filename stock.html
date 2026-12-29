@@ -694,7 +694,32 @@
       </div>
 
       <!-- TAB 3: MONITORING MUTASI -->
-      <div id="fulfillmentView" role="region" aria-labelledby="fulfillmentButton" style="display:none"></div>
+      <div id="fulfillmentView" role="region" aria-labelledby="fulfillmentButton" style="display:none">
+        <nav class="stock-section-nav" aria-label="Pemenuhan Permintaan"><ul>
+          <li><button type="button" id="fulfillmentDispatchTab" class="stock-section-link" onclick="showFulfillmentSection(false)">Pengiriman berdasarkan Tiket</button></li>
+          <li><button type="button" id="fulfillmentHistoryTab" class="stock-section-link" onclick="showFulfillmentSection(true)">Riwayat Pemenuhan</button></li>
+        </ul></nav>
+        <div id="fulfillmentDispatch">
+          <section id="fulfillmentSaved" class="erp-card" hidden><div class="erp-card-body">
+            <p id="fulfillmentSavedStatus" role="status"></p>
+            <button type="button" id="fulfillmentSavedPrint" class="btn btn-primary"><i class="fa-solid fa-print"></i> Cetak Surat Jalan</button>
+            <button type="button" id="fulfillmentSavedReview" class="btn btn-outline">Tinjau Surat Jalan</button>
+          </div></section>
+        </div>
+        <section id="fulfillmentHistory" class="erp-card" hidden>
+          <div class="erp-card-header"><div class="erp-card-title">Riwayat Pemenuhan</div><button type="button" class="btn btn-outline" onclick="loadFulfillmentHistory()">Muat Ulang</button></div>
+          <div class="erp-card-body">
+            <div class="erp-filter-bar">
+              <div class="erp-filter-group"><label for="fulfillmentWaybillFilter">Nomor surat jalan</label><input type="search" id="fulfillmentWaybillFilter" oninput="renderFulfillmentHistory()"></div>
+              <div class="erp-filter-group"><label for="fulfillmentFarmFilter">Nama farm</label><input type="search" id="fulfillmentFarmFilter" oninput="renderFulfillmentHistory()"></div>
+              <div class="erp-filter-group"><label for="fulfillmentTicketFilter">Nomor tiket</label><input type="search" id="fulfillmentTicketFilter" oninput="renderFulfillmentHistory()"></div>
+            </div>
+            <p id="fulfillmentHistoryStatus" role="status"></p>
+            <div id="fulfillmentHistoryTable" class="erp-table-responsive"></div>
+          </div>
+        </section>
+        <div id="fulfillmentWaybillDetail"></div>
+      </div>
       <div id="tabHistoryView" role="region" aria-labelledby="tabHistoryBtn" style="display: none;">
         <nav class="stock-section-nav" aria-label="Menu Mutasi"><ul>
           <li><button id="centralDispatchButton" type="button" data-tx-skip hidden onclick="openCentralDispatch()" class="stock-section-link"><i class="fa-solid fa-truck-fast"></i> Pengiriman berdasarkan Tiket</button></li>
@@ -718,7 +743,7 @@
           <div class="erp-card-body">
             <div class="erp-filter-bar"><div class="erp-filter-group"><label for="waybillSearch">Cari nomor surat jalan / tiket / farm / barang</label><input type="search" id="waybillSearch" oninput="renderWaybillHistory()" placeholder="Ketik kata kunci"></div><div class="erp-filter-group"><label for="waybillStatus">Status pengiriman</label><select id="waybillStatus" onchange="renderWaybillHistory()"><option value="">Semua status</option><option value="transit">Dalam perjalanan</option><option value="partial">Diterima sebagian</option><option value="received">Diterima lengkap</option><option value="review">Perlu pemeriksaan</option></select></div></div>
             <div id="waybillHistoryTable" class="erp-table-responsive"></div>
-            <section id="waybillDetailPanel" class="erp-card" hidden style="margin-top:16px">
+            <div id="waybillDetailHome"></div><section id="waybillDetailPanel" class="erp-card" hidden style="margin-top:16px">
               <div class="erp-card-header"><div class="erp-card-title">Detail Surat Jalan</div><button type="button" class="btn btn-outline" onclick="document.getElementById('waybillDetailPanel').hidden=true">Tutup Detail</button></div>
               <div class="erp-card-body"><div id="waybillDetailStatus"></div><div id="waybillDetailContent" class="print-voucher-content"></div><div style="display:flex;justify-content:flex-end"><button type="button" id="waybillPrintButton" class="btn btn-primary"><i class="fa-solid fa-print"></i> Cetak / Simpan PDF</button></div></div>
             </section>
@@ -2193,7 +2218,7 @@
     overviewButton.classList.toggle('active',tab==='transaksi');
     if(tab==='transaksi')overviewButton.setAttribute('aria-current','true');else overviewButton.removeAttribute('aria-current');
     document.getElementById('currentPageTitle').textContent = tab === 'koreksi' && openingOnlyStockRole ? 'Masukan Saldo Awal' : tabs[tab][2];
-    if (tab === 'fulfillment') loadCentralDispatchOptions(true);
+    if (tab === 'fulfillment') showFulfillmentSection(false);
     if (tab === 'history') {showMutationSection('queue');muatPendingTransfers();if (!hasDedicatedFulfillmentMenu()) loadCentralDispatchOptions(false);}
     if (tab === 'koreksi') { populateBarangKoreksi(); muatMasterBarangKategori(); }
     if (tab === 'transaksi') { document.getElementById('modalPenerimaan').style.display='none';document.getElementById('modalPemakaian').style.display='none';document.getElementById('receiptEntryButton').classList.remove('active');document.getElementById('usageEntryButton').classList.remove('active'); renderTindakLanjutStok(); muatModeTanggalTransaksi(); }
@@ -5208,7 +5233,7 @@
   async function loadCentralDispatchOptions(open=false){
     if(open){
       if (hasDedicatedFulfillmentMenu()) {
-        document.getElementById('fulfillmentView').append(dispatchField('Panel'));
+        document.getElementById('fulfillmentDispatch').append(dispatchField('Panel'));
         dispatchField('Panel').hidden = false;
       } else {
         document.getElementById('centralDispatchHome').after(dispatchField('Panel'));
@@ -5280,7 +5305,11 @@
   function renderCentralDispatchTickets(){const farm=dispatchField('Farm').value;replaceDispatchOptions(dispatchField('Ticket'),dispatchTickets().filter(t=>t.farm===farm).map(t=>({value:t.ticket,label:t.ticket+' · '+t.applicant})),'Pilih tiket ACC');renderCentralDispatchItems();}
   function renderCentralDispatchItems(){document.getElementById('centralDispatchDraftReview').hidden=true;const request=centralDispatchData?.tickets?.find(t=>t.ticket===dispatchField('Ticket').value);const items=request?request.items.filter(i=>(i.eligibleOrigins || i.sources).some(dispatchOriginMatches)):[];dispatchField('Items').innerHTML=items.length?`<table class="erp-table"><thead><tr><th>Item tiket</th><th>Barang</th><th>ACC</th><th>Diterima farm</th><th>Dalam perjalanan</th><th>Sisa kirim</th><th>Stok asal bebas</th><th>Jumlah dikirim</th><th>Batch</th><th>Kedaluwarsa</th></tr></thead><tbody>${items.map(item=>{const sources=item.sources.filter(dispatchOriginMatches),available=sources[0]?.available ?? 0,max=Math.min(item.remaining,available),fefo=(item.eligibleOrigins || sources).find(dispatchOriginMatches)?.fefo;return `<tr data-dispatch-item="${item.no}"><td>${item.no}</td><td><b>${escapeHtml(item.name)}</b><br><small>${escapeHtml(item.unit)}${fefo?' · OVVK / FEFO':''}</small><select data-dispatch-sku>${sources.map(s=>`<option value="${escapeHtml(s.sku)}" data-available="${s.available}">${escapeHtml(s.sku)}</option>`).join('') || '<option value="">Stok belum tersedia</option>'}</select></td><td>${formatNumber(item.approved)}</td><td>${formatNumber(item.received)}</td><td>${formatNumber(item.inTransit)}</td><td>${formatNumber(item.remaining)}</td><td data-dispatch-available>${formatNumber(available)}</td><td><input data-dispatch-qty type="number" min="0" max="${max}" step="any" placeholder="0" ${max<=0?'disabled':''} style="width:100px"></td><td>${fefo?`<span data-fefo-hint>${escapeHtml(item.blockedReason || (available > 0 ? 'Otomatis · FEFO' : 'Belum ada batch FEFO layak kirim'))}</span><input type="hidden" data-dispatch-batch>`:'<input data-dispatch-batch maxlength="120" placeholder="Opsional" style="min-width:100px">'}</td><td>${fefo?'<input type="hidden" data-dispatch-expiry><span>Ikut batch</span>':'<input data-dispatch-expiry type="date" style="min-width:145px">'}</td></tr>`;}).join('')}</tbody></table>`:'<p style="padding:10px;color:var(--erp-text-muted)">Pilih gudang asal, farm, dan tiket untuk menampilkan barang. Gudang penerima dipilih oleh farm.</p>';dispatchField('Items').querySelectorAll('[data-dispatch-sku]').forEach(select=>select.addEventListener('change',()=>{const tr=select.closest('tr'),item=items.find(i=>String(i.no)===tr.dataset.dispatchItem),available=Number(select.selectedOptions[0].dataset.available || 0);tr.querySelector('[data-dispatch-available]').textContent=formatNumber(available);const qty=tr.querySelector('[data-dispatch-qty]');qty.max=Math.min(item.remaining,available);qty.disabled=available<=0;const hint=tr.querySelector('[data-fefo-hint]');if(hint)hint.textContent=available>0?'Otomatis · FEFO':'Batch layak perlu diperiksa';}));dispatchField('Submit').disabled=!items.some(item=>item.sources.some(source=>dispatchOriginMatches(source)&&source.available>0));dispatchField('Hint').textContent=items.length?(dispatchField('Submit').disabled?'Belum ada stok atau batch yang dapat dikirim untuk tiket ini.':'Isi jumlah untuk barang yang dikirim. Biarkan kosong untuk barang yang belum siap.'):'Pilih farm dan tiket ACC.';}
   dispatchField('Origin').addEventListener('change',renderCentralDispatchFarms);dispatchField('Farm').addEventListener('change',renderCentralDispatchTickets);dispatchField('Ticket').addEventListener('change',renderCentralDispatchTickets);
-  dispatchField('Form').addEventListener('submit',async event=>{event.preventDefault();if(!dispatchField('Origin').value)return;const [originUnit,originWarehouse]=JSON.parse(dispatchField('Origin').value),items=[...dispatchField('Items').querySelectorAll('[data-dispatch-item]')].map(tr=>({no:Number(tr.dataset.dispatchItem),sku:tr.querySelector('[data-dispatch-sku]').value,quantity:Number(tr.querySelector('[data-dispatch-qty]').value),batch:tr.querySelector('[data-dispatch-batch]').value.trim(),expiry:tr.querySelector('[data-dispatch-expiry]').value})).filter(i=>i.quantity>0);if(!items.length)return showToast('Isi jumlah barang yang akan dikirim.','error');const payload={action:'createCentralDispatch',ticket:dispatchField('Ticket').value,originUnit,originWarehouse,driver:dispatchField('Driver').value.trim(),vehicle:dispatchField('Vehicle').value.trim(),note:dispatchField('Note').value.trim(),items},key='central-dispatch-'+sesiUser.username,signature=JSON.stringify(payload);let previous;try{previous=JSON.parse(sessionStorage.getItem(key)||'null');}catch(_){}if(previous&&previous.signature!==signature)return showToast('Pengiriman sebelumnya belum dipastikan. Periksa riwayat surat jalan dan ulangi rincian yang sama.','error');if(!confirm('Simpan surat jalan dan potong stok gudang asal sekarang?'))return;payload.operationId=previous?.id||(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2));sessionStorage.setItem(key,JSON.stringify({signature,id:payload.operationId}));dispatchField('Submit').disabled=true;try{const response=await postPayload({...payload,token:sesiUser.token});const result=await response.json();if(cekSesiBerakhir(result))return;if(result.status!=='success'){if(result.code==='VALIDATION')sessionStorage.removeItem(key);throw Error(result.message);}sessionStorage.removeItem(key);centralDispatchLoadedAt=0;centralDispatchGeneration++;document.getElementById('centralDispatchDraftReview').hidden=true;showToast(result.message);await muatPendingTransfers();reviewSuratJalanPusat(result.suratJalan);void Promise.allSettled([muatMasterStokBarang(),muatJurnalTransaksiBarang(),loadCentralDispatchOptions(false)]);}catch(error){showToast(error.message||'Pengiriman belum dapat dipastikan. Jangan kirim ulang dengan rincian berbeda.','error');}finally{dispatchField('Submit').disabled=false;}});
+  dispatchField('Form').addEventListener('submit',async event=>{event.preventDefault();if(!dispatchField('Origin').value)return;const [originUnit,originWarehouse]=JSON.parse(dispatchField('Origin').value),items=[...dispatchField('Items').querySelectorAll('[data-dispatch-item]')].map(tr=>({no:Number(tr.dataset.dispatchItem),sku:tr.querySelector('[data-dispatch-sku]').value,quantity:Number(tr.querySelector('[data-dispatch-qty]').value),batch:tr.querySelector('[data-dispatch-batch]').value.trim(),expiry:tr.querySelector('[data-dispatch-expiry]').value})).filter(i=>i.quantity>0);if(!items.length)return showToast('Isi jumlah barang yang akan dikirim.','error');const payload={action:'createCentralDispatch',ticket:dispatchField('Ticket').value,originUnit,originWarehouse,driver:dispatchField('Driver').value.trim(),vehicle:dispatchField('Vehicle').value.trim(),note:dispatchField('Note').value.trim(),items},key='central-dispatch-'+sesiUser.username,signature=JSON.stringify(payload);let previous;try{previous=JSON.parse(sessionStorage.getItem(key)||'null');}catch(_){}if(previous&&previous.signature!==signature)return showToast('Pengiriman sebelumnya belum dipastikan. Periksa riwayat surat jalan dan ulangi rincian yang sama.','error');if(!confirm('Simpan surat jalan dan potong stok gudang asal sekarang?'))return;payload.operationId=previous?.id||(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2));sessionStorage.setItem(key,JSON.stringify({signature,id:payload.operationId}));dispatchField('Submit').disabled=true;try{const response=await postPayload({...payload,token:sesiUser.token});const result=await response.json();if(cekSesiBerakhir(result))return;if(result.status!=='success'){if(result.code==='VALIDATION')sessionStorage.removeItem(key);throw Error(result.message);}sessionStorage.removeItem(key);dispatchField('Items').querySelectorAll('[data-dispatch-qty]').forEach(input=>{input.value='';});centralDispatchLoadedAt=0;centralDispatchGeneration++;document.getElementById('centralDispatchDraftReview').hidden=true;showToast(result.message);await muatPendingTransfers();if (hasDedicatedFulfillmentMenu()) {
+      showSavedFulfillment(result);
+      await loadCentralDispatchOptions(true);
+    } else reviewSuratJalanPusat(result.suratJalan);
+    void Promise.allSettled([muatMasterStokBarang(),muatJurnalTransaksiBarang(),loadCentralDispatchOptions(false)]);}catch(error){showToast(error.message||'Pengiriman belum dapat dipastikan. Jangan kirim ulang dengan rincian berbeda.','error');}finally{dispatchField('Submit').disabled=!Array.from(dispatchField('Items').querySelectorAll('[data-dispatch-qty]')).some(input=>!input.disabled&&Number(input.max)>0);}});
   function voucherMetaLine(label,value) {
     return '<div class="voucher-meta-line"><b>'+escapeHtml(label)+'</b><span>:</span><span>'+escapeHtml(value||'-')+'</span></div>';
   }
@@ -5313,7 +5342,66 @@
     });
     return groups;
   }
+  function showFulfillmentSection(history) {
+    document.getElementById('fulfillmentDispatch').hidden = history;
+    document.getElementById('fulfillmentHistory').hidden = !history;
+    document.getElementById('fulfillmentWaybillDetail').hidden = true;
+    for (const [id, active] of [['fulfillmentDispatchTab', !history], ['fulfillmentHistoryTab', history]]) {
+      const tab = document.getElementById(id);
+      tab.classList.toggle('active', active);
+      if (active) tab.setAttribute('aria-current', 'page');
+      else tab.removeAttribute('aria-current');
+    }
+    if (history) loadFulfillmentHistory();
+    else loadCentralDispatchOptions(true);
+  }
+
+  async function loadFulfillmentHistory() {
+    const status = document.getElementById('fulfillmentHistoryStatus');
+    status.textContent = 'Memuat riwayat pemenuhan…';
+    status.textContent = await muatPendingTransfers() ? '' : 'Riwayat gagal dimuat. Gunakan tombol Muat Ulang.';
+  }
+
+  function showSavedFulfillment(result) {
+    const panel = document.getElementById('fulfillmentSaved');
+    const id = result.suratJalan;
+    document.getElementById('fulfillmentSavedStatus').textContent =
+      'Pengiriman tersimpan. Nomor surat jalan ' + (result.nomorSuratJalan || id);
+    document.getElementById('fulfillmentSavedReview').onclick = () => reviewSuratJalanPusat(id, true);
+    document.getElementById('fulfillmentSavedPrint').onclick = () => cetakSuratJalanPusat(id);
+    panel.hidden = false;
+    panel.scrollIntoView({block:'nearest', behavior:'smooth'});
+  }
+
+  function filteredFulfillmentWaybills(groups, filters) {
+    const matches = (query, value) => String(value || '').trim().toLowerCase().includes(query.trim().toLowerCase());
+    return [...groups].filter(([id, rows]) => rows.some(row => row.suratJalan && row.kodeTiket &&
+      matches(filters.waybill, row.nomorSuratJalan || id) &&
+      matches(filters.farm, row.unitTujuan) && matches(filters.ticket, row.kodeTiket)))
+      .sort((a,b) => String(b[1][0].tgl).localeCompare(String(a[1][0].tgl)));
+  }
+
+  function renderFulfillmentHistory() {
+    const value = id => document.getElementById(id).value;
+    const groups = filteredFulfillmentWaybills(waybillGroups(), {
+      waybill:value('fulfillmentWaybillFilter'), farm:value('fulfillmentFarmFilter'), ticket:value('fulfillmentTicketFilter')
+    });
+    document.getElementById('fulfillmentHistoryTable').innerHTML = groups.length
+      ? '<table class="erp-table"><thead><tr><th>Surat jalan</th><th>Farm tujuan</th><th>Nomor tiket</th><th>Gudang asal</th><th>Status penerimaan</th><th>Aksi</th></tr></thead><tbody>' +
+        groups.map(([id, rows]) => {
+          const row = rows[0], state = waybillStatus(rows);
+          return `<tr><td><b>${escapeHtml(row.nomorSuratJalan || id)}</b><br><small>${escapeHtml(row.tgl)}</small></td>
+            <td>${escapeHtml(row.unitTujuan)}</td><td>${escapeHtml(row.kodeTiket)}</td><td>${escapeHtml(row.gudangAsal)}</td>
+            <td>${escapeHtml(state.label)}</td><td>
+              <button type="button" class="btn btn-outline btn-sm" onclick="reviewSuratJalanPusat(${inlineArg(id)}, true)">Tinjau</button>
+              <button type="button" class="btn btn-outline btn-sm" ${state.key === 'review' ? 'disabled' : ''} onclick="cetakSuratJalanPusat(${inlineArg(id)})">Cetak</button>
+            </td></tr>`;
+        }).join('') + '</tbody></table>'
+      : '<p>Belum ada riwayat pemenuhan yang sesuai dengan filter.</p>';
+  }
+
   function renderWaybillHistory() {
+    if (hasDedicatedFulfillmentMenu()) renderFulfillmentHistory();
     const query=document.getElementById('waybillSearch').value.trim().toLowerCase();
     const status=document.getElementById('waybillStatus').value;
     const groups=[...waybillGroups()].filter(([id,rows])=>
@@ -5338,10 +5426,17 @@
     print.onclick=()=>cetakSuratJalanPusat(id);
     return true;
   }
-  function reviewSuratJalanPusat(id) {
-    showMutationSection('waybill');
+  function reviewSuratJalanPusat(id, inFulfillment = false) {
     if(!renderWaybillDetail(id))return showToast('Surat jalan tidak ditemukan. Muat ulang riwayat.','error');
     const panel=document.getElementById('waybillDetailPanel');
+    if (inFulfillment) {
+      const target = document.getElementById('fulfillmentWaybillDetail');
+      target.append(panel);
+      target.hidden = false;
+    } else {
+      document.getElementById('waybillDetailHome').after(panel);
+      showMutationSection('waybill');
+    }
     panel.hidden=false;
     panel.scrollIntoView({block:'nearest',behavior:'smooth'});
   }
