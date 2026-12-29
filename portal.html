@@ -255,7 +255,7 @@
         <div class="erp-card-title" id="formTitle"><i class="fa-solid fa-file-signature"></i> Buat Tiket Permintaan Baru</div>
       </div>
       <form id="formPermintaan" class="erp-card-body">
-          <div class="form-group"><label for="formTicketNumber">Nomor Tiket</label><input type="text" id="formTicketNumber" readonly value="Dibuat otomatis saat disimpan"></div>
+          <div class="form-group"><label for="formTicketNumber">Nomor Tiket</label><input type="text" id="formTicketNumber" readonly value="Menunggu unit/farm" aria-describedby="ticketPreviewHint"><small id="ticketPreviewHint" role="status">Pratinjau urutan. Nomor resmi dikonfirmasi saat disimpan.</small></div>
         <div id="requestDraftStatus" hidden role="status" aria-live="polite" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px;padding:10px 12px;border:1px solid #cfe2d2;border-radius:8px;background:#f0f8f1;color:#28583a;font-size:11px;">
           <span id="requestDraftMessage">Draft permintaan tersimpan otomatis.</span>
           <button type="button" onclick="buangDraftPermintaan()" class="btn btn-outline btn-sm" style="white-space:nowrap;">Buang draft</button>
@@ -1012,10 +1012,31 @@
     return warehouseUnits.length === 1 ? warehouseUnits[0] : '';
   }
 
+  let ticketNumberPreviewVersion = 0;
+  async function refreshTicketNumberPreview() {
+    const version = ++ticketNumberPreviewVersion;
+    if (idTiketEdit) return;
+    const field = document.getElementById('formTicketNumber');
+    const unit = getRequestWarehouseUnit();
+    if (!unit || !sesiUser?.token) {
+      field.value = 'Menunggu unit/farm';
+      return;
+    }
+    field.value = 'Memuat nomor urut…';
+    try {
+      const result = await (await postPayload({action:'previewPortalTicketNumber',module:'portal',unit,token:sesiUser.token})).json();
+      if (version !== ticketNumberPreviewVersion || idTiketEdit || unit !== getRequestWarehouseUnit()) return;
+      field.value = result.status === 'success' && result.number ? result.number : 'Nomor akan ditetapkan saat simpan';
+    } catch (_) {
+      if (version === ticketNumberPreviewVersion && !idTiketEdit && unit === getRequestWarehouseUnit()) field.value = 'Nomor akan ditetapkan saat simpan';
+    }
+  }
+
   function updateRequestFarmUnitDisplay() {
     const unit = getRequestWarehouseUnit();
     document.getElementById('requestFarmUnit').value = unit || 'Unit/farm belum terdaftar pada akun';
     document.getElementById('kodeGudangTujuan').value = '';
+    void refreshTicketNumberPreview();
     return Boolean(unit);
   }
 
