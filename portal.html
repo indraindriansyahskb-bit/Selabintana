@@ -1024,7 +1024,7 @@
     }
     field.value = 'Memuat nomor urut…';
     try {
-      const result = await (await postPayload({action:'previewPortalTicketNumber',module:'portal',unit,token:sesiUser.token})).json();
+      const result = await (await postPayload({action:'getPortalTicketNumberPreview',module:'portal',unit,token:sesiUser.token})).json();
       if (version !== ticketNumberPreviewVersion || idTiketEdit || unit !== getRequestWarehouseUnit()) return;
       field.value = result.status === 'success' && result.number ? result.number : 'Nomor akan ditetapkan saat simpan';
     } catch (_) {

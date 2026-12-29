@@ -238,7 +238,7 @@
     }
     field.value = 'Memuat nomor urut…';
     let result;
-    try { result = await post({action:'previewPortalTicketNumber',module:'proposal',unit}); }
+    try { result = await post({action:'getPortalTicketNumberPreview',module:'proposal',unit}); }
     catch (_) { result = null; }
     if (version !== ticketNumberPreviewVersion || editingRepairId || unit !== $('repairLocation').value) return;
     field.value = result?.status === 'success' && result.number ? result.number : 'Nomor akan ditetapkan saat simpan';
