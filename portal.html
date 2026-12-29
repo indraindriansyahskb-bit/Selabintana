@@ -299,8 +299,8 @@
           </div>
           <div class="erp-card-body" style="padding:0;">
             <div class="erp-table-responsive" style="border:none;border-radius:0;"><table class="erp-table">
-              <thead><tr><th>No. Tiket</th><th>Pemohon / Lokasi</th><th>Tgl Butuh</th><th>Total Item</th><th>Urgensi</th><th>Dokumen</th><th>Status</th><th>Aksi</th></tr></thead>
-              <tbody id="bodyTabelAdminQueue"><tr><td colspan="8" style="text-align:center;padding:30px;color:#5e6e64;">Isi filter untuk menampilkan antrean.</td></tr></tbody>
+              <thead><tr><th>Tanggal Pembuatan</th><th>No. Tiket</th><th>Pemohon / Lokasi</th><th>Tgl Butuh</th><th>Total Item</th><th>Urgensi</th><th>Dokumen</th><th>Status</th><th>Aksi</th></tr></thead>
+              <tbody id="bodyTabelAdminQueue"><tr><td colspan="9" style="text-align:center;padding:30px;color:#5e6e64;">Isi filter untuk menampilkan antrean.</td></tr></tbody>
             </table></div>
             <div class="pagination-container"><div id="adminQueuePageInfo">Belum ada pencarian</div><div style="display:flex;gap:8px;"><button class="page-btn" id="adminQueuePrev" onclick="gantiHalamanAdminQueue(-1)" disabled><i class="fa-solid fa-chevron-left"></i> Prev</button><button class="page-btn" id="adminQueueNext" onclick="gantiHalamanAdminQueue(1)" disabled>Next <i class="fa-solid fa-chevron-right"></i></button></div></div>
           </div>
@@ -1123,7 +1123,7 @@
     adminQueueLoading = true;
     const requestedPage = Math.max(1, Number(page) || 1);
     const tbody = document.getElementById('bodyTabelAdminQueue');
-    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:30px;"><i class="fa-solid fa-spinner fa-spin"></i> Mengambil antrean permintaan…</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:30px;"><i class="fa-solid fa-spinner fa-spin"></i> Mengambil antrean permintaan…</td></tr>';
     try {
       const res = await postPayload({
         action: 'getPermintaan', token: sesiUser.token, adminBucket: 'QUEUE', approvalRole: isTechApprover() ? 'TEKNISI' : 'PURCHASING',
@@ -1146,7 +1146,7 @@
       renderDaftarPermintaanAdmin();
     } catch (error) {
       adminQueueLoaded = false;
-      tbody.innerHTML = `<tr><td colspan="8" style="color:#b91c1c;text-align:center;padding:24px;">${escapeHtml(error.message || 'Gagal memuat antrean.')}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="9" style="color:#b91c1c;text-align:center;padding:24px;">${escapeHtml(error.message || 'Gagal memuat antrean.')}</td></tr>`;
     } finally {
       adminQueueLoading = false;
       if (adminQueuePendingPage != null) {
@@ -1165,7 +1165,7 @@
   function renderDaftarPermintaanAdmin() {
     const tbody = document.getElementById('bodyTabelAdminQueue');
     if (!adminQueueTotalTickets) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:30px;color:#5e6e64;">Tidak ada permintaan yang menunggu keputusan.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:30px;color:#5e6e64;">Tidak ada permintaan yang menunggu keputusan.</td></tr>';
       document.getElementById('adminQueuePageInfo').textContent = 'Menampilkan 0 tiket';
       document.getElementById('adminQueuePrev').disabled = true;
       document.getElementById('adminQueueNext').disabled = true;
@@ -1182,7 +1182,7 @@
         ? (statusNow === 'PENDING_TEKNISI' ? 'MENUNGGU TEKNISI' : (String(ticket.statusTeknisi || '').toUpperCase() === 'ACC' ? 'ACC TEKNISI · MENUNGGU SCAN' : 'DOKUMEN BELUM LENGKAP'))
         : (statusNow === 'PENDING_TEKNISI' ? 'MENUNGGU TEKNISI' : (!documentsComplete ? (isTechnicianTarget && String(ticket.statusTeknisi || '').toUpperCase() === 'ACC' ? 'ACC TEKNISI · MENUNGGU SCAN' : 'MENUNGGU DOKUMEN') : 'MENUNGGU PURCHASING'));
       return `<tr>
-        <td><span class="mono" style="color:var(--erp-primary);font-weight:700;">${escapeHtml(ticket.kodeTiket)}</span><br><small>Dibuat ${escapeHtml(ticket.tglPermintaan || '-')}</small></td>
+        <td><small class="mono">${escapeHtml(ticket.tglPermintaan || '-')}</small></td><td><span class="mono" style="color:var(--erp-primary);font-weight:700;">${escapeHtml(ticket.kodeTiket)}</span></td>
         <td><b>${escapeHtml(ticket.pemohon)}</b><br><small style="color:var(--erp-text-muted);">${escapeHtml(ticket.unitLokasi)}${ticket.kodeGudang ? ' · ' + escapeHtml(ticket.kodeGudang) : ''}</small></td>
         <td><small class="mono">${escapeHtml(ticket.tglDibutuhkan || '-')}</small></td>
         <td><b>${ticket.items.length} Barang</b></td>
