@@ -974,7 +974,7 @@
           monthly ? dailyRates(0) : reportRatio(sum(row => (row.values.deadF || 0) + (row.values.cullF || 0) + (row.values.cullSaleF || 0)), weekOpening[0]),
           monthly ? dailyRates(1) : reportRatio(sum(row => (row.values.deadM || 0) + (row.values.cullM || 0) + (row.values.cullSaleM || 0)), weekOpening[1]),
           end.cumulativeDepletionRate?.[0], end.standard?.depletionF, end.cumulativeDepletionRate?.[1], end.standard?.depletionM,
-          ...end.opening, ...['F','M'].map(sex=>latest('cv'+sex)),
+          ...end.opening, ...['F','M'].map(sex=>latest('cv'+sex)), 
           [...new Set(rows.map(row=>row.values.diseaseIncidence).filter(Boolean))].join(' · '),
           [...new Set(rows.flatMap(row => [row.values.vaccine, row.notes]).filter(Boolean))].join(' · ')];
       });
@@ -1471,6 +1471,10 @@
       if (json.status !== 'success' || !json.userData) throw new Error(json.message || 'Sesi gagal diperiksa.');
       if (!['ADMIN', 'STAFF_OPERASIONAL'].includes(String(json.userData.roleAccess || '').toUpperCase())) {
         status.textContent = 'Halaman ini tersedia untuk Admin dan Staff Operasional.';
+        return;
+      }
+      if (json.userData.customAccessConfigured && !json.userData.modulesAccess?.includes('production')) {
+        status.textContent = 'Akses Laporan Produksi belum diaktifkan untuk akun ini.';
         return;
       }
       sesiUser = {...json.userData, token: saved.token};

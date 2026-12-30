@@ -332,6 +332,7 @@
           <label class="access-option"><input type="checkbox" name="userModules" value="stock"><span>Manajemen Stok</span></label>
           <label class="access-option"><input type="checkbox" name="userModules" value="repair"><span>Permintaan Perbaikan</span></label>
           <label class="access-option"><input type="checkbox" name="userModules" value="proposal"><span>Proposal Permintaan</span></label>
+          <label class="access-option"><input type="checkbox" name="userModules" value="production"><span>Laporan Produksi</span></label>
         </div></section>
         <section class="access-section" id="warehouseAccessSection" aria-labelledby="warehouseAccessHeading"><h3 id="warehouseAccessHeading">Gudang yang dapat diakses</h3><small>Pilih satu atau lebih gudang. Untuk Kepala Teknisi, gunakan pilihan gudang Teknik lintas farm.</small><div class="warehouse-tools"><button type="button" onclick="pilihGudangTeknik()">Pilih semua gudang Teknik</button><button type="button" onclick="bersihkanGudangChecklist()">Hapus pilihan</button></div><div class="warehouse-list" id="userWarehouseChecklist"></div></section>
         <p id="adminFormMessage" role="status" aria-live="polite" hidden></p>
@@ -381,7 +382,10 @@
 
     function getUserModules(user) {
       if (user && user.customAccessConfigured) return Array.isArray(user.modulesAccess) ? user.modulesAccess : [];
-      return isPicGudangLegacy(user) ? ['stock'] : ['portal','stock','repair','proposal'];
+      const role = String(user?.roleAccess || '').toUpperCase();
+      const defaults = isPicGudangLegacy(user) ? ['stock'] : ['portal','stock','repair','proposal'];
+      if (['ADMIN','STAFF_OPERASIONAL'].includes(role)) defaults.push('production');
+      return defaults;
     }
 
     function inboxEscape(value) {
@@ -658,7 +662,7 @@
       }
       if (!moduleDefaultsInitialized || (event && event.target && event.target.id === 'userBaruRole')) {
         const defaults = {
-          ADMIN: ['portal','stock','repair','proposal'],
+          ADMIN: ['portal','stock','repair','proposal','production'],
           ADMIN_TEKNISI: ['portal','stock','repair','proposal'],
           ADMIN_DIVISI: ['portal','stock','repair','proposal'],
           SIPIL: ['repair','proposal'],
@@ -672,7 +676,9 @@
       document.querySelectorAll('input[name="userModules"]').forEach(input => {
         const picRestricted = role === 'PIC_GUDANG' && input.value !== 'stock';
         const recipientRestricted = (role === 'SIPIL' || role === 'EKSPEDISI') && !['repair','proposal'].includes(input.value);
-        const restricted = picRestricted || recipientRestricted;
+        const productionRestricted = input.value === 'production' && !['ADMIN','STAFF_OPERASIONAL'].includes(role);
+        const restricted = picRestricted || recipientRestricted || productionRestricted;
+        if (productionRestricted) input.checked = false;
         input.disabled = restricted;
         input.closest('label').classList.toggle('access-disabled', restricted);
       });
@@ -817,7 +823,7 @@
       document.getElementById('adminTransactionsCard').hidden = !isAdmin;
       document.getElementById('adminEmployeeLettersCard').hidden = !isAdmin;
       const role = String(user.roleAccess || '').toUpperCase();
-      document.getElementById('adminProductionCard').hidden = !['ADMIN', 'STAFF_OPERASIONAL'].includes(role);
+      document.getElementById('adminProductionCard').hidden = !['ADMIN', 'STAFF_OPERASIONAL'].includes(role) || !modules.includes('production');
       const hasInboxModule = modules.indexOf('portal') >= 0 || modules.indexOf('repair') >= 0 || modules.indexOf('proposal') >= 0;
       const showInbox = (role === 'ADMIN' || role === 'ADMIN_TEKNISI' || role === 'SIPIL' || role === 'EKSPEDISI') && (isAdmin || hasInboxModule);
       document.getElementById('approvalInbox').hidden = !showInbox;
