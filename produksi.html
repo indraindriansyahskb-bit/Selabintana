@@ -44,6 +44,10 @@
   .daily-entry-section[open] > summary { background:#eef5ef; border-radius:8px 8px 0 0; }
   .daily-entry-count { float:right; margin-inline-start:8px; font-weight:500; }
   .daily-entry-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 160px),1fr)); gap:10px; padding:12px; }
+  .daily-entry-subgroups { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 320px),1fr)); gap:10px; padding:12px; }
+  .daily-entry-subgroups fieldset { min-width:0; margin:0; padding:0; border:1px solid #dce7df; border-radius:6px; }
+  .daily-entry-subgroups legend { padding:0 6px; margin-left:8px; font-size:13px; font-weight:700; }
+  .daily-entry-action { padding:10px 12px 0; }
   .daily-entry-fields > div { min-width:0; }
   .daily-entry-fields label { font-size:13px; }
   .basic-scroll { overflow-x: auto; border: 1px solid #b9ccc0; border-radius: 6px; margin: 12px 0; }
@@ -391,13 +395,13 @@
             <form id="productionPhaseForm" hidden style="margin-top:16px;">
               <h4 id="productionPhaseTitle"></h4>
               <div class="erp-filter-bar">
-                <div class="erp-filter-group"><label for="productionPhaseDate">Tanggal efektif</label><input type="date" id="productionPhaseDate" required></div>
+                <div class="erp-filter-group"><label for="productionPhaseDate" id="productionPhaseDateLabel">Tanggal efektif</label><input type="date" id="productionPhaseDate" required></div>
                 <div class="erp-filter-group" id="productionLayingFemale"><label for="productionFemale">Betina awal Laying</label><input type="number" id="productionFemale" min="0" step="1"></div>
                 <div class="erp-filter-group" id="productionLayingMale"><label for="productionMale">Jantan awal Laying</label><input type="number" id="productionMale" min="0" step="1"></div>
-                <div class="erp-filter-group" id="productionLayingStartWeek"><label for="productionLayingWeek">Minggu awal standar Laying</label><input type="number" id="productionLayingWeek" min="1" max="104" step="1" value="25"></div>
-                <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+                <button type="submit" id="productionSaveClosing" class="btn btn-primary">Simpan Closing</button>
                 <button type="button" class="btn btn-outline" id="productionPhaseCancel">Batal</button>
               </div>
+              <p id="productionClosingHint" aria-live="polite"></p>
             </form>
           </div>
         </section>
@@ -715,6 +719,10 @@
     field('HealthScheduleForm').addEventListener('submit',event=>{event.preventDefault();perform(async()=>{await request('saveProductionHealthSchedule',{phase:field('HealthPhase').value,strain:field('HealthStrain').value,ageDay:field('HealthAge').valueAsNumber,activity:field('HealthActivity').value,dose:field('HealthDose').valueAsNumber,target:field('HealthTarget').value});field('HealthScheduleForm').reset();await loadDashboard();return 'Jadwal kesehatan tersimpan.';});});
     field('DashboardSettingsForm').addEventListener('submit',event=>{event.preventDefault();perform(async()=>{const settings=Object.fromEntries([...field('DashboardSettingsInputs').querySelectorAll('[data-dashboard-setting]')].map(input=>[input.dataset.dashboardSetting,input.valueAsNumber]));await request('saveProductionDashboardSettings',{settings});markDashboardStale();await loadDashboard();return 'Pengaturan dashboard tersimpan.';});});
 
+    const previousProductionDate = date => new Date(Date.parse(date) - 86400000).toISOString().slice(0,10);
+    const growingEndDate = chickIn => new Date(Date.parse(chickIn) + (24 * 7 - 1) * 86400000).toISOString().slice(0,10);
+    const layingStartDate = chickIn => new Date(Date.parse(chickIn) + 24 * 7 * 86400000).toISOString().slice(0,10);
+
     function renderHistory() {
       const farm = field('Farm').value;
       const wantedPhase = field('Phase').value;
@@ -726,12 +734,12 @@
         [row.name, row.farmName, row.cageName].join(' ').toLowerCase().includes(search))
         .sort((a, b) => b.chickIn.localeCompare(a.chickIn) || a.farmName.localeCompare(b.farmName, 'id'));
       field('PeriodMetrics').innerHTML = [['Growing',rows.filter(r=>phase(r)==='GROWING').length,''],['Laying',rows.filter(r=>phase(r)==='LAYING').length,'laying'],['Selesai',rows.filter(r=>phase(r)==='SELESAI').length,'done']].map(([label,value,style])=>`<span class="phase-chip ${style}">${label} · ${value}</span>`).join('');
-      field('History').innerHTML = rows.length ? `<table class="erp-table"><thead><tr><th>Periode</th><th>Farm / Kandang</th><th>Chick-in</th><th>Mulai Laying</th><th>Selesai</th><th>Fase</th><th>Aksi</th></tr></thead><tbody>${rows.map((row, i) => `<tr>
+      field('History').innerHTML = rows.length ? `<table class="erp-table"><thead><tr><th>Periode</th><th>Farm / Kandang</th><th>Chick-in</th><th>Closing Growing</th><th>Closing Laying</th><th>Fase</th><th>Aksi</th></tr></thead><tbody>${rows.map((row, i) => `<tr>
         <td><strong>${escapeHtml(row.name)}</strong></td><td>${escapeHtml(row.farmName)}<br>${escapeHtml(row.cageName)}</td>
         <td>${escapeHtml(localDate(row.chickIn))}<br><small>${escapeHtml(row.strain)} · ${escapeHtml(row.female)} betina / ${escapeHtml(row.male)} jantan</small></td>
-        <td>${escapeHtml(localDate(row.laying))}${row.laying ? `<br><small>${escapeHtml(row.layingFemale)} betina / ${escapeHtml(row.layingMale)} jantan</small>` : ''}</td>
-        <td>${escapeHtml(localDate(row.closed))}</td><td><span class="phase-chip ${phase(row)==='LAYING'?'laying':phase(row)==='SELESAI'?'done':''}">${phaseLabel[phase(row)]}</span></td>
-        <td><button type="button" class="btn btn-outline" data-daily-row="${i}">Laporan Harian</button> <button type="button" class="btn btn-outline" data-report-row="${i}">Report</button> ${row.closed || !canManagePeriods() ? '' : `<button type="button" class="btn btn-outline btn-sm" data-production-row="${i}">${row.laying ? 'Tutup Periode' : 'Mulai Laying'}</button>`}</td></tr>`).join('')}</tbody></table>` : '<p>Belum ada periode yang sesuai.</p>';
+        <td>${row.laying ? `Ditutup · ${localDate(previousProductionDate(row.laying))}<br><small>Mulai Laying ${localDate(row.laying)} · ${escapeHtml(row.layingFemale)} betina / ${escapeHtml(row.layingMale)} jantan</small>` : `Belum closing<br><small>Akhir minggu ke-24 · ${localDate(growingEndDate(row.chickIn))}</small>`}</td>
+        <td>${row.closed ? `Ditutup · ${escapeHtml(localDate(row.closed))}` : row.laying ? 'Belum closing' : 'Laying belum dimulai'}</td><td><span class="phase-chip ${phase(row)==='LAYING'?'laying':phase(row)==='SELESAI'?'done':''}">${phaseLabel[phase(row)]}</span></td>
+        <td><button type="button" class="btn btn-outline" data-daily-row="${i}">Laporan Harian</button> <button type="button" class="btn btn-outline" data-report-row="${i}">Report</button> ${row.closed || !canManagePeriods() ? '' : `<button type="button" class="btn btn-outline btn-sm" data-production-row="${i}">${row.laying ? 'Closing Laying' : 'Closing Growing'}</button>`}</td></tr>`).join('')}</tbody></table>` : '<p>Belum ada periode yang sesuai.</p>';
       field('History').querySelectorAll('[data-daily-row]').forEach(button => {
         button.addEventListener('click', () => openDaily(rows[Number(button.dataset.dailyRow)]));
       });
@@ -741,15 +749,24 @@
           selectedPhase = rows[Number(button.dataset.productionRow)];
           field('PhaseForm').hidden = false;
           field('PhaseTitle').textContent = button.textContent + ' · ' + selectedPhase.farmName + ' / ' + selectedPhase.cageName;
-          field('PhaseDate').min = selectedPhase.laying || selectedPhase.chickIn;
-          field('PhaseDate').value = todayJakarta();
+          const closingLaying = Boolean(selectedPhase.laying);
+          const today = todayJakarta();
+          const growingEnd = growingEndDate(selectedPhase.chickIn);
+          field('PhaseDateLabel').textContent = closingLaying ? 'Tanggal afkir (Closing Laying)' : 'Tanggal Closing Growing (akhir minggu ke-24)';
+          field('SaveClosing').textContent = 'Simpan ' + button.textContent;
+          field('SaveClosing').disabled = (closingLaying ? selectedPhase.laying : growingEnd) > today;
+          field('PhaseDate').min = closingLaying ? selectedPhase.laying : growingEnd;
+          field('PhaseDate').max = today;
+          field('PhaseDate').readOnly = !closingLaying;
+          field('PhaseDate').value = closingLaying ? '' : growingEnd;
+          field('ClosingHint').textContent = closingLaying
+            ? 'Isi tanggal afkir terakhir untuk menutup periode kandang ini.'
+            : `Laying mulai minggu ke-25 pada ${localDate(layingStartDate(selectedPhase.chickIn))}. Closing dapat disimpan mulai ${localDate(growingEnd)}.`;
           field('LayingFemale').hidden = field('LayingMale').hidden = Boolean(selectedPhase.laying);
-          field('LayingStartWeek').hidden = Boolean(selectedPhase.laying);
-          field('LayingWeek').required = !selectedPhase.laying;
-          field('LayingWeek').value = selectedPhase.layingWeek || 25;
           field('Female').required = field('Male').required = !selectedPhase.laying;
           field('Female').value = field('Male').value = '';
-          field('PhaseDate').focus();
+          (closingLaying ? field('PhaseDate') : field('Female')).focus();
+          field('PhaseForm').scrollIntoView({block:'nearest'});
         });
       });
     }
@@ -840,20 +857,36 @@
       const doneByDay=new Map(dailyRows.flatMap(r=>(r.values.healthCompleted||[]).map(id=>[id,r.date]))),phaseName=isLaying?'LAYING':'GROWING',limit=new Date(Date.parse(date)+7*86400000).toISOString().slice(0,10);
       const tasks=dailyHealthTasks.filter(task=>task.phase===phaseName&&task.due<=limit&&(!doneByDay.has(task.id)||doneByDay.get(task.id)===date));
       field('DailyHealth').innerHTML=tasks.length?`<b>Konfirmasi kegiatan kesehatan yang dilaksanakan</b><div style="display:grid;gap:6px;margin-top:6px">${tasks.map(task=>`<label><input type="checkbox" data-health-completed="${escapeHtml(task.id)}" ${doneByDay.get(task.id)===date?'checked':''} ${existing?.values.review?.status==='LOCKED'||dailyPeriod.closed?'disabled':''}> ${escapeHtml(task.activity)} · jadwal ${escapeHtml(localDate(task.due))}</label>`).join('')}</div>`:'';
+      const sectionsByName = new Map();
+      for (const group of groups) {
+        const [name] = group;
+        const section = /^(Deplesi|Afkir|Mutasi|Spiking)/.test(name) ? 'Populasi & kejadian' :
+          /^(Pakan|Air)/.test(name) ? 'Pakan, air & lampu' :
+          /^(Bobot|Suhu|Kelembapan)/.test(name) ? 'Pengukuran kandang' :
+          /^(Kesehatan|OVK)/.test(name) ? 'Kesehatan & OVK' :
+          name === 'Produksi telur' ? name : 'Stok HE & hatchery';
+        if (!sectionsByName.has(section)) sectionsByName.set(section, []);
+        sectionsByName.get(section).push(group);
+      }
+      const routine = ['Pakan, air & lampu', 'Populasi & kejadian', 'Produksi telur'];
+      const sectionNames = [...routine.filter(name => sectionsByName.has(name)),
+        ...[...sectionsByName.keys()].filter(name => !routine.includes(name))];
       const inputs = field('DailyInputs');
       inputs.innerHTML = `
         <div class="daily-entry-context">
           <div><b>${escapeHtml(dailyPeriod.cageName)}</b> · ${escapeHtml(localDate(date))}<br><small>Buka bagian yang akan diisi.</small></div>
           <button type="button" class="btn" data-daily-toggle-all>Buka semua bagian</button>
         </div>
-        ${groups.map(([group, fields], index) => `
-          <details class="daily-entry-section"${index === 0 ? ' open' : ''}>
-            <summary>${escapeHtml(group)}<small class="daily-entry-count" data-daily-count></small></summary>
-            <div class="daily-entry-fields">
-            ${fields.map(([key,label,kind,max]) => `<div><label for="daily-${key}">${escapeHtml(label)}</label><input id="daily-${key}" data-daily-field="${key}"
-              ${kind === 'text' ? 'type="text" maxlength="250"' : `type="number" min="0" step="${kind === 'decimal' ? 'any' : '1'}"${max ? ` max="${max}"` : ''}`}
-              value="${escapeHtml(existing?.values[key] ?? '')}"></div>`).join('')}
-            </div>
+        ${sectionNames.map(section => `
+          <details class="daily-entry-section"${routine.includes(section) ? ' open' : ''}>
+            <summary>${escapeHtml(section)}<small class="daily-entry-count" data-daily-count></small></summary>
+            ${section === 'Populasi & kejadian' ? '<div class="daily-entry-action"><button type="button" class="btn" data-daily-zero>Isi 0 untuk kejadian yang masih kosong</button></div>' : ''}
+            <div class="daily-entry-subgroups">${sectionsByName.get(section).map(([group, fields]) => `
+              <fieldset><legend>${escapeHtml(group)}</legend><div class="daily-entry-fields">
+              ${fields.map(([key,label,kind,max]) => `<div><label for="daily-${key}">${escapeHtml(label)}</label><input id="daily-${key}" data-daily-field="${key}"
+                ${kind === 'text' ? 'type="text" maxlength="250"' : `type="number" min="0" step="${kind === 'decimal' ? 'any' : '1'}"${max ? ` max="${max}"` : ''}`}
+                value="${escapeHtml(existing?.values[key] ?? '')}"></div>`).join('')}
+              </div></fieldset>`).join('')}</div>
           </details>`).join('')}
         ${isLaying ? '' : '<p><small>Jika angka meter air belum diisi, estimasi Growing dihitung dari total pakan × 2 liter per kg.</small></p>'}`;
       const sections = [...inputs.querySelectorAll('.daily-entry-section')];
@@ -869,6 +902,15 @@
         updateCount(section);
         section.addEventListener('input', () => updateCount(section));
         section.addEventListener('toggle', updateToggleLabel);
+      });
+      const zeroButton = inputs.querySelector('[data-daily-zero]');
+      zeroButton.disabled = Boolean(dailyPeriod.closed || existing?.values.review?.status === 'LOCKED');
+      zeroButton.addEventListener('click', () => {
+        const section = zeroButton.closest('.daily-entry-section');
+        section.querySelectorAll('input[data-daily-field]').forEach(input => {
+          if (!input.disabled && input.value === '' && !input.validity.badInput) input.value = '0';
+        });
+        updateCount(section);
       });
       toggleAll.addEventListener('click', () => {
         const open = sections.some(section => !section.open);
@@ -1300,7 +1342,9 @@
         field('Daily').hidden = false;
         field('DailyStatus').textContent = row.closed ? 'Periode selesai. Riwayat tersedia untuk dilihat.' : 'Pemakaian gudang muncul otomatis di bawah. Isi pembagian pakan betina dan jantan berdasarkan penggunaan aktual.';
         field('DailyDate').min = row.chickIn;
-        field('DailyDate').max = row.closed || todayJakarta();
+        const today = todayJakarta();
+        const lastGrowingDate = growingEndDate(row.chickIn);
+        field('DailyDate').max = row.closed || (!row.laying && lastGrowingDate < today ? lastGrowingDate : today);
         field('DailyDate').value = preferredDate && preferredDate>=row.chickIn && preferredDate<=field('DailyDate').max ? preferredDate : field('DailyDate').max;
         renderDailyForm();
         if (row.closed) {
@@ -1395,7 +1439,7 @@
       hint.hidden = visible && !selectedCount && productionStrains.length > 0;
       hint.textContent = !productionStrains.length ? 'Pilihan strain belum tersedia di Master Standar Produksi. Hubungi Admin.' : visible ? `${selectedCount} kandang dipilih untuk periode baru.` : farm
         ? (cages.some(cage => cage.kodeUnit === farm)
-          ? 'Kandang pada farm ini sudah terikat periode pada tanggal tersebut. Pilih tanggal atau kandang lain.'
+          ? 'Kandang baru tersedia setelah Closing Laying. Tanggal chick-in berikutnya harus setelah tanggal closing.'
           : (canManagePeriods() ? 'Belum ada kandang terdaftar untuk farm ini. Daftarkan kandang di bawah.' : 'Belum ada kandang terdaftar untuk farm ini. Hubungi Admin untuk menambahkan kandang.'))
         : 'Pilih farm untuk mendaftarkan kandang.';
       field('AddCageForm').hidden = !canManagePeriods() || !farm;
@@ -1472,10 +1516,11 @@
     field('PhaseForm').addEventListener('submit', event => {
       event.preventDefault();
       perform(async () => {
-        if (!selectedPhase) return;
+        if (!selectedPhase || field('SaveClosing').disabled) return;
         records = (await request('advanceProductionPhase', {
-          id: selectedPhase.id, cage: selectedPhase.cage, phase: phase(selectedPhase), date: field('PhaseDate').value,
-          female: field('Female').valueAsNumber, male: field('Male').valueAsNumber, layingWeek: field('LayingWeek').valueAsNumber
+          id: selectedPhase.id, cage: selectedPhase.cage, phase: phase(selectedPhase),
+          date: selectedPhase.laying ? field('PhaseDate').value : layingStartDate(selectedPhase.chickIn),
+          female: field('Female').valueAsNumber, male: field('Male').valueAsNumber
         })).data;
         field('PhaseForm').hidden = true;
         field('Daily').hidden = true;
@@ -1484,7 +1529,7 @@
         field('CreateFarm').dispatchEvent(new Event('change'));
         renderHistory();
         markDashboardStale();
-        return 'Fase pemeliharaan diperbarui.';
+        return 'Closing berhasil dicatat.';
       });
     });
     field('PhaseCancel').addEventListener('click', () => { field('PhaseForm').hidden = true; selectedPhase = null; });
