@@ -1103,6 +1103,11 @@
       </div>
       <div id="penExtraItemsWrap" style="display:none;margin:10px 0;"></div>
       <button id="btnTambahItemPenerimaan" type="button" class="btn btn-outline btn-sm" onclick="tambahBarisPenerimaan()" style="margin-bottom:8px;"><i class="fa-solid fa-plus"></i> Tambah barang</button>
+      <div class="form-group" id="ticketReceiptProofWrap" hidden>
+        <label for="ticketReceiptProof">Bukti surat jalan / bukti terima barang (opsional)</label>
+        <input type="file" id="ticketReceiptProof" accept="application/pdf,image/jpeg,image/png">
+        <small>PDF, JPG, atau PNG maksimal 5 MB.</small>
+      </div>
       <div id="penTicketItemsWrap" style="display:none;margin:10px 0;"></div>
       <div class="form-group" id="penSupplierWrap"><label for="penSupplier">Supplier (opsional)</label><input type="text" id="penSupplier" maxlength="200" placeholder="Nama supplier"></div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:15px;">
@@ -1319,6 +1324,11 @@
       <div class="form-group"><label for="transferReceiptDate">Tanggal transaksi penerimaan</label><input type="date" id="transferReceiptDate" required><small id="transferReceiptDateHint" style="display:block;margin-top:5px;color:var(--erp-text-muted);"></small></div>
       <div class="form-group"><label for="transferReceiptBatch">Nomor batch (opsional)</label><input type="text" id="transferReceiptBatch" maxlength="120" placeholder="Nomor batch"></div>
       <div class="form-group" id="transferReceiptWarehouseWrap" hidden><label for="transferReceiptWarehouse">Gudang penerimaan</label><select id="transferReceiptWarehouse"></select></div>
+      <div class="form-group" id="transferReceiptProofWrap" hidden>
+        <label for="transferReceiptProof">Bukti surat jalan / bukti terima barang (opsional)</label>
+        <input type="file" id="transferReceiptProof" accept="application/pdf,image/jpeg,image/png">
+        <small>PDF, JPG, atau PNG maksimal 5 MB.</small>
+      </div>
       <div class="form-group" id="transferReceiptExpiryWrap"><label for="transferReceiptExpiry">Tanggal kedaluwarsa</label><input type="date" id="transferReceiptExpiry"><small style="display:block;margin-top:5px;color:var(--erp-text-muted);">Wajib untuk gudang OVK dan belum kedaluwarsa.</small></div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
         <button type="button" onclick="tutupModal('modalTransferReceipt')" class="btn btn-outline">Batal</button>
@@ -5585,6 +5595,7 @@
     await muatModeTanggalTransaksi();
     const warehouse = document.getElementById('transferReceiptWarehouse');
     document.getElementById('formTransferReceipt').reset();
+    document.getElementById('transferReceiptProofWrap').hidden = !transfer.kodeTiket;
     document.getElementById('transferReceiptId').value = idTransfer;
     document.getElementById('transferReceiptWarehouseWrap').hidden = !transfer.chooseReceiptWarehouse;
     warehouse.required = Boolean(transfer.chooseReceiptWarehouse);
@@ -5618,6 +5629,21 @@
     applyStockDateEntryMode();
     document.getElementById('transferReceiptTitle').textContent = transfer.penerimaanTiket ? 'Penerimaan untuk Tiket Portal' : 'Detail Penerimaan Mutasi';
     openStockEntryPanel('modalTransferReceipt', transfer.penerimaanTiket);
+  }
+
+  async function readFarmReceiptProof(inputId) {
+    const file = document.getElementById(inputId).files[0];
+    if (!file) return undefined;
+    if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type) || !file.size || file.size > 5 * 1024 * 1024) {
+      throw new Error('Pilih PDF, JPG, atau PNG maksimal 5 MB.');
+    }
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error('File bukti tidak dapat dibaca. Pilih ulang file.'));
+      reader.readAsDataURL(file);
+    });
+    return {type:file.type, base64:dataUrl.split(',')[1]};
   }
 
   async function kirimAksiStok(payload, onSuccess, formId) {
@@ -5690,7 +5716,14 @@
   }
 
   function toggleReceiptSource() {
-    const linked = document.getElementById('penSumber').value === 'PERMINTAAN_ACC';
+    const source = document.getElementById('penSumber');
+    const supplierOnly = hasDedicatedFulfillmentMenu();
+    const ticketOption = source.querySelector('option[value="PERMINTAAN_ACC"]');
+    ticketOption.hidden = supplierOnly;
+    ticketOption.disabled = supplierOnly;
+    if (supplierOnly) source.value = 'PEMBELIAN_SUPPLIER';
+    const linked = source.value === 'PERMINTAAN_ACC';
+    document.getElementById('ticketReceiptProofWrap').hidden = !linked;
     document.getElementById('reloadTicketShipments').hidden = !linked;
     document.getElementById('ticketShipmentList').hidden = !linked;
     document.getElementById('penTicketWrap').style.display = linked ? 'block' : 'none';
@@ -5806,6 +5839,7 @@
     restoringReceiptDraft=true;
     try {
       const set=(id,val)=>{const node=document.getElementById(id);if(node&&val!==undefined&&val!==null)node.value=val;};
+      if (hasDedicatedFulfillmentMenu() && draft.source === 'PERMINTAAN_ACC') return;
       set('penSumber',draft.source||'PEMBELIAN_SUPPLIER'); set('penTanggalTransaksi',draft.tanggal); set('penUnit',draft.unit);
       updateSubGudangPilih('penUnit','penGudang'); set('penGudang',draft.gudang); toggleReceiptSource();
       if(draft.source==='PERMINTAAN_ACC'){
@@ -5863,6 +5897,10 @@
       }
       if (item.batch && item.batch.length > 120) return showToast(`Nomor batch barang ${item.namaBarang || `item ${item.noItem}`} maksimal 120 karakter.`, 'error');
       if (isOvkWarehouseClient(payload.kodeGudang, payload.kodeUnit) && (!item.tanggalKadaluarsa || item.tanggalKadaluarsa < todayJakarta())) return showToast(`Isi tanggal kedaluwarsa yang belum lewat untuk ${item.namaBarang || `item ${item.noItem}`} di gudang OVK.`, 'error');
+    }
+    if (payload.sumberPenerimaan === 'PERMINTAAN_ACC') {
+      try { payload.buktiTerima = await readFarmReceiptProof('ticketReceiptProof'); }
+      catch (error) { return showToast(error.message, 'error'); }
     }
     await kirimAksiStok(payload, async function(result, submittedPayload) {
       hapusDraftPenerimaan(false);
@@ -6229,6 +6267,10 @@
       tanggalKadaluarsa: document.getElementById('transferReceiptExpiry').value,
       tanggalTransaksi: document.getElementById('transferReceiptDate').value
     };
+    if (transfer.kodeTiket) {
+      try { payload.buktiTerima = await readFarmReceiptProof('transferReceiptProof'); }
+      catch (error) { return showToast(error.message, 'error'); }
+    }
     await kirimAksiStok(payload, async function(result, submittedPayload) {
       tutupModal('modalTransferReceipt');
       void Promise.allSettled([muatPendingTransfers(), muatJurnalTransaksiBarang(), muatMasterStokBarang(), ...(transfer.penerimaanTiket ? [muatTiketPenerimaan(true)] : [])]);
