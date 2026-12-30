@@ -432,6 +432,7 @@
     let records = [];
     let cages = [];
     let farms = [];
+    let productionStrains = [];
     let busy = false;
     let selectedPhase = null;
     let dailyPeriod = null;
@@ -1326,7 +1327,7 @@
         group.dataset.productionFarm, group.querySelector('[data-period-name]').value
       ]));
       const drafts = new Map([...container.querySelectorAll('[data-production-cage]')].map(row => [
-        row.dataset.productionCage, [...row.querySelectorAll('input')].map(input => input.type === 'checkbox' ? input.checked : input.value)
+        row.dataset.productionCage, [...row.querySelectorAll('input, select')].map(input => input.type === 'checkbox' ? input.checked : input.value)
       ]));
       const date = field('Start').value;
       field('Cages').innerHTML = farms.map((farm, index) => {
@@ -1338,7 +1339,9 @@
           <div class="erp-filter-group"><label for="productionPeriodName${index}">Nama periode</label><input id="productionPeriodName${index}" data-period-name maxlength="100" placeholder="Periode ${count + 1}"></div>
           ${available.map(cage => `<div class="erp-filter-bar" data-production-cage="${escapeHtml(cage.kodeKandang)}">
             <label><input type="checkbox" data-include> ${escapeHtml(cage.namaKandang)}</label>
-            <div class="erp-filter-group"><label>Strain <input data-strain maxlength="80"></label></div>
+            <div class="erp-filter-group"><label>Strain <select data-strain>
+              <option value="">Pilih strain</option>${productionStrains.map(strain => `<option value="${escapeHtml(strain)}">${escapeHtml(strain)}</option>`).join('')}
+            </select></label></div>
             <div class="erp-filter-group"><label>Betina <input data-female type="number" min="0" step="1"></label></div>
             <div class="erp-filter-group"><label>Jantan <input data-male type="number" min="0" step="1"></label></div>
           </div>`).join('')}
@@ -1350,7 +1353,7 @@
       container.querySelectorAll('[data-production-cage]').forEach(row => {
         const draft = drafts.get(row.dataset.productionCage);
         if (!draft) return;
-        [...row.querySelectorAll('input')].forEach((input, index) => {
+        [...row.querySelectorAll('input, select')].forEach((input, index) => {
           if (input.type === 'checkbox') input.checked = draft[index];
           else input.value = draft[index];
         });
@@ -1367,9 +1370,9 @@
       const hint = field('CageHint');
       const visible = groups.some(group => !group.hidden);
       const selectedCount = field('Cages').querySelectorAll('[data-include]:checked').length;
-      field('SavePeriod').disabled = busy || !selectedCount;
-      hint.hidden = visible && !selectedCount;
-      hint.textContent = visible ? `${selectedCount} kandang dipilih untuk periode baru.` : farm
+      field('SavePeriod').disabled = busy || !selectedCount || !productionStrains.length;
+      hint.hidden = visible && !selectedCount && productionStrains.length > 0;
+      hint.textContent = !productionStrains.length ? 'Pilihan strain belum tersedia di Master Standar Produksi. Hubungi Admin.' : visible ? `${selectedCount} kandang dipilih untuk periode baru.` : farm
         ? (cages.some(cage => cage.kodeUnit === farm)
           ? 'Kandang pada farm ini sudah terikat periode pada tanggal tersebut. Pilih tanggal atau kandang lain.'
           : (canManagePeriods() ? 'Belum ada kandang terdaftar untuk farm ini. Daftarkan kandang di bawah.' : 'Belum ada kandang terdaftar untuk farm ini. Hubungi Admin untuk menambahkan kandang.'))
@@ -1382,6 +1385,7 @@
         const result = await request('getProductionPeriods');
         records = result.data;
         cages = result.cages;
+        productionStrains = Array.isArray(result.strains) ? result.strains : [];
         farms = result.units.sort((a, b) => a.namaUnit.localeCompare(b.namaUnit, 'id'));
         ['Farm', 'CreateFarm','DashboardFarm'].forEach(name => {
           const select = field(name);
@@ -1433,6 +1437,7 @@
           female: row.querySelector('[data-female]').valueAsNumber, male: row.querySelector('[data-male]').valueAsNumber
         }));
         if (!assignments.length) throw new Error('Pilih minimal satu kandang.');
+        if (assignments.some(row => !row.strain)) throw new Error('Pilih strain untuk setiap kandang yang dicentang.');
         records = (await request('addProductionPeriods', {date: field('Start').value, assignments})).data;
         field('Create').open = false;
         field('Cages').replaceChildren();
