@@ -37,6 +37,15 @@
   th, td { text-align: left; padding: 12px; border-bottom: 1px solid var(--erp-border-light); }
   th { background: #eaf3ed; white-space: nowrap; }
   tbody tr:hover { background: #f4f8f5; }
+  .daily-entry-context { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin:12px 0; }
+  .daily-entry-context small, .daily-entry-count { color:#51685a; }
+  .daily-entry-section { margin:0 0 8px; border:1px solid #cadad0; border-radius:8px; background:#fff; }
+  .daily-entry-section > summary { padding:10px 12px; font-weight:700; color:#23553d; }
+  .daily-entry-section[open] > summary { background:#eef5ef; border-radius:8px 8px 0 0; }
+  .daily-entry-count { float:right; margin-inline-start:8px; font-weight:500; }
+  .daily-entry-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 160px),1fr)); gap:10px; padding:12px; }
+  .daily-entry-fields > div { min-width:0; }
+  .daily-entry-fields label { font-size:13px; }
   .basic-scroll { overflow-x: auto; border: 1px solid #b9ccc0; border-radius: 6px; margin: 12px 0; }
   .basic-grid { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; }
   .basic-grid th, .basic-grid td { border-right: 1px solid #bfd0c4; border-bottom: 1px solid #bfd0c4; padding: 7px 9px; }
@@ -137,13 +146,6 @@
   .production-shell .breeder-compare th:first-child { z-index:3;background:#e9f1eb; }
   .production-shell .breeder-compare td small { color:#617766;font-size:11px;display:block;white-space:nowrap; }
   .production-shell .basic-scroll { border-color:#c4d7c8; max-height:68vh; }
-  .production-shell #productionDailyInputs .basic-grid thead tr:first-child th { background:#35684a;color:#fff;top:0; }
-  .production-shell #productionDailyInputs .basic-grid thead tr:nth-child(2) th { background:#e7f0e8;top:34px; }
-  .production-shell #productionDailyInputs .basic-grid td { background:#fffdf1;padding:0; }
-  .production-shell #productionDailyInputs .basic-grid td input { padding:7px 9px;min-height:42px;border:0;border-radius:0;background:transparent; }
-  .production-shell #productionDailyInputs .basic-grid td input:focus { background:#fff;outline:2px solid #5d916d;outline-offset:-2px; }
-  .production-shell #productionDailyInputs .basic-context { background:#e6f0e7;z-index:4; }
-  .production-shell #productionDailyInputs .basic-grid thead th.basic-context { z-index:5; }
   .production-shell #productionDaily .daily-section { padding:16px;border:1px solid #dce7df;border-radius:10px;background:#fff;margin:12px 0; }
   .production-shell #productionDailyTitle { font-size:19px;color:#22523a;margin:0; }
   .production-shell #productionDailyStatus { color:#5b7062;font-size:12px;margin:4px 0 14px; }
@@ -189,7 +191,6 @@
 .production-shell .erp-table-responsive tr:nth-child(even) td{background:#f8fafc}
 .production-shell .breeder-compare th:first-child{background:#e2e8f0}.production-shell .breeder-compare td:first-child{background:#f8fafc}
 .production-shell .basic-scroll{border-color:#cbd5e1}
-.production-shell #productionDailyInputs .basic-grid thead tr:first-child th{background:#334155}.production-shell #productionDailyInputs .basic-grid thead tr:nth-child(2) th{background:#e2e8f0}
 .production-farm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:12px 0}
 .production-farm-card{border:1px solid #cbd5e1;background:#fff;border-radius:5px;padding:12px;text-align:left;color:#172338;cursor:pointer;font:inherit}
 .production-farm-card:hover{border-color:#047857;background:#f0fdf4}.production-farm-card strong{display:block;margin-bottom:5px}
@@ -839,25 +840,41 @@
       const doneByDay=new Map(dailyRows.flatMap(r=>(r.values.healthCompleted||[]).map(id=>[id,r.date]))),phaseName=isLaying?'LAYING':'GROWING',limit=new Date(Date.parse(date)+7*86400000).toISOString().slice(0,10);
       const tasks=dailyHealthTasks.filter(task=>task.phase===phaseName&&task.due<=limit&&(!doneByDay.has(task.id)||doneByDay.get(task.id)===date));
       field('DailyHealth').innerHTML=tasks.length?`<b>Konfirmasi kegiatan kesehatan yang dilaksanakan</b><div style="display:grid;gap:6px;margin-top:6px">${tasks.map(task=>`<label><input type="checkbox" data-health-completed="${escapeHtml(task.id)}" ${doneByDay.get(task.id)===date?'checked':''} ${existing?.values.review?.status==='LOCKED'||dailyPeriod.closed?'disabled':''}> ${escapeHtml(task.activity)} · jadwal ${escapeHtml(localDate(task.due))}</label>`).join('')}</div>`:'';
-      const columns = groups.flatMap(([group, fields]) => fields.map(column => [group, ...column]));
-      field('DailyInputs').innerHTML = `
-        <p><small>Geser tabel ke samping atau tekan Tab untuk pindah kolom.</small></p>
-        <div class="basic-scroll" tabindex="0" role="region" aria-label="Kisi input BASIC ${isLaying ? 'Laying' : 'Growing'}">
-          <table class="basic-grid">
-            <thead>
-              <tr><th rowspan="2" class="basic-context" scope="col">Tanggal / Kandang</th>${groups.map(([group, fields]) => `<th colspan="${fields.length}">${group}</th>`).join('')}</tr>
-              <tr>${columns.map(([,key,label]) => `<th scope="col" id="basic-label-${key}">${label}</th>`).join('')}</tr>
-            </thead>
-            <tbody><tr>
-              <th class="basic-context" scope="row">${escapeHtml(localDate(date))}<small>${escapeHtml(dailyPeriod.cageName)}</small></th>
-              ${columns.map(([group,key,label,kind,max]) => `<td><input id="daily-${key}" data-daily-field="${key}"
-                aria-label="${escapeHtml(group + ' · ' + label)}"
-                ${kind === 'text' ? 'type="text" maxlength="250"' : `type="number" min="0" step="${kind === 'decimal' ? 'any' : '1'}"${max ? ` max="${max}"` : ''}`}
-                value="${escapeHtml(existing?.values[key] ?? '')}"></td>`).join('')}
-            </tr></tbody>
-          </table>
+      const inputs = field('DailyInputs');
+      inputs.innerHTML = `
+        <div class="daily-entry-context">
+          <div><b>${escapeHtml(dailyPeriod.cageName)}</b> · ${escapeHtml(localDate(date))}<br><small>Buka bagian yang akan diisi.</small></div>
+          <button type="button" class="btn" data-daily-toggle-all>Buka semua bagian</button>
         </div>
+        ${groups.map(([group, fields], index) => `
+          <details class="daily-entry-section"${index === 0 ? ' open' : ''}>
+            <summary>${escapeHtml(group)}<small class="daily-entry-count" data-daily-count></small></summary>
+            <div class="daily-entry-fields">
+            ${fields.map(([key,label,kind,max]) => `<div><label for="daily-${key}">${escapeHtml(label)}</label><input id="daily-${key}" data-daily-field="${key}"
+              ${kind === 'text' ? 'type="text" maxlength="250"' : `type="number" min="0" step="${kind === 'decimal' ? 'any' : '1'}"${max ? ` max="${max}"` : ''}`}
+              value="${escapeHtml(existing?.values[key] ?? '')}"></div>`).join('')}
+            </div>
+          </details>`).join('')}
         ${isLaying ? '' : '<p><small>Jika angka meter air belum diisi, estimasi Growing dihitung dari total pakan × 2 liter per kg.</small></p>'}`;
+      const sections = [...inputs.querySelectorAll('.daily-entry-section')];
+      const toggleAll = inputs.querySelector('[data-daily-toggle-all]');
+      const updateToggleLabel = () => {
+        toggleAll.textContent = sections.every(section => section.open) ? 'Tutup semua bagian' : 'Buka semua bagian';
+      };
+      const updateCount = section => {
+        const fields = [...section.querySelectorAll('[data-daily-field]')];
+        section.querySelector('[data-daily-count]').textContent = fields.filter(input => input.value.trim() !== '').length + ' / ' + fields.length + ' terisi';
+      };
+      sections.forEach(section => {
+        updateCount(section);
+        section.addEventListener('input', () => updateCount(section));
+        section.addEventListener('toggle', updateToggleLabel);
+      });
+      toggleAll.addEventListener('click', () => {
+        const open = sections.some(section => !section.open);
+        sections.forEach(section => { section.open = open; });
+        updateToggleLabel();
+      });
     }
 
     function renderStockUsage() {
@@ -1297,6 +1314,10 @@
     }
 
     field('DailyDate').addEventListener('change', () => { if (dailyPeriod) renderDailyForm(); });
+    field('DailyInputs').addEventListener('invalid', event => {
+      const section = event.target.closest('.daily-entry-section');
+      if (section) section.open = true;
+    }, true);
     field('DailyForm').addEventListener('submit', event => {
       event.preventDefault();
       perform(async () => {
