@@ -373,12 +373,16 @@
                     <option value="lhk">LHK</option><option value="weekly">LMK / Weekly Laying · 01–14</option>
                     <option value="monthly">MONTHLY</option><option value="ovk">OVK</option>
                     <option value="he">STOCK HE · Produksi, pengiriman dan hatchery</option><option value="chart">Grafik Laying</option><option value="chartGrowing">Grafik Growing · BW, PF, dan deplesi</option>
-                    <option value="standard">STD · Aktual dan standar</option>
+                    <option value="standard">STD · Aktual dan standar</option><option value="flockCompare">Bandingkan periode kandang</option>
                     <option value="dailySource">Data Daily</option><option value="weeklySource">Data Weekly</option>
                   </select></div>
                   <div class="erp-filter-group"><label for="productionReportPhase">Fase laporan</label><select id="productionReportPhase"><option value="">Semua fase</option><option value="GROWING">Growing</option><option value="LAYING">Laying</option></select></div>
                   <div class="erp-filter-group"><label for="productionReportFrom">Dari tanggal</label><input type="date" id="productionReportFrom"></div>
                   <div class="erp-filter-group"><label for="productionReportTo">Sampai tanggal</label><input type="date" id="productionReportTo"></div>
+                </div>
+                <div id="productionFlockCompareControls" class="erp-filter-bar" hidden>
+                  <div class="erp-filter-group"><label for="productionFlockComparePeriod">Periode pembanding di kandang yang sama</label><select id="productionFlockComparePeriod"></select></div>
+                  <button id="productionFlockCompareLoad" type="button" class="btn btn-primary">Bandingkan</button>
                 </div>
                 <div id="productionReportResults" tabindex="0" role="region" aria-label="Tabel hasil laporan produksi" class="erp-table-responsive basic-scroll" aria-live="polite"></div>
               </section>
@@ -902,6 +906,11 @@
       return values.length ? values.reduce((total, value) => total + value, 0) : null;
     }
 
+    function averageReportValues(rows, read) {
+      const values = rows.map(read).filter(Number.isFinite);
+      return values.length ? sumReportValues(values, value => value) / values.length : null;
+    }
+
     function reportRatio(numerator, denominator, scale = 100) {
       return numerator == null || !(denominator > 0) ? null : numerator / denominator * scale;
     }
@@ -943,6 +952,8 @@
         const [cumEggs, cumHE, cumDoc] = totalsByDate.get(end.date) || [];
         const weekOpening = openingByWeek.get(JSON.stringify([start.phase, start.week])) || start.opening;
         const dailyRates = i => sum(row => row.dailyDepletionRate?.[i]);
+        const measurement = key => monthly ? latest(key) : sum(row => row.values[key]);
+        const average = key => averageReportValues(rows, row => row.values[key]);
         return [label, phaseLabel[start.phase], localDate(start.date), localDate(end.date), rows.length, ...end.closing,
           sum(row => row.values.deadF), sum(row => row.values.cullF), sum(row => row.values.cullSaleF),
           sum(row => row.values.deadM), sum(row => row.values.cullM), sum(row => row.values.cullSaleM),
@@ -951,10 +962,10 @@
           ...feed,
           ...['F', 'M'].flatMap((sex, i) => [
             reportRatio(feed[i], monthly ? sum(row => row.values['feed' + sex] == null ? null : row.opening[i]) : 7 * weekOpening[i], 1000),
-            end.standard?.['feed' + sex], latest('weight' + sex), end.standard?.['weight' + sex], latest('uniform' + sex)
+            end.standard?.['feed' + sex], measurement('weight' + sex), end.standard?.['weight' + sex], measurement('uniform' + sex)
           ]),
           eggs, reportRatio(eggs, monthly ? sum(row => row.opening[0]) : 7 * weekOpening[0]), he, reportRatio(he, eggs),
-          latest('eggWeight'), latest('light'), eggsSet, fertile, hatched, doc,
+          average('eggWeight'), average('light'), eggsSet, fertile, hatched, doc,
           reportRatio(fertile, eggsSet), reportRatio(hatched, eggsSet), reportRatio(doc, eggsSet),
           reportRatio(totalFeed, eggs, 1000), reportRatio(totalFeed, he, 1000), reportRatio(totalFeed, doc, 1000),
           reportRatio(eggs, period.layingFemale, 1), reportRatio(cumEggs, period.layingFemale, 1), end.standard?.epPerHH,
@@ -963,7 +974,7 @@
           monthly ? dailyRates(0) : reportRatio(sum(row => (row.values.deadF || 0) + (row.values.cullF || 0) + (row.values.cullSaleF || 0)), weekOpening[0]),
           monthly ? dailyRates(1) : reportRatio(sum(row => (row.values.deadM || 0) + (row.values.cullM || 0) + (row.values.cullSaleM || 0)), weekOpening[1]),
           end.cumulativeDepletionRate?.[0], end.standard?.depletionF, end.cumulativeDepletionRate?.[1], end.standard?.depletionM,
-          ...end.opening, ...['F','M'].map(sex=>latest('cv'+sex)), 
+          ...end.opening, ...['F','M'].map(sex=>latest('cv'+sex)),
           [...new Set(rows.map(row=>row.values.diseaseIncidence).filter(Boolean))].join(' · '),
           [...new Set(rows.flatMap(row => [row.values.vaccine, row.notes]).filter(Boolean))].join(' · ')];
       });
@@ -999,12 +1010,15 @@
         return {age, standard: last.standard || {}, depF: depletion('F'), depM: depletion('M'), depCumF: last.cumulativeDepletionRate?.[0],
           depCumM: last.cumulativeDepletionRate?.[1],
           depRateF: ratio(depletion('F'), week.opening[0]), depRateM: ratio(depletion('M'), week.opening[1]),
-          salesF: ratio(sum(row => row.values.saleF), week.opening[0]), salesM: ratio(sum(row => row.values.saleM), week.opening[1]),
-          weightF: latest('weightF'), weightM: latest('weightM'), uniformF: latest('uniformF'), uniformM: latest('uniformM'),
-          eggWeight: latest('eggWeight'), feedF: ratio(sum(row => row.values.feedF), 7 * week.opening[0], 1000),
+          salesF: ratio(sum(row => row.values.saleF), dailyPeriod.female), salesM: ratio(sum(row => row.values.saleM), dailyPeriod.male),
+          salesCountF: sum(row => row.values.saleF),
+          weightF: sum(row => row.values.weightF), weightM: sum(row => row.values.weightM), uniformF: sum(row => row.values.uniformF), uniformM: sum(row => row.values.uniformM),
+          eggWeight: averageReportValues(week.rows,row => row.values.eggWeight), feedF: ratio(sum(row => row.values.feedF), 7 * week.opening[0], 1000),
           feedM: ratio(sum(row => row.values.feedM), 7 * week.opening[1], 1000),
           ep: ratio(sum(row => row.eggs), 7 * week.opening[0]), sc: ratio(sum(row => row.values.saleableChicks), sum(row => row.values.eggsSet)),
-          heRate: ratio(sum(row => row.values.he), sum(row => row.eggs)), epPerHH:week.epPerHH, hePerHH: week.hePerHH, scPerHH: week.scPerHH, cvF:latest('cvF'), cvM:latest('cvM'),
+          heRate: ratio(sum(row => row.values.he), sum(row => row.eggs)),
+          weeklyHePerHH: ratio(sum(row => row.values.he), initial, 1),
+          weeklyScPerHH: ratio(sum(row => row.values.saleableChicks), initial, 1), epPerHH:week.epPerHH, hePerHH: week.hePerHH, scPerHH: week.scPerHH, cvF:latest('cvF'), cvM:latest('cvM'),
           populationF:last.closing[0], populationM:last.closing[1], eggs:sum(row=>row.eggs), he:sum(row=>row.values.he),
           fertility:ratio(sum(row=>row.values.fertileEggs),sum(row=>row.values.eggsSet)), hatchability:ratio(sum(row=>row.values.hatchedChicks),sum(row=>row.values.eggsSet))};
       });
@@ -1020,7 +1034,8 @@
           ['Uniformitas','%', [actual('Betina','uniformF'), actual('Jantan','uniformM')]],
           ['Deplesi kumulatif','%', [...pair('Betina','depCumF','depletionF'), ...pair('Jantan','depCumM','depletionM')]],
           ['Deplesi dan afkir mingguan','%', [actual('Deplesi betina','depRateF'), actual('Deplesi jantan','depRateM'),
-            actual('Afkir betina','salesF'), actual('Afkir jantan','salesM')]]
+            actual('Afkir betina','salesF'), actual('Afkir jantan','salesM')]],
+          ['Deplesi dan afkir mingguan','ekor', [actual('Deplesi betina','depF'), actual('Deplesi jantan','depM'), actual('Afkir betina','salesCountF')]]
         ] : [
           ['Produksi telur dan DOC layak jual','%', [...pair('Produksi telur','ep','epRate'), ...pair('DOC layak jual','sc','scRate')]],
           ['Bobot telur','g', pair('Bobot telur','eggWeight')],
@@ -1030,6 +1045,7 @@
           ['Produksi kumulatif per HH','butir / ekor', pair('EP/HH','epPerHH')],
           ['Deplesi betina kumulatif','%', [actual('Deplesi aktual','depCumF'), standard('Deplesi STD','depletionF')]],
           ['Deplesi betina mingguan','ekor', [actual('Deplesi aktual','depF')]],
+          ['HE dan DOC mingguan per HH','butir / ekor', [actual('HE/HH','weeklyHePerHH'), actual('SC/HH','weeklyScPerHH')]],
           ['HE dan DOC kumulatif per HH','butir / ekor', [...pair('HE/HH','hePerHH'), ...pair('SC/HH','scPerHH')]]
         ])
       ];
@@ -1054,9 +1070,67 @@
       target.insertAdjacentHTML('afterbegin', '<p>Grafik menampilkan minggu umur yang tercakup pada filter. Perhitungan memakai seluruh catatan dalam minggu tersebut.</p>' + figures);
     }
 
+    let comparison = null, comparisonVersion = 0;
+    function flockComparisonRows(current, reference) {
+      const byAge = new Map(reference.map(row => [row.phase+'|'+row.ageDays,row]));
+      const difference = (left,right) => left == null || right == null ? null : left-right;
+      return current.map(row => {
+        const other = byAge.get(row.phase+'|'+row.ageDays);
+        if (!other) return null;
+        return [phaseLabel[row.phase],row.ageDays,localDate(row.date),localDate(other.date),
+          row.values.weightF,other.values.weightF,row.standard?.weightF,
+          row.values.weightM,other.values.weightM,row.standard?.weightM,
+          row.values.uniformF,other.values.uniformF,row.values.uniformM,other.values.uniformM,
+          row.feedPerBird?.[0],other.feedPerBird?.[0],row.feedPerBird?.[1],other.feedPerBird?.[1],
+          row.productionRate,other.productionRate,difference(row.productionRate,other.productionRate),row.standard?.epRate,
+          row.heRate,other.heRate,row.standard?.heRate];
+      }).filter(Boolean);
+    }
+    function renderFlockComparison(current,target) {
+      const select=field('FlockComparePeriod'),previous=select.value;
+      const candidates=records.filter(row=>row.farm===dailyPeriod.farm&&row.cage===dailyPeriod.cage&&row.id!==dailyPeriod.id&&row.chickIn<dailyPeriod.chickIn)
+        .sort((a,b)=>Number(b.strain===dailyPeriod.strain)-Number(a.strain===dailyPeriod.strain)||b.chickIn.localeCompare(a.chickIn));
+      select.replaceChildren(new Option('Pilih periode sebelumnya',''),...candidates.map(row=>new Option([row.name,row.strain,localDate(row.chickIn)].filter(Boolean).join(' · '),row.id)));
+      if(candidates.some(row=>row.id===previous))select.value=previous;
+      field('FlockCompareLoad').disabled=!select.value;
+      if(!comparison||comparison.id!==select.value){
+        target.textContent=candidates.length?'Pilih periode pembanding. Data dicocokkan menurut fase dan umur dalam hari.':'Belum ada periode sebelumnya pada kandang ini.';
+        return;
+      }
+      const rows=flockComparisonRows(current,comparison.rows);
+      if(!rows.length){target.textContent='Tidak ada catatan pada fase dan umur yang sama untuk rentang tanggal ini.';return;}
+      target.innerHTML=reportTable(['Fase','Umur (hari)','Tanggal aktual','Tanggal pembanding',
+        'BW B aktual (g)','BW B pembanding (g)','STD BW B (g)','BW J aktual (g)','BW J pembanding (g)','STD BW J (g)',
+        'Uniform B aktual (%)','Uniform B pembanding (%)','Uniform J aktual (%)','Uniform J pembanding (%)',
+        'Pakan B aktual (g/ekor)','Pakan B pembanding (g/ekor)','Pakan J aktual (g/ekor)','Pakan J pembanding (g/ekor)',
+        'EP aktual (%)','EP pembanding (%)','Selisih EP (poin %)','STD EP (%)','HE aktual (%)','HE pembanding (%)','STD HE (%)'],rows);
+    }
+    field('FlockComparePeriod').addEventListener('change',()=>{
+      comparisonVersion++;
+      comparison=null;
+      renderProductionReports();
+    });
+    field('FlockCompareLoad').addEventListener('click',async()=>{
+      const id=field('FlockComparePeriod').value,cage=dailyPeriod?.cage;
+      if(!id||!cage)return;
+      const version=++comparisonVersion;
+      field('FlockCompareLoad').disabled=true;
+      field('ReportResults').textContent='Memuat periode pembanding…';
+      try {
+        const result=await request('getProductionDaily',{id,cage});
+        if(version!==comparisonVersion)return;
+        comparison={id,rows:result.data||[]};
+        renderProductionReports();
+      }catch(error){
+        if(version===comparisonVersion&&field('ReportType').value==='flockCompare')field('ReportResults').textContent=error.message||'Periode pembanding gagal dimuat.';
+      }finally{
+        if(version===comparisonVersion)field('FlockCompareLoad').disabled=false;
+      }
+    });
     function renderProductionReports() {
       if (!dailyPeriod) return;
       const type = field('ReportType').value;
+      field('FlockCompareControls').hidden=type!=='flockCompare';
       document.querySelectorAll('[data-report-type]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.reportType===type)));
       const requestedPhase = field('ReportPhase').value;
       const phaseFilter = ['egg', 'he', 'chart'].includes(type) ? 'LAYING' : type === 'chartGrowing' ? 'GROWING' : requestedPhase;
@@ -1079,6 +1153,7 @@
         fields.map(([key, title]) => [key, `${label} · ${title}`]));
       const render = (headers, data) => { target.innerHTML = reportTable(headers, data); };
 
+      if(type==='flockCompare'){renderFlockComparison(rows,target);return;}
       if (type === 'hh') {
         render(['Periode', 'Kandang', 'Strain', 'Chick-in', 'Betina chick-in', 'Jantan chick-in', 'Mulai Laying', 'HH Betina', 'HH Jantan'],
           reportRows.map(item => {
@@ -1134,13 +1209,20 @@
           const phaseRows = rows.filter(row => row.phase === phase), groups = dailyBasicGroups(phase === 'LAYING');
           const columns = valueColumns(phase, lhk ? groups.filter(([group]) => /Deplesi|Suhu|Afkir|OVK|Kesehatan/.test(group)) : groups);
           const extra = type === 'basic' ? [] : ['Akhir B', 'Akhir J', 'Konsumsi pakan B (g/ekor)', 'Konsumsi pakan J (g/ekor)', 'Air (L)', 'Dasar angka air', 'Deplesi B (%)', 'Deplesi B kumulatif (%)', 'Deplesi J (%)', 'Deplesi J kumulatif (%)', 'Afkir B (%)', 'Afkir J (%)', 'Produksi (%)', 'STD Produksi (%)', 'Selisih produksi (poin %)', 'HE (%)', 'STD HE (%)', 'Selisih HE (poin %)', 'Telur lantai (%)'];
-          return `<h4>${phaseLabel[phase]}</h4>${reportTable(['Kandang', 'Tanggal', 'Umur (hari)', 'Minggu', 'Awal B', 'Awal J', ...columns.map(([,label]) => label), ...extra, 'Catatan'],
-            (lhk ? reportRows.flatMap(item => item.rows.filter(row => row.phase === phase && includes(row)).map(row => ({...row, cageLabel: cageLabel(item)}))) : phaseRows).map(row => [row.cageLabel || dailyPeriod.cageName, date(row), row.ageDays, row.week, ...row.opening, ...columns.map(([key]) => row.values[key]),
+          const populationChangeHeaders = lhk ? ['Penurunan populasi B vs acuan (%)', 'Penurunan populasi J vs acuan (%)'] : [];
+          return `<h4>${phaseLabel[phase]}</h4>${reportTable(['Kandang', 'Tanggal', 'Umur (hari)', 'Minggu', 'Awal B', 'Awal J', ...columns.map(([,label]) => label), ...extra, ...populationChangeHeaders, 'Catatan'],
+            (lhk ? reportRows.flatMap(item => item.rows.filter(row => row.phase === phase && includes(row)).map(row => {
+              const baseline = phase === 'LAYING'
+                ? [Number(item.period.layingFemale), Number(item.period.layingMale)]
+                : item.rows.find(day => day.phase === 'GROWING' && day.ageDays === 7)?.closing;
+              return {...row, cageLabel:cageLabel(item), populationChange:row.closing.map((count,i) =>
+                baseline && (phase === 'LAYING' || row.ageDays >= 7) ? reportRatio(baseline[i] - count, baseline[i]) : null)};
+            })) : phaseRows).map(row => [row.cageLabel || dailyPeriod.cageName, date(row), row.ageDays, row.week, ...row.opening, ...columns.map(([key]) => row.values[key]),
               ...(extra.length ? [...row.closing, ...row.feedPerBird, row.waterLiters, row.waterLiters == null ? null : row.waterEstimated ? 'Estimasi' : 'Terukur', row.dailyDepletionRate?.[0], row.cumulativeDepletionRate?.[0], row.dailyDepletionRate?.[1], row.cumulativeDepletionRate?.[1],
                 row.salesRate?.[0], row.salesRate?.[1], row.productionRate, row.standard?.epRate,
                 row.productionRate == null || row.standard?.epRate == null ? null : row.productionRate - row.standard.epRate,
                 row.heRate, row.standard?.heRate, row.heRate == null || row.standard?.heRate == null ? null : row.heRate - row.standard.heRate,
-                row.floorEggRate] : []), row.notes]))}`;
+                row.floorEggRate] : []), ...(lhk ? row.populationChange : []), row.notes]))}`;
         }).join('');
       }
     }
@@ -1184,6 +1266,9 @@
         field('ChangeHistory').hidden = !canManagePeriods();
         field('ChangeResults').replaceChildren();
         reportFarmRows = null;
+        comparisonVersion++;
+        comparison=null;
+        field('FlockComparePeriod').replaceChildren();
         field('ReportPhase').value = '';
         field('ReportFrom').value = '';
         field('ReportTo').value = '';
