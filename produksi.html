@@ -257,7 +257,7 @@
         <section class="erp-card">
           <div class="erp-card-header">
             <h1 id="productionWorkspaceTitle">Dashboard Produksi</h1>
-            <button type="button" class="btn btn-outline" id="productionReload">Muat Ulang</button>
+            <div><button type="button" class="btn btn-primary" id="productionStartChickIn">Catat Chick-in</button> <button type="button" class="btn btn-outline" id="productionReload">Muat Ulang</button></div>
           </div>
           <div class="erp-card-body">
             <nav id="productionSubmenu" class="module-submenu" aria-label="Submenu produksi"></nav><p id="productionStatus" role="status"></p>
@@ -295,7 +295,7 @@
             </details>
             <section class="production-work-panel workspace-hidden" data-workspace-pane="periods"><div class="workspace-subhead"><div><h3>Periode Pemeliharaan</h3><small>Kelola flock Growing dan Laying berdasarkan farm dan kandang.</small></div></div><div id="productionPeriodMetrics" class="period-summary"></div>
             <details id="productionCreate" hidden>
-              <summary class="btn btn-primary">Tambah Periode</summary>
+              <summary class="btn btn-primary">Tambah Periode dari Chick-in</summary>
               <form id="productionCreateForm" style="margin-top:12px">
                 <div class="erp-filter-bar">
                   <div class="erp-filter-group"><label for="productionStart">Tanggal chick-in</label><input type="date" id="productionStart" required></div>
@@ -405,6 +405,7 @@
   const GAS_URL = "https://script.google.com/macros/s/AKfycbx_tuIlCd-_n3PMtmv-_hPP4QrbGfPVYzk4tN33WinGtA8fyhe19uwXg6oS7v9jnm9yZw/exec";
   const SESSION_KEY = 'selabintana_app_session';
   let sesiUser = {};
+  const canCreateProductionPeriod = () => ['ADMIN','STAFF_OPERASIONAL'].includes(String(sesiUser.roleAccess || '').toUpperCase());
   const canManagePeriods = () => String(sesiUser.roleAccess || '').toUpperCase() === 'ADMIN';
   function todayJakarta() { return new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10); }
   function escapeHtml(value) {
@@ -442,6 +443,7 @@
     const workspaceTitles={dashboard:'Dashboard Produksi',recording:'Recording Harian Multi-Farm',benchmark:'Benchmarking Farm & Kandang',weight:'Body Weight & Uniformity',feed:'Stok & Pemakaian Pakan',grading:'Grading & Efisiensi Pakan',health:'Jadwal Kesehatan',forecast:'Forecasting Produksi',periods:'Periode Pemeliharaan',daily:'Input Laporan Harian',reports:'Report & Grafik Produksi',settings:'Master Data & Pengaturan'};
     function showWorkspace(page,{keepMetric=false,scroll=true}={}) {
       if(page==='settings'&&!canManagePeriods())return;
+      field('StartChickIn').hidden = page !== 'dashboard' || !canCreateProductionPeriod();
       if(['daily','reports'].includes(page)&&(!dailyPeriod||field('Daily').hidden)){
         page='periods';field('Status').textContent='Pilih farm dan kandang, kemudian klik Laporan Harian.';
       }
@@ -599,7 +601,7 @@
         busy = false;
         buttons.forEach(button => { button.disabled = false; });
         if (dailyPeriod) renderProductionChecks();
-        if (canManagePeriods()) updateCageChoices();
+        if (canCreateProductionPeriod()) updateCageChoices();
       }
     }
 
@@ -1370,9 +1372,9 @@
       hint.textContent = visible ? `${selectedCount} kandang dipilih untuk periode baru.` : farm
         ? (cages.some(cage => cage.kodeUnit === farm)
           ? 'Kandang pada farm ini sudah terikat periode pada tanggal tersebut. Pilih tanggal atau kandang lain.'
-          : 'Belum ada kandang terdaftar untuk farm ini. Daftarkan kandang di bawah.')
+          : (canManagePeriods() ? 'Belum ada kandang terdaftar untuk farm ini. Daftarkan kandang di bawah.' : 'Belum ada kandang terdaftar untuk farm ini. Hubungi Admin untuk menambahkan kandang.'))
         : 'Pilih farm untuk mendaftarkan kandang.';
-      field('AddCageForm').hidden = !farm;
+      field('AddCageForm').hidden = !canManagePeriods() || !farm;
     }
 
     function load(initial = false) {
@@ -1391,8 +1393,9 @@
         field('DashboardDate').max=todayJakarta();if(!field('DashboardDate').value)field('DashboardDate').value=todayJakarta();
         if(initial){if(dashboardData)renderDashboard();}
         else markDashboardStale();
-        field('Create').hidden = !canManagePeriods();
-        if (canManagePeriods()) {
+        field('Create').hidden = !canCreateProductionPeriod();
+        if (canCreateProductionPeriod()) {
+          if (!canManagePeriods() && farms.length === 1) field('CreateFarm').value = farms[0].kodeUnit;
           renderCages();
           field('CreateFarm').dispatchEvent(new Event('change'));
         }
@@ -1400,6 +1403,12 @@
       });
     }
 
+    field('StartChickIn').addEventListener('click', () => {
+      if (!canCreateProductionPeriod()) return;
+      showWorkspace('periods');
+      field('Create').open = true;
+      field('Start').focus();
+    });
     field('CreateFarm').addEventListener('change', updateCageChoices);
     field('Start').addEventListener('change', renderCages);
     field('Cages').addEventListener('change', updateCageChoices);
