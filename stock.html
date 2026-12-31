@@ -4233,7 +4233,7 @@
         <td><small class="mono" style="color:var(--erp-text-muted);">${escapeHtml(item.tglSistem)}</small><br><small class="mono">${escapeHtml(item.idTransaksi || '-')}</small></td>
         <td><span class="mono">${escapeHtml(item.kodeBarang)}</span></td>
         <td><b>${escapeHtml(item.namaBarang)}</b><br><small>${escapeHtml(item.kategori)}</small></td>
-        <td><span class="badge ${tipe === 'MASUK' ? 'badge-success' : 'badge-danger'}">${escapeHtml(item.tipeMutasi)}</span></td>
+        <td><span class="badge ${tipe === 'MASUK' ? 'badge-success' : 'badge-danger'}">${escapeHtml(item.tipeMutasi)}${item.statusTransaksi === 'DIBATALKAN' ? ' · DIBATALKAN' : ''}</span></td>
         <td class="mono" style="color:#047857; font-weight:600;">${mas > 0 ? formatNumber(mas) : '-'}</td>
         <td class="mono" style="color:#b91c1c; font-weight:600;">${kel > 0 ? formatNumber(kel) : '-'}</td>
         <td class="mono" style="white-space:nowrap;color:var(--erp-primary);">${formatNumber(Number(item.saldoSetelah) - mas + kel)} → <b>${formatNumber(item.saldoSetelah)}</b></td>
@@ -4332,7 +4332,7 @@
     const qty = Number(item.jumlah || 0);
     const previous = type === 'MASUK' ? Number(item.saldoSetelah || 0) - qty : Number(item.saldoSetelah || 0) + qty;
     tampilkanBuktiTransaksi({
-      judul: title, idTransaksi: item.idTransaksi || item.idLog, waktu: item.tglSistem, status: 'Tercatat',
+      judul: title, idTransaksi: item.idTransaksi || item.idLog, waktu: item.tglSistem, status: item.statusTransaksi === 'DIBATALKAN' ? 'Dibatalkan' : 'Tercatat',
       sumber: source, kodeUnit: item.kodeUnit, kodeGudang: item.kodeGudang, pelaku: item.pelaku,
       catatan: note,
       items: [{idTransaksi: item.idTransaksi || item.idLog, kodeBarang: item.kodeBarang, namaBarang: item.namaBarang, kategori: item.kategori, tipeMutasi: item.tipeMutasi, jumlah: qty, satuan: item.satuan, batch: item.batch, tanggalKadaluarsa: item.tanggalKadaluarsa, lokasiKandang: item.lokasiKandang, saldoSebelum: previous, saldoSesudah: item.saldoSetelah}]
