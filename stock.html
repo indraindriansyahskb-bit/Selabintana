@@ -3079,11 +3079,12 @@
       const masuk = Number(row.jumlahMasuk || 0);
       const keluar = Number(row.jumlahKeluar || 0);
       const cancelled = row.statusTransaksi === 'DIBATALKAN';
+      const reversal = row.statusTransaksi === 'PEMBALIKAN';
       const expiry = row.tanggalKadaluarsa ? `<br><small>Kedaluwarsa: ${escapeHtml(row.tanggalKadaluarsa)}</small>` : '';
       const batch = row.batch ? `${escapeHtml(row.batch)}${expiry}` : (row.tanggalKadaluarsa ? escapeHtml(row.tanggalKadaluarsa) : '-');
-      return `<tr${cancelled ? ' style="background:#fff7ed;"' : ''}>
+      return `<tr${cancelled ? ' style="background:#fff7ed;"' : reversal ? ' style="background:#eef6ff;"' : ''}>
         <td>${index + 1}</td><td style="white-space:nowrap;">${escapeHtml(formatStockHistoryDate(row.waktu))}</td>
-        <td><span class="stock-status ${masuk ? 'safe' : 'low'}">${escapeHtml(row.tipeMutasi)}${cancelled ? ' · DIBATALKAN' : ''}</span></td>
+        <td><span class="stock-status ${masuk ? 'safe' : 'low'}">${escapeHtml(row.tipeMutasi)}${cancelled ? ' · DIBATALKAN' : reversal ? ' · PEMBALIKAN' : ''}</span></td>
         <td><b>${escapeHtml(row.rincian || '-')}</b><br><small>${escapeHtml(row.kodeUnit)} / ${escapeHtml(row.kodeGudang)}</small></td>
         <td style="color:#047857;font-weight:700;">${masuk ? `${formatNumber(masuk)} ${safeUnit}` : '-'}</td>
         <td style="color:#b91c1c;font-weight:700;">${keluar ? `${formatNumber(keluar)} ${safeUnit}` : '-'}</td>
@@ -3131,7 +3132,7 @@
       ];
       const headerRow = data.length - 1;
       (result.data || []).forEach((row, index) => data.push([
-        index + 1, safeExportText(formatStockHistoryDate(row.waktu)), safeExportText(`${row.tipeMutasi}${row.statusTransaksi === 'DIBATALKAN' ? ' · DIBATALKAN' : ''}`), safeExportText(row.rincian || '-'),
+        index + 1, safeExportText(formatStockHistoryDate(row.waktu)), safeExportText(`${row.tipeMutasi}${row.statusTransaksi && row.statusTransaksi !== 'AKTIF' ? ' · ' + row.statusTransaksi : ''}`), safeExportText(row.rincian || '-'),
         Number(row.jumlahMasuk || 0), Number(row.jumlahKeluar || 0), Number(row.saldoSetelah || 0), safeExportText(row.keterangan || '-'),
         safeExportText(row.idTransaksi || '-'), safeExportText(row.pelaku || '-'), safeExportText(row.batch || '-'), safeExportText(row.tanggalKadaluarsa || '-'), safeExportText(row.statusTransaksi || 'AKTIF')
       ]));
@@ -4233,7 +4234,7 @@
         <td><small class="mono" style="color:var(--erp-text-muted);">${escapeHtml(item.tglSistem)}</small><br><small class="mono">${escapeHtml(item.idTransaksi || '-')}</small></td>
         <td><span class="mono">${escapeHtml(item.kodeBarang)}</span></td>
         <td><b>${escapeHtml(item.namaBarang)}</b><br><small>${escapeHtml(item.kategori)}</small></td>
-        <td><span class="badge ${tipe === 'MASUK' ? 'badge-success' : 'badge-danger'}">${escapeHtml(item.tipeMutasi)}${item.statusTransaksi === 'DIBATALKAN' ? ' · DIBATALKAN' : ''}</span></td>
+        <td><span class="badge ${tipe === 'MASUK' ? 'badge-success' : 'badge-danger'}">${escapeHtml(item.tipeMutasi)}${item.statusTransaksi === 'DIBATALKAN' ? ' · DIBATALKAN' : item.statusTransaksi === 'PEMBALIKAN' ? ' · PEMBALIKAN' : ''}</span></td>
         <td class="mono" style="color:#047857; font-weight:600;">${mas > 0 ? formatNumber(mas) : '-'}</td>
         <td class="mono" style="color:#b91c1c; font-weight:600;">${kel > 0 ? formatNumber(kel) : '-'}</td>
         <td class="mono" style="white-space:nowrap;color:var(--erp-primary);">${formatNumber(Number(item.saldoSetelah) - mas + kel)} → <b>${formatNumber(item.saldoSetelah)}</b></td>
